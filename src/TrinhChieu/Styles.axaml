@@ -73,6 +73,27 @@
     <Setter Property="BorderThickness" Value="3"/>
   </Style>
 
+  <!-- Nhãn trạng thái màn chiếu: ĐANG CHIẾU (đỏ) / ĐỨNG HÌNH (màu nhấn) -->
+  <Style Selector="Border.badge">
+    <Setter Property="Padding" Value="10,5"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="BorderThickness" Value="2"/>
+  </Style>
+  <Style Selector="Border.badge.go">
+    <Setter Property="Background" Value="{DynamicResource GoBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource GoBrush}"/>
+  </Style>
+  <Style Selector="Border.badge.go > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource GoTextBrush}"/>
+  </Style>
+  <Style Selector="Border.badge.edit">
+    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+  <Style Selector="Border.badge.edit > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource ActiveTextBrush}"/>
+  </Style>
+
   <!-- Nút đỏ (Phát trực tiếp) -->
   <Style Selector="Button.danger">
     <Setter Property="Padding" Value="16,9"/>
