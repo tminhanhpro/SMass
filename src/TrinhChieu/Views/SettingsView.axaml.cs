@@ -50,8 +50,8 @@ public partial class SettingsView : UserControl
             sizes.First(m => m.Item1 == ThemeService.Settings.FontSize).Item2,
             v => ThemeService.SetFontSize(sizes.First(m => m.Item2 == v).Item1));
         BuildThemeTiles();
-        Chips(RefrainKeyChips, KeyBindings.Choices.Select(k => k.ToString()).ToArray(), KeyBindings.Refrain.ToString(),
-            v => { if (Enum.TryParse<Key>(v, out var k) && !KeyBindings.SetRefrain(k)) MainWindow.Current?.Toast("Phím này đã có tác dụng khác"); });
+        Chips(RefrainKeyChips, RefrainKeys.Choices.Select(k => k.ToString()).ToArray(), RefrainKeys.Refrain.ToString(),
+            v => { if (Enum.TryParse<Key>(v, out var k) && !RefrainKeys.SetRefrain(k)) MainWindow.Current?.Toast("Phím này đã có tác dụng khác"); });
         ShowPage();
     }
 

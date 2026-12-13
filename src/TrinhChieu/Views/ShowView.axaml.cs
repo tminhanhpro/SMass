@@ -50,7 +50,7 @@ public partial class ShowView : UserControl
         TryDelete(Path.Combine(Path.GetTempPath(), "SMass", "slides"));   // dọn ảnh slide của lần chạy trước
         CheckPowerPoint(false);
         UpdateRefrainLabel();
-        KeyBindings.Changed += UpdateRefrainLabel;
+        RefrainKeys.Changed += UpdateRefrainLabel;
         AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         t.Tick += (_, _) => UpdateClock();
@@ -603,7 +603,7 @@ public partial class ShowView : UserControl
             return;
         }
 
-        if (e.Key == KeyBindings.Refrain) { e.Handled = true; BackToRefrain(); return; }
+        if (e.Key == RefrainKeys.Refrain) { e.Handled = true; BackToRefrain(); return; }
 
         switch (e.Key)
         {
@@ -689,7 +689,7 @@ public partial class ShowView : UserControl
     /// <summary>Về slide điệp khúc gần nhất đứng trước slide đang chọn (nút "Về điệp khúc" và phím D).</summary>
     void OnRefrain(object? s, RoutedEventArgs e) => BackToRefrain();
 
-    void UpdateRefrainLabel() => RefrainLabel.Text = $"Về điệp khúc ({KeyBindings.Refrain})";
+    void UpdateRefrainLabel() => RefrainLabel.Text = $"Về điệp khúc ({RefrainKeys.Refrain})";
 
     void BackToRefrain()
     {

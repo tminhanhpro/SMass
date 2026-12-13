@@ -43,6 +43,20 @@ public static class LiturgyCalendar
         return sb.ToString();
     }
 
+    /// <summary>Đổi mã mùa của lịch (Vong, GiangSinh...) sang đúng tên mùa dùng trong thư viện (SampleData.Seasons).</summary>
+    public static string LibrarySeason(string seasonKey) => seasonKey switch
+    {
+        "Vong" => "Mùa Vọng",
+        "GiangSinh" => "Giáng Sinh",
+        "Chay" => "Mùa Chay",
+        "PhucSinh" => "Phục Sinh",
+        "ThuongNien" => "Thường Niên",
+        _ => "",
+    };
+
+    /// <summary>Mùa của Chúa nhật tới (tính từ ngày d; d là Chúa nhật thì chính ngày đó), theo tên mùa trong thư viện.</summary>
+    public static string NextSundaySeason(DateOnly d) => LibrarySeason(Describe(NextSunday(d)).Season);
+
     public static Info Describe(DateOnly d)
     {
         int y = d.Year;

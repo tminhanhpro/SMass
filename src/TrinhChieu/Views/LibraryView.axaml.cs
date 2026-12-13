@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using TrinhChieu.Controls;
 using TrinhChieu.Models;
 using TrinhChieu.Services;
@@ -16,14 +17,22 @@ namespace TrinhChieu.Views;
 
 public partial class LibraryView : UserControl
 {
-    string _season = "Mùa Vọng";
-    string _part = "Đáp ca";
+    string _season = "";   // bộ lọc mùa: rỗng = tất cả (bấm lại nút đang chọn để bỏ lọc)
+    string _part = "";     // bộ lọc phần lễ: rỗng = tất cả
+    string _autoSeason = "";   // 3.7: mùa tự chọn theo Chúa nhật tới (rỗng nếu thư viện chưa có bài nào thuộc mùa đó)
     readonly Dictionary<string, string> _slots = new();
 
     public LibraryView()
     {
         InitializeComponent();
+        PickDefaultSeason();
         Rebuild();
+        _searchTimer.Tick += async (_, _) => { _searchTimer.Stop(); _shown = PageSize; await RefreshListAsync(); };
+        SearchBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty) { _searchTimer.Stop(); _searchTimer.Start(); }
+        };
+        AttachedToVisualTree += async (_, _) => await IndexTextsAsync();   // mỗi lần mở màn Thư viện: đọc lời file mới hoặc file vừa sửa
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
@@ -125,8 +134,11 @@ public partial class LibraryView : UserControl
                 if (miss.Count > 0)
                     msg += $"\nFont chưa cài trên máy: {string.Join(", ", miss.Take(8))}{(miss.Count > 8 ? $" và {miss.Count - 8} font nữa" : "")}. Bấm \"Kiểm tra font\" để xem file nào dùng.";
             }
-            msg += $"\nThư viện hiện có {LibraryDb.Instance.Count()} bài. Danh sách bài thật hiện ở bước 3.6.";
+            msg += $"\nThư viện hiện có {LibraryDb.Instance.Count()} bài. Lời bài hát đang được đọc nền để tìm theo lời; danh sách bài thật hiện ở bước 3.6.";
             ShowImportReport(msg);
+            _shown = PageSize;
+            await RefreshListAsync();
+            _ = IndexTextsAsync();
             if (rep.Added > 0) await OpenTagReviewAsync(true);   // 3.3: gợi ý mùa, phần lễ cho các bài vừa nhập để người dùng xác nhận
         }
         catch (Exception ex)
@@ -226,6 +238,7 @@ public partial class LibraryView : UserControl
                         bool gone = await Task.Run(() => LibraryDb.Instance.RemoveFromLibrary(fid));
                         MainWindow.Current?.Toast(gone ? "Đã bỏ bài này khỏi thư viện (file trên máy vẫn còn)" : "Đã bỏ file này khỏi bài");
                         OnDupOpen(null, new RoutedEventArgs());   // làm mới danh sách
+                        _ = RefreshListAsync();
                     }
                     catch (Exception ex) { Logger.Error("Bỏ file khỏi thư viện lỗi", ex); MainWindow.Current?.Toast("Không bỏ được: " + ex.Message); rm.IsEnabled = true; }
                 };
@@ -437,6 +450,7 @@ public partial class LibraryView : UserControl
             int n = await Task.Run(() => LibraryDb.Instance.ApplyTags(items));
             TagBox.IsVisible = false;
             MainWindow.Current?.Toast($"Đã gán mùa và phần lễ cho {n} bài");
+            await RefreshListAsync();
         }
         catch (Exception ex)
         {
@@ -448,14 +462,29 @@ public partial class LibraryView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
+    /// <summary>3.7: mở màn Thư viện thì tự chọn mùa của Chúa nhật tới. Thư viện chưa có bài nào gắn mùa đó thì không lọc (tránh màn trống). Bấm lại nút mùa đang chọn để bỏ lọc.</summary>
+    void PickDefaultSeason()
+    {
+        try
+        {
+            string want = LiturgyCalendar.NextSundaySeason(DateOnly.FromDateTime(DateTime.Today));
+            if (want.Length > 0 && LibraryDb.Instance.List().Any(x => x.Seasons.Contains(want)))
+            {
+                _season = want;
+                _autoSeason = want;
+            }
+        }
+        catch (Exception ex) { Logger.Error("Chọn mùa theo Chúa nhật tới lỗi", ex); }
+    }
+
     void Rebuild()
     {
         BuildChips(SeasonChips, SampleData.Seasons, _season, v => _season = v);
         BuildChips(PartChips, SampleData.Parts, _part, v => _part = v);
-        BuildCards();
         BuildSlots();
     }
 
+    /// <summary>Nút lọc: bấm để chọn, bấm lại nút đang chọn để bỏ lọc. Mùa và phần lễ lọc cùng lúc (bài phải có cả hai).</summary>
     void BuildChips(WrapPanel panel, string[] items, string current, Action<string> set)
     {
         panel.Children.Clear();
@@ -464,44 +493,176 @@ public partial class LibraryView : UserControl
             var b = new Button { Content = it };
             b.Classes.Add("chip");
             b.Classes.Set("active", it == current);
-            b.Click += (_, _) => { set(it); Rebuild(); };
+            b.Click += async (_, _) =>
+            {
+                set(it == current ? "" : it);
+                Rebuild();
+                _shown = PageSize;
+                await RefreshListAsync();
+            };
             panel.Children.Add(b);
         }
     }
 
-    void BuildCards()
+    Border MakeCard(SongCard c, string previewText, double previewSize = 64)
     {
-        var list = new List<Control>();
-        foreach (var c in SampleData.Cards(_part))
+        var preview = new Button();
+        preview.Classes.Add("chip");
+        preview.Content = "Xem trước";
+        preview.Click += (_, _) => MainWindow.Current?.Toast($"Xem trước {c.Title}: sẽ làm cùng soạn lễ (bước 4.2)");
+        var add = new Button();
+        add.Classes.Add("chip");
+        add.Content = "+ Vào lễ";
+        add.Click += (_, _) => AddToOrder(c);
+        var buttons = new WrapPanel();
+        buttons.Children.Add(preview);
+        buttons.Children.Add(add);
+
+        var title = new TextBlock { Text = c.Title.ToUpperInvariant(), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        title.Classes.Add("caps");
+        var info = new TextBlock { Text = $"{c.FirstLine} · {c.Part}\nHát gần nhất: {c.LastSung}", TextWrapping = TextWrapping.Wrap };
+        info.Classes.Add("muted");
+
+        var stack = new StackPanel { Spacing = 6 };
+        stack.Children.Add(new SlidePreview { Text = previewText, TextSize = previewSize });
+        stack.Children.Add(title);
+        stack.Children.Add(info);
+        stack.Children.Add(buttons);
+
+        var card = new Border { Margin = new Thickness(0, 0, 10, 10), Child = stack };
+        card.Classes.Add("panel");
+        return card;
+    }
+
+    // ---------- 3.5 + 3.6: danh sách bài thật, tìm theo tên và lời, lọc mùa và phần lễ ----------
+
+    const int PageSize = 60;
+    readonly DispatcherTimer _searchTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    int _searchGen;
+    int _shown = PageSize;
+    bool _indexing;
+    string _indexNote = "";
+    List<ListItem> _filtered = new();
+
+    /// <param name="Snippet">Một dòng lời hiện trên thẻ (dòng khớp nếu đang tìm, không thì dòng đầu).</param>
+    /// <param name="Preview">Chữ hiện trong khung xem trước nhỏ của thẻ (chờ ảnh slide thật ở bước sau).</param>
+    sealed record ListItem(SongRow Song, string Snippet, string Preview);
+
+    sealed record ListResult(List<ListItem> Items, int LibraryCount, int Hidden);
+
+    void ShowSearchStatus(string text)
+    {
+        SearchStatus.Text = text;
+        SearchStatus.IsVisible = text.Length > 0;
+    }
+
+    /// <summary>Nạp danh sách (hoặc kết quả tìm) rồi lọc theo mùa, phần lễ. Việc nặng chạy nền; gõ hoặc bấm tiếp trong lúc đang nạp thì bỏ kết quả cũ.</summary>
+    async Task RefreshListAsync()
+    {
+        int gen = ++_searchGen;
+        string q = SearchBox.Text ?? "";
+        string season = _season, part = _part;
+        try
         {
-            var preview = new Button();
-            preview.Classes.Add("chip");
-            preview.Content = "Xem trước";
-            preview.Click += (_, _) => MainWindow.Current?.Toast($"Xem trước {c.Title}: sẽ làm ở Giai đoạn 2");
-            var add = new Button();
-            add.Classes.Add("chip");
-            add.Content = "+ Vào lễ";
-            add.Click += (_, _) => AddToOrder(c);
-            var buttons = new WrapPanel();
-            buttons.Children.Add(preview);
-            buttons.Children.Add(add);
+            var res = await Task.Run(() => LoadList(q, season, part));
+            if (gen != _searchGen) return;
+            _filtered = res.Items;
+            RenderCards();
 
-            var title = new TextBlock { Text = c.Title.ToUpperInvariant(), Margin = new Thickness(0, 4, 0, 0) };
-            title.Classes.Add("caps");
-            var info = new TextBlock { Text = $"{c.FirstLine} · {c.Part}\nHát gần nhất: {c.LastSung}" };
-            info.Classes.Add("muted");
+            bool hasQuery = TextUtil.Plain(q).Length > 0;
+            var filters = new List<string>();
+            if (season.Length > 0) filters.Add(season);
+            if (part.Length > 0) filters.Add(part);
+            string head = hasQuery ? $"{_filtered.Count} bài khớp \"{q.Trim()}\" (tên bài xếp trước, rồi tới lời bài)" : $"{_filtered.Count} bài";
+            if (filters.Count > 0) head += " · lọc: " + string.Join(", ", filters);
+            head += ".";
+            if (_autoSeason.Length > 0 && season == _autoSeason)
+                head += $" Mùa được chọn sẵn theo Chúa nhật tới ({LiturgyCalendar.Describe(LiturgyCalendar.NextSunday(DateOnly.FromDateTime(DateTime.Today))).Label}); bấm lại nút mùa để bỏ lọc.";
+            if (res.Hidden > 0) head += $" {res.Hidden} bài chưa có mùa hoặc phần lễ nên không hiện khi lọc (bấm \"Gợi ý mùa / phần lễ\" để phân loại).";
+            if (_indexNote.Length > 0) head += " " + _indexNote;
 
-            var stack = new StackPanel { Spacing = 6 };
-            stack.Children.Add(new SlidePreview { Text = "[Slide đầu]", TextSize = 64 });
-            stack.Children.Add(title);
-            stack.Children.Add(info);
-            stack.Children.Add(buttons);
-
-            var card = new Border { Margin = new Thickness(0, 0, 10, 10), Child = stack };
-            card.Classes.Add("panel");
-            list.Add(card);
+            if (res.LibraryCount == 0)
+                EmptyHint.Text = "Thư viện đang trống. Bấm \"Nhập file / thư mục\" hoặc kéo thả file .pptx, thư mục chứa bài hát vào cửa sổ này.";
+            else if (_filtered.Count == 0)
+                EmptyHint.Text = hasQuery || filters.Count > 0 ? "Không có bài nào khớp. Thử gõ ít chữ hơn hoặc bấm lại nút đang chọn để bỏ lọc." : "";
+            else EmptyHint.Text = "";
+            EmptyHint.IsVisible = EmptyHint.Text.Length > 0;
+            ShowSearchStatus(res.LibraryCount == 0 ? _indexNote : head);
         }
-        Cards.ItemsSource = list;
+        catch (Exception ex)
+        {
+            Logger.Error("Nạp danh sách bài lỗi", ex);
+            if (gen == _searchGen) ShowSearchStatus("Không nạp được danh sách bài: " + ex.Message);
+        }
+    }
+
+    static ListResult LoadList(string q, string season, string part)
+    {
+        var db = LibraryDb.Instance;
+        int total = db.Count();
+        List<ListItem> items;
+        if (TextUtil.Plain(q).Length > 0)
+            items = db.Search(q, 2000).Select(h => new ListItem(h.Song, h.Snippet, h.Snippet.Length > 0 ? h.Snippet : h.Song.Title)).ToList();
+        else
+        {
+            var first = db.FirstLines();
+            items = db.List().Select(song =>
+            {
+                string pre = first.TryGetValue(song.Id, out var f) ? f : "";
+                string one = pre.Split('\n')[0];
+                return new ListItem(song, one, pre.Length > 0 ? pre : song.Title);
+            }).ToList();
+        }
+        bool noTag(ListItem i) => (season.Length > 0 && i.Song.Seasons.Length == 0) || (part.Length > 0 && i.Song.Parts.Length == 0);
+        int hidden = items.Count(i => noTag(i));
+        var kept = items.Where(i => (season.Length == 0 || i.Song.Seasons.Contains(season)) && (part.Length == 0 || i.Song.Parts.Contains(part))).ToList();
+        return new ListResult(kept, total, hidden);
+    }
+
+    void RenderCards()
+    {
+        Cards.ItemsSource = _filtered.Take(_shown).Select(i =>
+        {
+            var s = i.Song;
+            string parts = s.Parts.Length > 0 ? string.Join(", ", s.Parts) : "chưa có phần lễ";
+            if (s.Seasons.Length > 0) parts += " · " + string.Join(", ", s.Seasons);
+            string line = i.Snippet.Length == 0 ? "chưa đọc được lời" : i.Snippet.Length > 60 ? i.Snippet[..60] + "…" : i.Snippet;
+            return MakeCard(new SongCard(s.Title, line, parts, s.LastSung?.ToString("dd/MM/yyyy") ?? "chưa có"), i.Preview, 40);
+        }).ToList();
+        int left = _filtered.Count - _shown;
+        MoreBtn.IsVisible = left > 0;
+        if (left > 0) MoreBtn.Content = $"Hiện thêm {Math.Min(PageSize, left)} bài (còn {left})";
+    }
+
+    void OnMore(object? s, RoutedEventArgs e)
+    {
+        _shown += PageSize;
+        RenderCards();
+    }
+
+    /// <summary>Đọc lời bài hát của các file chưa đọc hoặc vừa đổi (nền, không đứng app), rồi nạp lại danh sách. Tìm theo tên dùng được ngay trong lúc đọc.</summary>
+    async Task IndexTextsAsync()
+    {
+        if (_indexing) return;
+        _indexing = true;
+        try
+        {
+            var progress = new Progress<(int Done, int Total)>(p =>
+            {
+                if (p.Total > 0 && p.Done < p.Total) ShowSearchStatus($"Đang đọc lời bài hát {p.Done}/{p.Total} file... (tìm theo tên dùng được ngay)");
+            });
+            var rep = await Task.Run(() => LibraryDb.Instance.IndexTexts(progress));
+            if (rep.Done > 0)
+            {
+                _indexNote = $"Đã đọc lời {rep.Lyrics} file.";
+                if (rep.OldPpt > 0) _indexNote += $" {rep.OldPpt} file .ppt cũ chưa đọc được lời (chỉ tìm theo tên).";
+                if (rep.Failed > 0) _indexNote += $" {rep.Failed} file không đọc được.";
+                Logger.Info("Đọc lời: " + _indexNote);
+            }
+            await RefreshListAsync();
+        }
+        catch (Exception ex) { Logger.Error("Đọc lời bài hát lỗi", ex); }
+        finally { _indexing = false; }
     }
 
     void AddToOrder(SongCard c)

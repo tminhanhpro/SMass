@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Data.Sqlite;
 using TrinhChieu.Models;
 
@@ -9,6 +10,12 @@ public sealed record ImportReport(int Found, int Added, int Duplicate, int Conte
 
 /// <summary>Một file nằm trong nhóm file trùng nội dung (3.4).</summary>
 public sealed record DupFile(long FileId, long SongId, string Title, string Path, long Size);
+
+/// <summary>3.5: một kết quả tìm. InTitle = khớp ở tên bài (không thì khớp ở lời). Snippet = một dòng lời để hiện dưới tên bài.</summary>
+public sealed record SearchHit(SongRow Song, int Score, bool InTitle, string Snippet);
+
+/// <summary>3.5: kết quả đọc lời. Done = số file đã xử lý; Lyrics = file có lời; OldPpt = file .ppt cũ chưa đọc được; Failed = file hỏng; Gone = file không còn trên máy.</summary>
+public sealed record IndexReport(int Done, int Lyrics, int OldPpt, int Failed, int Gone);
 
 public sealed record SongFile(long Id, long SongId, string Path, long Size, DateTime? Modified, string? Hash = null);
 
@@ -23,7 +30,7 @@ public sealed record SongRow(long Id, string Title, bool Favorite, string[] Seas
 /// Mọi hàm là đồng bộ; khi gọi từ giao diện thì bọc trong Task.Run. Xoá bài thì file, mùa, phần lễ, ngày hát của bài tự xoá theo.</summary>
 public sealed class LibraryDb
 {
-    const int SchemaVersion = 2;
+    const int SchemaVersion = 3;
     readonly string _connStr;
     public string FilePath { get; }
 
@@ -119,6 +126,16 @@ public sealed class LibraryDb
             // 3.4: dấu vân tay nội dung file (SHA-256) để báo file trùng dù khác tên, khác thư mục
             Cmd(c, "ALTER TABLE files ADD COLUMN hash TEXT", tx).ExecuteNonQuery();
             Cmd(c, "CREATE INDEX ix_files_hash ON files(hash)", tx).ExecuteNonQuery();
+        }
+        if (ver < 3)
+        {
+            // 3.5: lời bài hát đọc từ file pptx để tìm theo lời (body = chữ gốc để hiện, plain = không dấu để tìm)
+            Cmd(c, @"CREATE TABLE file_text(
+                    file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+                    status TEXT NOT NULL,
+                    stamp TEXT,
+                    body TEXT NOT NULL,
+                    plain TEXT NOT NULL)", tx).ExecuteNonQuery();
         }
         Cmd(c, $"PRAGMA user_version = {SchemaVersion}", tx).ExecuteNonQuery();
         tx.Commit();
@@ -423,6 +440,160 @@ public sealed class LibraryDb
         return l;
     }
 
+
+    // ---------- 3.5: lời bài hát và tìm kiếm ----------
+
+    /// <summary>Dấu vân tay nhẹ của file (dung lượng + giờ sửa) để biết file đã đổi kể từ lần đọc lời trước. null nếu file không còn.</summary>
+    public static string? StampOf(string path)
+    {
+        try { var fi = new FileInfo(path); return fi.Exists ? fi.Length + ":" + fi.LastWriteTimeUtc.Ticks : null; }
+        catch { return null; }
+    }
+
+    /// <summary>File chưa đọc lời, hoặc đã đổi kể từ lần đọc trước (ví dụ vừa sửa bằng PowerPoint).</summary>
+    public IReadOnlyList<(long FileId, string Path)> FilesNeedingText()
+    {
+        using var c = Open();
+        var have = new Dictionary<long, string?>();
+        using (var r = Cmd(c, "SELECT file_id, stamp FROM file_text").ExecuteReader())
+            while (r.Read()) have[r.GetInt64(0)] = r.IsDBNull(1) ? null : r.GetString(1);
+        var todo = new List<(long, string)>();
+        using (var r = Cmd(c, "SELECT id, path FROM files ORDER BY id").ExecuteReader())
+            while (r.Read())
+            {
+                long id = r.GetInt64(0);
+                string p = r.GetString(1);
+                if (!have.TryGetValue(id, out var old)) { todo.Add((id, p)); continue; }
+                string? now = StampOf(p);
+                if (now != null && now != old) todo.Add((id, p));
+            }
+        return todo;
+    }
+
+    public void SaveTexts(IReadOnlyList<(long FileId, string Status, string? Stamp, string Body)> items)
+    {
+        if (items.Count == 0) return;
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        foreach (var it in items)
+            Cmd(c, "INSERT OR REPLACE INTO file_text(file_id, status, stamp, body, plain) SELECT $id, $st, $sp, $b, $p WHERE EXISTS (SELECT 1 FROM files WHERE id=$id)", tx,
+                ("$id", it.FileId), ("$st", it.Status), ("$sp", it.Stamp), ("$b", it.Body), ("$p", TextUtil.Plain(it.Body))).ExecuteNonQuery();
+        tx.Commit();
+    }
+
+    /// <summary>Đọc lời từ các file chưa đọc (hoặc đã đổi). Chạy lâu với thư viện lớn nên gọi trong Task.Run. progress nhận (đã xong, tổng).</summary>
+    public IndexReport IndexTexts(IProgress<(int Done, int Total)>? progress = null)
+    {
+        var todo = FilesNeedingText();
+        int lyrics = 0, ppt = 0, failed = 0, gone = 0, done = 0;
+        var batch = new List<(long, string, string?, string)>();
+        foreach (var (fileId, path) in todo)
+        {
+            string? stamp = StampOf(path);
+            if (stamp == null) gone++;   // file không còn trên máy: không ghi gì, lần sau thử lại
+            else
+            {
+                var r = DeckText.Extract(path);
+                if (r.Status == "ok") lyrics++;
+                else if (r.Status == "ppt") ppt++;
+                else if (r.Status == "error") failed++;
+                batch.Add((fileId, r.Status, stamp, r.Body));
+            }
+            done++;
+            if (batch.Count >= 40) { SaveTexts(batch); batch.Clear(); }
+            if (done % 5 == 0) progress?.Report((done, todo.Count));
+        }
+        SaveTexts(batch);
+        progress?.Report((todo.Count, todo.Count));
+        return new IndexReport(todo.Count, lyrics, ppt, failed, gone);
+    }
+
+    /// <summary>3.6: hai dòng lời đầu của mỗi bài (lấy từ file đầu tiên đã đọc được lời) để hiện trên thẻ bài. Bài chưa có lời thì không có trong kết quả.</summary>
+    public Dictionary<long, string> FirstLines()
+    {
+        var d = new Dictionary<long, string>();
+        using var c = Open();
+        using var r = Cmd(c, "SELECT f.song_id, substr(t.body, 1, 300) FROM files f JOIN file_text t ON t.file_id = f.id WHERE t.status = 'ok' ORDER BY f.id").ExecuteReader();
+        while (r.Read())
+        {
+            long id = r.GetInt64(0);
+            if (d.ContainsKey(id)) continue;   // bài có nhiều file: lấy file đầu
+            var lines = r.GetString(1).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(2);
+            d[id] = string.Join("\n", lines);
+        }
+        return d;
+    }
+
+    static string EscapeLike(string s) => s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+    /// <summary>Tìm theo tên và lời, gõ có dấu hay không dấu đều được. Mọi từ gõ vào đều phải có (ở tên hoặc ở lời).
+    /// Xếp hạng: tên trùng hẳn > tên bắt đầu bằng > tên chứa cả cụm > tên chứa đủ các từ > lời chứa cả cụm > lời chứa đủ các từ.</summary>
+    public IReadOnlyList<SearchHit> Search(string query, int limit = 300)
+    {
+        string q = TextUtil.Plain(query);
+        if (q.Length == 0) return Array.Empty<SearchHit>();
+        var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var args = new List<(string, object?)>();
+        var conds = new List<string>();
+        for (int i = 0; i < words.Length; i++)
+        {
+            string pn = "$w" + i;
+            args.Add((pn, "%" + EscapeLike(words[i]) + "%"));
+            conds.Add($"(s.title_plain LIKE {pn} ESCAPE '\\' OR EXISTS (SELECT 1 FROM files f JOIN file_text t ON t.file_id = f.id WHERE f.song_id = s.id AND t.plain LIKE {pn} ESCAPE '\\'))");
+        }
+        var rows = Load("WHERE " + string.Join(" AND ", conds), args.ToArray()).Take(limit).ToList();
+        if (rows.Count == 0) return Array.Empty<SearchHit>();
+
+        var bodies = new Dictionary<long, StringBuilder>();
+        using (var c = Open())
+        {
+            string ids = string.Join(",", rows.Select(r => r.Id));
+            using var rd = Cmd(c, $"SELECT f.song_id, t.body FROM files f JOIN file_text t ON t.file_id = f.id WHERE f.song_id IN ({ids}) ORDER BY f.id").ExecuteReader();
+            while (rd.Read())
+            {
+                long sid = rd.GetInt64(0);
+                if (!bodies.TryGetValue(sid, out var sb)) bodies[sid] = sb = new StringBuilder();
+                sb.Append(rd.GetString(1)).Append('\n');
+            }
+        }
+
+        var hits = new List<SearchHit>();
+        foreach (var song in rows)
+        {
+            string body = bodies.TryGetValue(song.Id, out var b) ? b.ToString() : "";
+            string tp = TextUtil.Plain(song.Title);
+            int score;
+            bool inTitle = true;
+            if (tp == q) score = 100;
+            else if (tp.StartsWith(q, StringComparison.Ordinal)) score = 90;
+            else if (tp.Contains(q, StringComparison.Ordinal)) score = 80;
+            else if (words.All(w => tp.Contains(w, StringComparison.Ordinal))) score = 70;
+            else
+            {
+                inTitle = false;
+                score = TextUtil.Plain(body).Contains(q, StringComparison.Ordinal) ? 50 : 30;
+            }
+            if (song.Favorite) score += 5;
+            hits.Add(new SearchHit(song, score, inTitle, Snippet(body, q, words, inTitle)));
+        }
+        return hits.OrderByDescending(h => h.Score).ThenBy(h => TextUtil.Plain(h.Song.Title), StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>Một dòng lời để hiện: dòng đầu có cả cụm đã gõ, không có thì dòng có một từ đã gõ. Khớp ở tên bài thì lấy dòng lời đầu tiên.</summary>
+    static string Snippet(string body, string q, string[] words, bool inTitle)
+    {
+        var lines = body.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        if (lines.Count == 0) return "";
+        string? pick = null;
+        if (!inTitle)
+        {
+            pick = lines.FirstOrDefault(l => TextUtil.Plain(l).Contains(q, StringComparison.Ordinal))
+                ?? lines.FirstOrDefault(l => { var p = TextUtil.Plain(l); return words.Any(w => p.Contains(w, StringComparison.Ordinal)); });
+        }
+        pick ??= lines[0];
+        return pick.Length > 100 ? pick[..100] + "…" : pick;
+    }
+
     // ---------- Tự kiểm tra ----------
 
     /// <summary>Dòng chữ cho mục Giới thiệu: số bài hiện có, hoặc báo lỗi (không bao giờ ném lỗi ra ngoài).</summary>
@@ -539,6 +710,49 @@ public sealed class LibraryDb
                 var fr = FontChecker.Check(pptx, inst);
                 Check("font: nhận ra font thiếu (Arial), bỏ qua font đã nhúng, font đã cài, tham chiếu +mn-lt, font script", fr.Checked && fr.Missing.SequenceEqual(new[] { "Arial" }));
                 Check("font: file .ppt cũ báo chưa kiểm tra được", !FontChecker.Check("x.ppt", inst).Checked);
+
+                // 3.5: font cũ, đọc lời từ pptx, tìm theo tên và lời (không dấu)
+                Check("font cũ TCVN3 đổi sang Unicode", LegacyVietnamese.ToUnicode("hép møt tÕt", LegacyKind.Tcvn3) == "hộp mứt tết");
+                Check("font cũ VNI đổi sang Unicode", LegacyVietnamese.ToUnicode("Ñeâm thaùnh voâ cuøng", LegacyKind.Vni) == "Đêm thánh vô cùng");
+                Check("nhận tên font cũ (.VnTime, VNI-Times), font thường thì không", LegacyVietnamese.KindOfFont(".VnTime") == LegacyKind.Tcvn3
+                    && LegacyVietnamese.KindOfFont("VNI-Times") == LegacyKind.Vni && LegacyVietnamese.KindOfFont("Arial") == LegacyKind.None);
+                Check("chữ đã là Unicode thì không đổi dù font ghi là font cũ", LegacyVietnamese.ToUnicode("Đêm thánh", LegacyKind.Tcvn3) == "Đêm thánh");
+                DeckText.WriteSample(Path.Combine(root, "Dem_Thanh.pptx"), ("Arial", "Đêm thánh vô cùng"), ("Arial", "Giáng sinh vui mừng"));
+                DeckText.WriteSample(Path.Combine(root, "Bai_Vni.pptx"), ("VNI-Times", "Chuùa Gieâsu giaùng sinh"));
+                DeckText.WriteSample(Path.Combine(root, "Bai_Tcvn.pptx"), (".VnTime", "Ch\u00f3a Gi\u00aasu"));
+                var rep35 = db.ImportFiles(new[] { Path.Combine(root, "Dem_Thanh.pptx"), Path.Combine(root, "Bai_Vni.pptx"), Path.Combine(root, "Bai_Tcvn.pptx") });
+                Check("nhập 3 file thử lời", rep35.Added == 3);
+                var ix = db.IndexTexts();
+                Check("đọc lời: 3 file có lời, file .ppt cũ báo chưa đọc được", ix.Lyrics == 3 && ix.OldPpt >= 1);
+                Check("đọc lời lần hai: không còn file nào cần đọc", db.IndexTexts().Done == 0);
+                var s1 = db.Search("dem thanh");
+                Check("tìm theo tên gõ không dấu", s1.Count >= 1 && s1[0].Song.Title == "Dem Thanh" && s1[0].InTitle);
+                var s2 = db.Search("giang sinh vui");
+                Check("tìm theo lời gõ không dấu, hiện dòng lời khớp", s2.Count == 1 && s2[0].Song.Title == "Dem Thanh" && !s2[0].InTitle && s2[0].Snippet == "Giáng sinh vui mừng");
+                var s3 = db.Search("chua giesu giang sinh");
+                Check("tìm theo lời của file font VNI", s3.Count == 1 && s3[0].Song.Title == "Bai Vni");
+                var s4 = db.Search("Chúa Giêsu");
+                Check("tìm có dấu: ra cả file font VNI và TCVN3 đã đổi sang Unicode", s4.Select(h => h.Song.Title).OrderBy(x => x).SequenceEqual(new[] { "Bai Tcvn", "Bai Vni" }));
+                Check("tìm không có kết quả", db.Search("xyz khong co").Count == 0);
+                // 3.6: hai dòng lời đầu của bài để hiện trên thẻ; lọc mùa/phần lễ dùng dữ liệu đã kiểm ở trên
+                var fl = db.FirstLines();
+                Check("hai dòng lời đầu của bài", fl.TryGetValue(s1[0].Song.Id, out var firstTwo) && firstTwo == "Đêm thánh vô cùng\nGiáng sinh vui mừng");
+                db.ApplyTags(new[] { (s1[0].Song.Id, new[] { "Giáng Sinh" }, new[] { "Kết lễ" }) });
+                var tagged = db.List().Where(x => x.Seasons.Contains("Giáng Sinh") && x.Parts.Contains("Kết lễ")).Select(x => x.Title).ToArray();
+                Check("lọc theo mùa và phần lễ (bài phải có cả hai)", tagged.SequenceEqual(new[] { "Dem Thanh" })
+                    && !db.List().Any(x => x.Title == "Bai Vni" && x.Seasons.Contains("Giáng Sinh")));
+                Check("ký tự % _ trong ô tìm không làm hỏng", db.Search("100%").Count == 0 && db.Search("_").Count == 0);
+                // 3.7: lịch phụng vụ offline và tự chọn mùa
+                Check("Chúa nhật Phục Sinh 2027 là 28/3", LiturgyCalendar.Easter(2027) == new DateOnly(2027, 3, 28));
+                Check("13/12/2026: Chúa nhật III Mùa Vọng -> Mùa Vọng", LiturgyCalendar.Describe(new DateOnly(2026, 12, 13)).Label == "Chúa nhật III Mùa Vọng"
+                    && LiturgyCalendar.NextSundaySeason(new DateOnly(2026, 12, 10)) == "Mùa Vọng");
+                Check("25/12 và 10/1/2027 thuộc Giáng Sinh", LiturgyCalendar.NextSundaySeason(new DateOnly(2026, 12, 25)) == "Giáng Sinh"
+                    && LiturgyCalendar.Describe(new DateOnly(2027, 1, 10)).Label == "Lễ Chúa Giêsu chịu phép rửa");
+                Check("Mùa Chay, Phục Sinh, Thường Niên 2027", LiturgyCalendar.LibrarySeason(LiturgyCalendar.Describe(new DateOnly(2027, 2, 14)).Season) == "Mùa Chay"
+                    && LiturgyCalendar.LibrarySeason(LiturgyCalendar.Describe(new DateOnly(2027, 4, 4)).Season) == "Phục Sinh"
+                    && LiturgyCalendar.LibrarySeason(LiturgyCalendar.Describe(new DateOnly(2027, 6, 6)).Season) == "Thường Niên");
+                Check("tên mùa của lịch đều có trong danh sách mùa thư viện", new[] { "Vong", "GiangSinh", "Chay", "PhucSinh", "ThuongNien" }
+                    .All(k => SampleData.Seasons.Contains(LiturgyCalendar.LibrarySeason(k))));
             }
             finally { try { Directory.Delete(root, true); } catch { /* thư mục tạm */ } }
         }

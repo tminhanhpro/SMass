@@ -26,16 +26,23 @@
         <Button Grid.Column="1" Classes="chip" Content="Đóng" VerticalAlignment="Top" Margin="12,0,0,0" Click="OnImportClose"/>
       </Grid>
     </Border>
-    <TextBox Grid.Row="2" Watermark="Tìm theo tên hoặc lời bài hát (gõ không dấu)" Margin="0,0,0,10"/>
+    <StackPanel Grid.Row="2" Spacing="4" Margin="0,0,0,10">
+      <TextBox x:Name="SearchBox" Watermark="Tìm theo tên hoặc lời bài hát (gõ không dấu)"/>
+      <TextBlock x:Name="SearchStatus" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="False"/>
+    </StackPanel>
     <WrapPanel x:Name="SeasonChips" Grid.Row="3" Margin="0,0,0,2"/>
     <WrapPanel x:Name="PartChips" Grid.Row="4" Margin="0,0,0,2"/>
     <Grid Grid.Row="5" ColumnDefinitions="*,340">
       <ScrollViewer Margin="0,0,12,0">
-        <ItemsControl x:Name="Cards">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-        </ItemsControl>
+        <StackPanel>
+          <ItemsControl x:Name="Cards">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <Button x:Name="MoreBtn" Classes="chip" IsVisible="False" HorizontalAlignment="Center" Margin="0,4,0,12" Click="OnMore"/>
+          <TextBlock x:Name="EmptyHint" Classes="muted" FontSize="16" TextWrapping="Wrap" IsVisible="False" Margin="8,24"/>
+        </StackPanel>
       </ScrollViewer>
       <Border Grid.Column="1" Classes="panel">
         <ScrollViewer>
