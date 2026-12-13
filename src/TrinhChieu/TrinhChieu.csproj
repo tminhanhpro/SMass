@@ -10,6 +10,9 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>SMass - Church Presentation</Product>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Các màn hình tự khai báo InitializeComponent() nên phải để bộ sinh mã chỉ tạo thuộc tính tra cứu control theo tên.
+         Mặc định (InitializeComponent) bị hàm tự khai báo che mất, các control có tên (SearchBox, Host, LeTitle...) sẽ null -> NullReferenceException lúc mở app. -->
+    <AvaloniaNameGeneratorBehavior>OnlyProperties</AvaloniaNameGeneratorBehavior>
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />

@@ -62,6 +62,8 @@ Chưa làm: nút Tập dượt/Kiểm tra... (hiện chỉ báo "sẽ làm ở G
 
 - 3.7 lịch phụng vụ offline, tự chọn mùa của Chúa nhật tới. `Services/LiturgyCalendar.cs` (đã có từ trước, tính Phục Sinh, Vọng, Chay, Thường Niên... không cần mạng) thêm `NextSundaySeason`: đổi mùa phụng vụ sang đúng 5 tên mùa của thư viện (Mùa Vọng, Giáng Sinh, Mùa Chay, Phục Sinh, Thường Niên). Mở màn Thư viện thì nút mùa của Chúa nhật tới được chọn sẵn và danh sách đã lọc theo mùa đó; dòng trạng thái ghi rõ tên Chúa nhật (ví dụ "Chúa nhật III Mùa Vọng"). Bấm lại nút mùa đang chọn để bỏ lọc. Thư viện chưa có bài nào gắn mùa đó thì không tự lọc (tránh màn trống). Nút "Kiểm tra cơ sở dữ liệu" có thêm phép thử lịch: Phục Sinh 2027 là 28/3, 13/12/2026 là Chúa nhật III Mùa Vọng, Lễ Chúa chịu phép rửa 10/1/2027, ranh giới các mùa.
 
+- Sửa lỗi mở app (NullReferenceException lúc khởi động): các màn hình tự khai báo `InitializeComponent()` che mất hàm do bộ sinh mã của Avalonia tạo, nên mọi control có tên (SearchBox, Host, LeTitle, Clock...) đều null. Đã thêm `<AvaloniaNameGeneratorBehavior>OnlyProperties</AvaloniaNameGeneratorBehavior>` vào `TrinhChieu.csproj`: control có tên được tra cứu theo tên khi dùng, không phụ thuộc hàm `InitializeComponent`. Không đổi gì khác trong code.
+
 ## Lấy file exe từ GitHub
 Workflow: `.github/workflows/build.yml` (chạy trên Windows, ra exe 64-bit tự chứa, không cần cài .NET).
 
