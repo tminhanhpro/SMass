@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TrinhChieu.Controls"
+             x:Class="TrinhChieu.Views.ShowView">
+  <Grid RowDefinitions="Auto,Auto,*" Margin="12">
+
+    <!-- Thanh trên -->
+    <Border Grid.Row="0" Background="{DynamicResource TitleBarBrush}" CornerRadius="12" Padding="14,8" Margin="0,0,0,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Image Source="avares://TrinhChieu/Assets/smass-mark.png" Width="34" Height="34" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+          <TextBlock x:Name="LeTitle" FontSize="20" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock x:Name="Clock" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <Button Classes="chip" Tag="Giai đoạn 5" Click="OnStub"><c:IconLabel Icon="rehearse" Text="Tập dượt"/></Button>
+          <Button Classes="chip" Tag="Giai đoạn 5" Click="OnStub"><c:IconLabel Icon="check" Text="Kiểm tra trước lễ"/></Button>
+          <Button Classes="chip" Click="OnSettings"><c:IconLabel Icon="sliders" Text="Cài đặt"/></Button>
+          <Button Classes="chip" Tag="Giai đoạn 6" Click="OnStub"><c:IconLabel Icon="phone" Text="Điện thoại (QR)"/></Button>
+          <Button Classes="danger" Tag="Giai đoạn 8" Click="OnStub"><c:IconLabel Icon="live" Text="Phát trực tiếp"/></Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Báo thiếu PowerPoint (2.1) -->
+    <Border x:Name="PptBanner" Grid.Row="1" IsVisible="False" Background="#33F5A524" BorderBrush="#F5A524"
+            BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="PptMsg" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="chip" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnPptRecheck">
+          <c:IconLabel Icon="check" Text="Kiểm tra lại"/>
+        </Button>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="220,*,330">
+
+      <!-- Thứ tự lễ -->
+      <Border Classes="panel" Grid.Column="0" Margin="0,0,10,0">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <TextBlock Classes="caps" Text="THỨ TỰ LỄ" Margin="0,0,0,8"/>
+          <ScrollViewer Grid.Row="1">
+            <StackPanel Spacing="8">
+              <StackPanel x:Name="OrderList" Spacing="8"/>
+              <Button Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Tag="Giai đoạn 4.5" Click="OnStub"><c:IconLabel Icon="bolt" Text="Chèn bài đột xuất"/></Button>
+            </StackPanel>
+          </ScrollViewer>
+          <Button Grid.Row="2" Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Margin="0,10,0,0" FontWeight="Bold" Click="OnLibrary"><c:IconLabel Icon="library" Text="Thư viện"/></Button>
+        </Grid>
+      </Border>
+
+      <!-- Xem trước và điều khiển -->
+      <Border Classes="panel" Grid.Column="1" Margin="0,0,10,0">
+        <Grid RowDefinitions="Auto,*,Auto,Auto">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+            <TextBlock x:Name="PreviewTitle" Classes="caps" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Button x:Name="OpenBtn" Grid.Column="1" Classes="chip" Margin="0,0,8,0" Click="OnOpenPptx"><c:IconLabel Icon="open" Text="Mở file .pptx"/></Button>
+            <Button Grid.Column="2" Classes="chip" Margin="0,0,8,0" Tag="Giai đoạn 2.3" Click="OnStub"><c:IconLabel Icon="edit" Text="Sửa trong PowerPoint"/></Button>
+            <Button Grid.Column="3" Classes="chip" Tag="Giai đoạn 2.4" Click="OnStub"><c:IconLabel Icon="save" Text="Lưu (giữ 3 bản cũ)"/></Button>
+          </Grid>
+          <c:SlidePreview x:Name="Preview" Grid.Row="1" Margin="0,10"/>
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="ThumbList" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10"/>
+          </ScrollViewer>
+          <Grid Grid.Row="3" ColumnDefinitions="*,*">
+            <Button x:Name="EditBtn" Classes="chip big" Margin="0,0,5,0" Click="OnEdit"><c:IconLabel x:Name="EditLabel" Icon="pause" IconSize="26" Text="EDIT · đứng hình"/></Button>
+            <Button x:Name="GoBtn" Grid.Column="1" Classes="chip big" Margin="5,0,0,0" Click="OnGo"><c:IconLabel x:Name="GoLabel" Icon="play" IconSize="26" Text="GO · đang chiếu"/></Button>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <!-- Cột phải -->
+      <Border Classes="panel" Grid.Column="2">
+        <ScrollViewer>
+          <StackPanel Spacing="8">
+            <Border x:Name="LiveBorder" BorderBrush="{DynamicResource GoBrush}" BorderThickness="2" CornerRadius="12" Padding="2">
+              <c:SlidePreview x:Name="Live" TextSize="64"/>
+            </Border>
+            <Grid ColumnDefinitions="120,*">
+              <c:SlidePreview x:Name="NextPreview" TextSize="90" Width="116" Height="66" HorizontalAlignment="Left"/>
+              <TextBlock x:Name="NextInfo" Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap"/>
+            </Grid>
+            <Button Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    BorderBrush="{DynamicResource AccentBrush}" Click="OnRefrain"><c:IconLabel Icon="refrain" Text="Về điệp khúc (D)"/></Button>
+
+            <TextBlock Classes="caps" Text="MÀN XUẤT" Margin="0,6,0,0"/>
+            <WrapPanel>
+              <ToggleButton Classes="chip" Tag="Tivi 1" IsChecked="True" Content="Tivi 1: Bật" Click="OnToggle"/>
+              <ToggleButton Classes="chip" Tag="Tivi 2" IsChecked="True" Content="Tivi 2: Bật" Click="OnToggle"/>
+              <ToggleButton Classes="chip" Tag="Tivi 3" Content="Tivi 3: Tắt" Click="OnToggle"/>
+            </WrapPanel>
+            <WrapPanel>
+              <ToggleButton Classes="chip" Content="Đen (B)" Click="OnExclusive"/>
+              <ToggleButton Classes="chip" Content="Trắng (W)" Click="OnExclusive"/>
+              <ToggleButton Classes="chip" Content="Hình giáo xứ" Click="OnExclusive"/>
+            </WrapPanel>
+
+            <TextBlock Classes="caps" Text="CHỮ CHẠY THÔNG BÁO" Margin="0,6,0,0"/>
+            <TextBox Watermark="[Nội dung thông báo]"/>
+            <WrapPanel>
+              <ToggleButton Classes="chip" Tag="Trên tivi" Content="Trên tivi: Tắt" Click="OnToggle"/>
+              <ToggleButton Classes="chip" Tag="Trên livestream" IsChecked="True" Content="Trên livestream: Bật" Click="OnToggle"/>
+            </WrapPanel>
+
+            <TextBlock Classes="caps" Text="LIVESTREAM" Margin="0,6,0,0"/>
+            <WrapPanel>
+              <ToggleButton Classes="chip" IsChecked="True" Content="Qua OBS" Click="OnRadio"/>
+              <ToggleButton Classes="chip" Content="App tự phát" Click="OnRadio"/>
+            </WrapPanel>
+            <WrapPanel>
+              <ToggleButton Classes="chip" IsChecked="True" Content="YouTube"/>
+              <ToggleButton Classes="chip" IsChecked="True" Content="Facebook"/>
+            </WrapPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

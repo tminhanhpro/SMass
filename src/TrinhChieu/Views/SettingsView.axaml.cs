@@ -1,0 +1,112 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using TrinhChieu.Services;
+
+namespace TrinhChieu.Views;
+
+public partial class SettingsView : UserControl
+{
+    static readonly string[] TabNames = { "Giao diện", "Màn xuất", "Livestream", "Thư viện chung", "Giới thiệu" };
+    static readonly int[] TabPage = { 0, 1, 1, 2, 3 };   // Màn xuất và Livestream dùng chung một trang (ảnh 05)
+    int _tab;
+
+    public SettingsView()
+    {
+        InitializeComponent();
+        var v = typeof(App).Assembly.GetName().Version;
+        VersionText.Text = $"SMass · Trình chiếu nhà thờ · phiên bản {v?.Major}.{v?.Minor}.{v?.Build}";
+        PptText.Text = PowerPointService.Instance.Check().Summary;
+        Refresh();
+    }
+
+    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+
+    public void Refresh()
+    {
+        Chips(Tabs, TabNames, TabNames[_tab], v => { _tab = Array.IndexOf(TabNames, v); ShowPage(); Refresh(); });
+        var modes = new[] { ("Toi", "Tối"), ("Sang", "Sáng"), ("Windows", "Theo Windows") };
+        Chips(ModeChips, modes.Select(m => m.Item2).ToArray(),
+            modes.First(m => m.Item1 == ThemeService.Settings.Mode).Item2,
+            v => ThemeService.SetMode(modes.First(m => m.Item2 == v).Item1));
+        var sizes = new[] { ("Vua", "Vừa"), ("Lon", "Lớn"), ("RatLon", "Rất lớn") };
+        Chips(FontChips, sizes.Select(m => m.Item2).ToArray(),
+            sizes.First(m => m.Item1 == ThemeService.Settings.FontSize).Item2,
+            v => ThemeService.SetFontSize(sizes.First(m => m.Item2 == v).Item1));
+        BuildThemeTiles();
+        ShowPage();
+    }
+
+    void ShowPage()
+    {
+        int p = TabPage[_tab];
+        P0.IsVisible = p == 0; P1.IsVisible = p == 1; P2.IsVisible = p == 2; P3.IsVisible = p == 3;
+    }
+
+    void Chips(WrapPanel panel, string[] items, string current, Action<string> onPick)
+    {
+        panel.Children.Clear();
+        foreach (var it in items)
+        {
+            var b = new Button { Content = it };
+            b.Classes.Add("chip");
+            b.Classes.Set("active", it == current);
+            b.Click += (_, _) => { onPick(it); Refresh(); };
+            panel.Children.Add(b);
+        }
+    }
+
+    void BuildThemeTiles()
+    {
+        ThemeGrid.Children.Clear();
+        ThemeGrid.Children.Add(Tile("Auto", Color.Parse("#4A5568"), "Tự đổi theo lịch phụng vụ", $"Hiện tại: {ThemeService.Current.Name}"));
+        foreach (var t in ThemeService.All)
+            ThemeGrid.Children.Add(Tile(t.Key, t.Tile, $"{t.Name} · {t.Seasons}", null));
+    }
+
+    Border Tile(string key, Color color, string label, string? sub)
+    {
+        bool selected = ThemeService.Settings.Theme == key;
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = label, Foreground = Brushes.White, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+        if (sub != null) text.Children.Add(new TextBlock { Text = sub, Foreground = Brushes.White, Opacity = 0.8 });
+        var tile = new Border
+        {
+            Height = 130,
+            Margin = new Thickness(0, 0, 10, 10),
+            Padding = new Thickness(14),
+            CornerRadius = new CornerRadius(10),
+            Background = new SolidColorBrush(color),
+            BorderBrush = selected ? new SolidColorBrush(Color.Parse("#FFC845")) : new SolidColorBrush(Color.FromArgb(90, 255, 255, 255)),
+            BorderThickness = new Thickness(selected ? 4 : 1),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = text,
+        };
+        tile.PointerPressed += (_, _) => { ThemeService.SetTheme(key); Refresh(); };
+        return tile;
+    }
+
+    void OnBack(object? s, RoutedEventArgs e) => MainWindow.Current?.Navigate("show");
+
+    void OnStub(object? s, RoutedEventArgs e)
+    {
+        if (s is Button b) MainWindow.Current?.Toast($"{b.Content}: sẽ làm ở {b.Tag}");
+    }
+
+    void OnOnOff(object? s, RoutedEventArgs e)
+    {
+        if (s is ToggleButton tb) tb.Content = tb.IsChecked == true ? "Bật" : "Tắt";
+    }
+
+    void OnRadio(object? s, RoutedEventArgs e)
+    {
+        if (s is not ToggleButton tb || tb.Parent is not Panel p) return;
+        tb.IsChecked = true;
+        foreach (var o in p.Children.OfType<ToggleButton>()) if (o != tb) o.IsChecked = false;
+    }
+}

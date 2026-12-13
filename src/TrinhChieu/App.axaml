@@ -1,0 +1,23 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TrinhChieu.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <SolidColorBrush x:Key="BgBrush" Color="#07080C"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#0E1016"/>
+    <SolidColorBrush x:Key="PanelAltBrush" Color="#141720"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#252936"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#F2F4F8"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#8D93A3"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#8B7CFF"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#388B7CFF"/>
+    <SolidColorBrush x:Key="ActiveTextBrush" Color="#F2F4F8"/>
+    <SolidColorBrush x:Key="TitleBarBrush" Color="#14121F"/>
+    <SolidColorBrush x:Key="GoBrush" Color="#D92D33"/>
+    <SolidColorBrush x:Key="GoTextBrush" Color="#FFFFFF"/>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme/>
+    <StyleInclude Source="avares://TrinhChieu/Styles.axaml"/>
+  </Application.Styles>
+</Application>

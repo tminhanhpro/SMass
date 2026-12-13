@@ -1,0 +1,32 @@
+using System.Text.Json;
+
+namespace TrinhChieu.Services;
+
+public sealed class AppSettings
+{
+    public string Mode { get; set; } = "Toi";        // Toi | Sang | Windows
+    public string Theme { get; set; } = "Tim";       // Auto | Tim | Hong | TrangVang | XanhLa | Do | XanhDuong | Den
+    public string FontSize { get; set; } = "Vua";    // Vua | Lon | RatLon
+}
+
+public static class SettingsStore
+{
+    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "settings.json");
+
+    public static AppSettings Load()
+    {
+        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings(); }
+        catch (Exception ex) { Logger.Error("Không đọc được cài đặt, dùng mặc định", ex); }
+        return new AppSettings();
+    }
+
+    public static void Save(AppSettings s)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(s, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex) { Logger.Error("Không lưu được cài đặt", ex); }
+    }
+}

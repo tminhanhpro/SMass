@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TrinhChieu.Views.SettingsView">
+  <Grid RowDefinitions="Auto,Auto,*" Margin="16">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="Cài đặt" FontSize="22" FontWeight="Bold"/>
+      <Button Grid.Column="1" Classes="chip" Content="← Về màn chiếu" Click="OnBack"/>
+    </Grid>
+    <WrapPanel x:Name="Tabs" Grid.Row="1" Margin="0,10,0,4"/>
+
+    <ScrollViewer Grid.Row="2">
+      <Grid>
+        <!-- Giao diện (ảnh 04) -->
+        <StackPanel x:Name="P0" Spacing="12">
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="caps" Text="MÃ PIN BẢO VỆ THƯ VIỆN"/>
+              <WrapPanel><Button Classes="chip" Content="Đặt hoặc đổi PIN" Tag="Giai đoạn 3.11" Click="OnStub"/></WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="caps" Text="CHẾ ĐỘ"/>
+              <WrapPanel x:Name="ModeChips"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="caps" Text="BỘ THEME CÔNG GIÁO"/>
+              <UniformGrid x:Name="ThemeGrid" Columns="4"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="caps" Text="CỠ CHỮ GIAO DIỆN"/>
+              <WrapPanel x:Name="FontChips"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Màn xuất + Livestream (ảnh 05) -->
+        <Grid x:Name="P1" ColumnDefinitions="*,*" IsVisible="False">
+          <Border Classes="panel" VerticalAlignment="Top" Margin="0,0,12,0">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="caps" Text="MÀN XUẤT (TỰ NHẬN DIỆN)"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Tivi 1 · HDMI" VerticalAlignment="Center" Width="110"/>
+                <ToggleButton Classes="chip" Tag="" IsChecked="True" Content="Bật" Click="OnOnOff"/>
+                <Button Classes="chip" Content="Nhận diện" Tag="Giai đoạn 5.1" Click="OnStub"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Tivi 2 · HDMI" VerticalAlignment="Center" Width="110"/>
+                <ToggleButton Classes="chip" IsChecked="True" Content="Bật" Click="OnOnOff"/>
+                <Button Classes="chip" Content="Nhận diện" Tag="Giai đoạn 5.1" Click="OnStub"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Tivi 3" VerticalAlignment="Center" Width="110"/>
+                <ToggleButton Classes="chip" Content="Tắt" Click="OnOnOff"/>
+                <Button Classes="chip" Content="Nhận diện" Tag="Giai đoạn 5.1" Click="OnStub"/>
+              </StackPanel>
+              <Border Classes="panel" Padding="12,9"><TextBlock Text="Máy yếu hoặc chỉ có 1 cổng: xuất 1 màn" TextWrapping="Wrap"/></Border>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Hình chờ giáo xứ" VerticalAlignment="Center"/>
+                <Button Classes="chip" Content="Chọn hình" Tag="Giai đoạn 5.3" Click="OnStub"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="panel" VerticalAlignment="Top">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="caps" Text="LIVESTREAM"/>
+              <WrapPanel>
+                <ToggleButton Classes="chip" IsChecked="True" Content="Qua OBS" Click="OnRadio"/>
+                <ToggleButton Classes="chip" Content="App tự phát" Click="OnRadio"/>
+              </WrapPanel>
+              <TextBox Watermark="Địa chỉ và mật khẩu OBS" PasswordChar="•"/>
+              <TextBox Watermark="Khóa luồng YouTube" PasswordChar="•"/>
+              <TextBox Watermark="Khóa luồng Facebook" PasswordChar="•"/>
+              <TextBox Watermark="Máy quay · Micro · Chất lượng"/>
+              <WrapPanel>
+                <Button Classes="chip" Content="Kiểm tra kết nối" Tag="Giai đoạn 8" Click="OnStub"/>
+                <Button Classes="danger" Margin="0,0,8,8" Content="Phát trực tiếp" Tag="Giai đoạn 8" Click="OnStub"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- Thư viện chung (ảnh 06) -->
+        <Grid x:Name="P2" ColumnDefinitions="*,*,*" IsVisible="False">
+          <Border Classes="panel" VerticalAlignment="Top" Margin="0,0,12,0">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="caps" Text="ĐĂNG BÀI"/>
+              <TextBox Watermark="Tên giáo xứ"/>
+              <TextBox Watermark="[Tên bài] · mùa · phần lễ"/>
+              <WrapPanel><Button Classes="chip active" Content="Đăng lên" Tag="Giai đoạn 7.3" Click="OnStub"/></WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Classes="panel" VerticalAlignment="Top" Margin="0,0,12,0">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="caps" Text="ĐỒNG BỘ"/>
+              <TextBox Watermark="[ ] Mùa Vọng  [ ] Giáng Sinh"/>
+              <TextBox Watermark="[ ] Đáp ca  [ ] Hiệp lễ"/>
+              <WrapPanel>
+                <Button Classes="chip" Content="Đồng bộ phần đã chọn" Tag="Giai đoạn 7.4" Click="OnStub"/>
+                <Button Classes="chip active" Content="Đồng bộ tất cả" Tag="Giai đoạn 7.4" Click="OnStub"/>
+              </WrapPanel>
+              <TextBox Watermark="Tiến độ: [số bài đã tải]" IsReadOnly="True"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="panel" VerticalAlignment="Top">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="caps" Text="TRÙNG BÀI ĐÃ SỬA: [TÊN BÀI]"/>
+              <TextBox Watermark="Bản trên máy: [ngày sửa]" IsReadOnly="True"/>
+              <TextBox Watermark="Bản chung: [ngày sửa]" IsReadOnly="True"/>
+              <WrapPanel>
+                <Button Classes="chip" Content="Giữ bản máy" Tag="Giai đoạn 7.5" Click="OnStub"/>
+                <Button Classes="chip" Content="Lấy bản chung" Tag="Giai đoạn 7.5" Click="OnStub"/>
+                <Button Classes="chip active" Content="Giữ cả hai" Tag="Giai đoạn 7.5" Click="OnStub"/>
+              </WrapPanel>
+              <WrapPanel>
+                <Button Classes="chip" Content="Báo lỗi bài" Tag="Giai đoạn 7.6" Click="OnStub"/>
+                <Button Classes="chip" Content="Ẩn bài" Tag="Giai đoạn 7.6" Click="OnStub"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- Giới thiệu (ảnh 08) -->
+        <Border x:Name="P3" Classes="panel" IsVisible="False" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <Image Source="avares://TrinhChieu/Assets/smass-logo.png" Width="160" Height="160" HorizontalAlignment="Left" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+            <TextBlock Classes="caps" Text="ỨNG DỤNG PHI LỢI NHUẬN PHỤC VỤ GIÁO XỨ"/>
+            <Border Classes="panel" Padding="12,9"><StackPanel Spacing="4"><TextBlock x:Name="VersionText"/><TextBlock x:Name="PptText" Classes="muted"/></StackPanel></Border>
+            <WrapPanel><Button Classes="chip" Content="Gửi báo lỗi" Tag="Giai đoạn 10.6" Click="OnStub"/></WrapPanel>
+            <TextBlock Text="Đóng góp (không bao giờ hiện lên màn chiếu)"/>
+            <Border Background="White" Width="232" Height="232" HorizontalAlignment="Left">
+              <TextBlock Text="[QR ngân hàng]" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

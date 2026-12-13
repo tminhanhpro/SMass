@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TrinhChieu.Controls.SlidePreview">
+  <Viewbox Stretch="Uniform">
+    <Border Width="960" Height="540" CornerRadius="24" ClipToBounds="True">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Color="#1B2250" Offset="0"/>
+          <GradientStop Color="#090B1C" Offset="1"/>
+        </LinearGradientBrush>
+      </Border.Background>
+      <Grid>
+        <Image x:Name="Pic" Stretch="Uniform" IsVisible="False" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+        <TextBlock x:Name="Label" Foreground="White" FontWeight="Bold" TextAlignment="Center"
+                   TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="60"/>
+      </Grid>
+    </Border>
+  </Viewbox>
+</UserControl>

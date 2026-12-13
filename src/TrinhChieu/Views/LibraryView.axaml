@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TrinhChieu.Views.LibraryView">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="16">
+    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,10">
+      <TextBlock Text="Thư viện &amp; soạn lễ" FontSize="22" FontWeight="Bold" VerticalAlignment="Top" Margin="0,4,16,0"/>
+      <WrapPanel Grid.Column="1" HorizontalAlignment="Right">
+        <Button Classes="chip" Content="Về màn chiếu" Click="OnBack"/>
+        <Button Classes="chip" Content="Nhập file / thư mục" Tag="Giai đoạn 3.2" Click="OnStub"/>
+        <Button Classes="chip" Content="Dán lời → tạo slide" Tag="Giai đoạn 3.8" Click="OnStub"/>
+        <Button Classes="chip" Content="Nhân bản lễ trước" Tag="Giai đoạn 4.8" Click="OnStub"/>
+        <Button Classes="chip" Content="Xuất / mở gói lễ" Tag="Giai đoạn 4.7" Click="OnStub"/>
+        <Button Classes="chip" Content="Đồng bộ từng phần" Tag="Giai đoạn 7" Click="OnStub"/>
+        <Button Classes="chip" Content="Đồng bộ tất cả" Tag="Giai đoạn 7" Click="OnStub"/>
+        <Button Classes="chip" Content="Đăng lên thư viện chung" Tag="Giai đoạn 7" Click="OnStub"/>
+      </WrapPanel>
+    </Grid>
+    <TextBox Grid.Row="1" Watermark="Tìm theo tên hoặc lời bài hát (gõ không dấu)" Margin="0,0,0,10"/>
+    <WrapPanel x:Name="SeasonChips" Grid.Row="2" Margin="0,0,0,2"/>
+    <WrapPanel x:Name="PartChips" Grid.Row="3" Margin="0,0,0,2"/>
+    <Grid Grid.Row="4" ColumnDefinitions="*,340">
+      <ScrollViewer Margin="0,0,12,0">
+        <ItemsControl x:Name="Cards">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </ScrollViewer>
+      <Border Grid.Column="1" Classes="panel">
+        <ScrollViewer>
+          <StackPanel Spacing="8">
+            <TextBlock Classes="caps" Text="SOẠN LỄ · MẪU CHÚA NHẬT"/>
+            <StackPanel x:Name="Slots" Spacing="8"/>
+            <Button Classes="chip active" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Content="Ghép thành một lần chiếu" Tag="Giai đoạn 4.3" Click="OnStub"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

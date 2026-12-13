@@ -1,0 +1,125 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{DynamicResource BgBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  </Style>
+  <Style Selector="UserControl">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  </Style>
+
+  <Style Selector="TextBlock.caps">
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+  </Style>
+
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Padding" Value="12"/>
+  </Style>
+
+  <!-- Nút chip: nền phẳng, viền mảnh, bo góc -->
+  <Style Selector="Button.chip, ToggleButton.chip">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    <Setter Property="Padding" Value="14,9"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.chip /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="9"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  </Style>
+  <Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.chip:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  </Style>
+  <Style Selector="Button.chip.active /template/ ContentPresenter#PART_ContentPresenter, Button.chip.active:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource ActiveTextBrush}"/>
+  </Style>
+  <Style Selector="Button.chip.active, ToggleButton.chip:checked">
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+
+
+  <!-- Ô slide nhỏ: luôn nền tối như slide thật (ảnh 01, 02) -->
+  <Style Selector="Button.thumb">
+    <Setter Property="Padding" Value="3"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.thumb /template/ ContentPresenter#PART_ContentPresenter, Button.thumb:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.thumb:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#0A0C1A"/>
+    <Setter Property="BorderBrush" Value="#2A2F52"/>
+    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="CornerRadius" Value="12"/>
+  </Style>
+  <Style Selector="Button.thumb:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+  <Style Selector="Button.thumb.active /template/ ContentPresenter#PART_ContentPresenter, Button.thumb.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    <Setter Property="BorderThickness" Value="3"/>
+  </Style>
+
+  <!-- Nút đỏ (Phát trực tiếp) -->
+  <Style Selector="Button.danger">
+    <Setter Property="Padding" Value="16,9"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.danger /template/ ContentPresenter#PART_ContentPresenter, Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GoBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource GoTextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource GoBrush}"/>
+    <Setter Property="CornerRadius" Value="9"/>
+  </Style>
+
+  <!-- Nút lớn EDIT / GO -->
+  <Style Selector="Button.big">
+    <Setter Property="FontSize" Value="22"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Padding" Value="16,18"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  </Style>
+  <!-- GO đang chiếu: luôn có viền dày và chữ trắng đậm, kể cả theme Đỏ -->
+  <Style Selector="Button.goon /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GoBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource GoTextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}"/>
+    <Setter Property="BorderThickness" Value="3"/>
+  </Style>
+  <!-- EDIT đang soạn: viền nhấn dày -->
+  <Style Selector="Button.editon /template/ ContentPresenter#PART_ContentPresenter, Button.editon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    <Setter Property="BorderThickness" Value="3"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  </Style>
+
+  <Style Selector="WrapPanel > Button.chip, WrapPanel > ToggleButton.chip">
+    <Setter Property="Margin" Value="0,0,8,8"/>
+  </Style>
+
+  <Style Selector="TextBox">
+    <Setter Property="Padding" Value="12,9"/>
+    <Setter Property="CornerRadius" Value="9"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  </Style>
+  <Style Selector="TextBox /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource PanelAltBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+  </Style>
+</Styles>
