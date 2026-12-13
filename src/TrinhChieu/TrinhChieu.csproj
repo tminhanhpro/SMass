@@ -4,7 +4,9 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
+    <!-- CA1416: các lệnh COM đã được chặn bằng OperatingSystem.IsWindows() ở lớp ngoài; CS8602: cảnh báo giả với dynamic -->
+    <NoWarn>$(NoWarn);CA1416;CS8602</NoWarn>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>SMass - Church Presentation</Product>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
@@ -17,5 +19,6 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
   </ItemGroup>
 </Project>

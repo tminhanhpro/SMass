@@ -60,6 +60,7 @@
               <Button Classes="chip" Click="OnEditPpt"><c:IconLabel Icon="edit" Text="Sửa trong PowerPoint"/></Button>
               <Button Classes="chip" Click="OnSavePpt"><c:IconLabel Icon="save" Text="Lưu (giữ 3 bản cũ)"/></Button>
               <Button Classes="chip" Click="OnRestoreMenu"><c:IconLabel Icon="restore" Text="Khôi phục bản cũ"/></Button>
+              <Button Classes="chip" Click="OnMarkRefrain"><c:IconLabel Icon="refrain" Text="Đánh dấu / bỏ ĐK"/></Button>
             </WrapPanel>
           </StackPanel>
           <c:SlidePreview x:Name="Preview" Grid.Row="1" Margin="0,10"/>
@@ -95,7 +96,7 @@
               <TextBlock x:Name="NextInfo" Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap"/>
             </Grid>
             <Button Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    BorderBrush="{DynamicResource AccentBrush}" Click="OnRefrain"><c:IconLabel Icon="refrain" Text="Về điệp khúc (D)"/></Button>
+                    BorderBrush="{DynamicResource AccentBrush}" Click="OnRefrain"><c:IconLabel x:Name="RefrainLabel" Icon="refrain" Text="Về điệp khúc (D)"/></Button>
 
             <TextBlock Classes="caps" Text="MÀN XUẤT" Margin="0,6,0,0"/>
             <WrapPanel>
@@ -129,5 +130,20 @@
         </ScrollViewer>
       </Border>
     </Grid>
+    <!-- 2.8: hỏi xác nhận khi bấm Esc lúc đang GO (khác PowerPoint: Esc không tự kết thúc chiếu) -->
+    <Border x:Name="EndConfirm" Grid.RowSpan="3" IsVisible="False" ZIndex="20" Background="#B0000000" CornerRadius="12">
+      <Border Classes="panel" HorizontalAlignment="Center" VerticalAlignment="Center" Width="460" Padding="22"
+              BorderBrush="{DynamicResource GoBrush}" BorderThickness="2">
+        <StackPanel Spacing="14">
+          <TextBlock Text="Kết thúc chiếu?" FontSize="22" FontWeight="Bold"/>
+          <TextBlock TextWrapping="Wrap" Text="Màn chiếu sẽ về hình giáo xứ. Muốn chiếu tiếp thì bấm phím Tới hoặc bấm vào một slide. Bấm Esc lần nữa hoặc Enter để chiếu tiếp."/>
+          <Grid ColumnDefinitions="*,*">
+            <Button x:Name="KeepBtn" Classes="chip" Margin="0,0,6,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontWeight="Bold"
+                    BorderBrush="{DynamicResource AccentBrush}" Click="OnKeepShow"><c:IconLabel Icon="play" Text="Chiếu tiếp"/></Button>
+            <Button Grid.Column="1" Classes="danger" Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnEndShow"><c:IconLabel Icon="pause" Text="Kết thúc chiếu"/></Button>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
   </Grid>
 </UserControl>

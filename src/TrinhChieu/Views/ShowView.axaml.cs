@@ -29,10 +29,14 @@ public partial class ShowView : UserControl
     readonly Dictionary<int, string> _deckPath = new();   // đường dẫn file pptx gốc của bài
     readonly Dictionary<int, int[]> _deckIds = new();     // SlideID từng slide của bài (2.6: tìm lại đúng slide sau khi sửa)
     readonly Dictionary<int, (long Len, DateTime Time)> _deckStamp = new();   // dung lượng + giờ sửa của file lúc nạp gần nhất
+    readonly Dictionary<int, bool[]> _refrain = new();      // 2.10: slide nào là điệp khúc (bài gắn file thật)
+    readonly Dictionary<int, bool[]> _refrainAuto = new();  // kết quả tự nhận (để biết khi nào người dùng sửa tay)
+    readonly List<Border> _thumbBadges = new();
     string _liveInfo = "";                                // "Slide 3/6 · tên bài" của slide đang lên màn chiếu (đứng yên khi EDIT)
     string _num = "";                                     // số slide đang gõ (2.7: số + Enter)
     DateTime _numTime;
     readonly HashSet<int> _edited = new();                // bài đã mở trong PowerPoint để sửa: bấm GO thì lưu và nạp lại
+    bool _confirmEnd;                                     // 2.8: đang hiện hộp "Kết thúc chiếu?"
 
     public ShowView()
     {
@@ -45,6 +49,8 @@ public partial class ShowView : UserControl
         UpdateClock();
         TryDelete(Path.Combine(Path.GetTempPath(), "SMass", "slides"));   // dọn ảnh slide của lần chạy trước
         CheckPowerPoint(false);
+        UpdateRefrainLabel();
+        KeyBindings.Changed += UpdateRefrainLabel;
         AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         t.Tick += (_, _) => UpdateClock();
@@ -88,12 +94,19 @@ public partial class ShowView : UserControl
     {
         ThumbList.Children.Clear();
         _thumbs.Clear();
+        _thumbBadges.Clear();
         for (int i = 0; i < _slides.Length; i++)
         {
             int idx = i;
             var b = new Button { Width = 132, Height = 80 };
             b.Classes.Add("thumb");
-            b.Content = new SlidePreview { Text = _slides[i].Label, ImagePath = _slides[i].Image, TextSize = 110, IsHitTestVisible = false };
+            var badge = new Border { IsVisible = IsRefrain(_item, i), Child = new TextBlock { Text = "ĐK" } };
+            badge.Classes.Add("dk");
+            _thumbBadges.Add(badge);
+            var g = new Grid();
+            g.Children.Add(new SlidePreview { Text = _slides[i].Label, ImagePath = _slides[i].Image, TextSize = 110, IsHitTestVisible = false });
+            g.Children.Add(badge);
+            b.Content = g;
             b.Click += (_, _) => Select(idx);
             _thumbs.Add(b);
             ThumbList.Children.Add(b);
@@ -111,14 +124,15 @@ public partial class ShowView : UserControl
     {
         string name = _deckName.TryGetValue(_item, out var fn) ? fn : SampleData.Order[_item];
         string head = _go ? "XEM TRƯỚC" : "ĐANG SOẠN";
-        PreviewTitle.Text = $"{head} · {name.ToUpperInvariant()} · SLIDE {_sel + 1}/{_slides.Length}";
+        PreviewTitle.Text = $"{head} · {name.ToUpperInvariant()} · SLIDE {_sel + 1}/{_slides.Length}" + (IsRefrain(_item, _sel) ? " · ĐK" : "");
+        for (int i = 0; i < _thumbBadges.Count; i++) _thumbBadges[i].IsVisible = IsRefrain(_item, i);
         Preview.Text = _slides[_sel].Text;
         Preview.ImagePath = _slides[_sel].Image;
         // GO: màn chiếu theo slide đang chọn. EDIT: giữ nguyên slide cuối cùng đã chiếu, dù đổi slide, đổi bài hay nạp lại file.
         if (_go || _liveSlide == null)
         {
             _liveSlide = _slides[_sel];
-            _liveInfo = $"Slide {_sel + 1}/{_slides.Length} · {name}";
+            _liveInfo = $"Slide {_sel + 1}/{_slides.Length} · {name}" + (IsRefrain(_item, _sel) ? " · ĐK" : "");
         }
         LiveInfo.Text = _liveInfo;
         Live.Text = _liveSlide.Text;
@@ -226,6 +240,7 @@ public partial class ShowView : UserControl
             _deckDir[_item] = dir;
             _deckIds[_item] = r.SlideIds ?? Array.Empty<int>();
             _deckStamp[_item] = stamp;
+            SetRefrain(_item, path, r);
             _deckName[_item] = Path.GetFileNameWithoutExtension(path);
             _deckPath[_item] = path;
             _deck[_item] = r.Images.Select((img, i) => new SlideItem($"Slide {i + 1}", "", img)).ToArray();
@@ -362,6 +377,13 @@ public partial class ShowView : UserControl
     /// <summary>2.5: ở EDIT, phím chỉ tác động khung soạn (xem trước), không đụng màn chiếu. Phím khi GO làm ở 2.7.</summary>
     void OnKeys(object? s, KeyEventArgs e)
     {
+        if (_confirmEnd)
+        {
+            // Hộp xác nhận đang mở: Esc = chiếu tiếp (tránh bấm đúp Esc lỡ tay là tắt); Enter/Space/Tab/←/→ để nút trong hộp tự xử lý; phím khác chặn
+            if (e.Key == Key.Escape) { e.Handled = true; HideEndConfirm(); }
+            else if (e.Key is not (Key.Enter or Key.Space or Key.Tab or Key.Left or Key.Right)) e.Handled = true;
+            return;
+        }
         if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox) return;   // đang gõ chữ chạy thì để yên
         if (_go) { OnGoKeys(e); return; }
         if (e.KeyModifiers != KeyModifiers.None) return;
@@ -475,6 +497,7 @@ public partial class ShowView : UserControl
             _deckDir[it] = dir;
             _deckIds[it] = ids;
             _deckStamp[it] = now;
+            SetRefrain(it, path, r);
             _deck[it] = r.Images.Select((img, i) => new SlideItem($"Slide {i + 1}", "", img)).ToArray();
             reloaded = true;
         }
@@ -580,6 +603,8 @@ public partial class ShowView : UserControl
             return;
         }
 
+        if (e.Key == KeyBindings.Refrain) { e.Handled = true; BackToRefrain(); return; }
+
         switch (e.Key)
         {
             case Key.Home: e.Handled = true; if (Covered) ClearCover(); GoTo(0); break;
@@ -587,15 +612,91 @@ public partial class ShowView : UserControl
             case Key.B or Key.OemPeriod: e.Handled = true; ToggleCover(BlackBtn); break;
             case Key.W or Key.OemComma: e.Handled = true; ToggleCover(WhiteBtn); break;
             case Key.E: e.Handled = true; MainWindow.Current?.Toast("Xóa nét vẽ (E): cần nối vào slideshow PowerPoint, làm sau Giai đoạn 0.7"); break;
-            case Key.Escape: e.Handled = true; MainWindow.Current?.Toast("Esc (kết thúc chiếu): sẽ làm ở bước 2.8, có hỏi xác nhận trước"); break;
+            case Key.Escape: e.Handled = true; ShowEndConfirm(); break;
         }
     }
 
-    void OnRefrain(object? s, RoutedEventArgs e)
+    /// <summary>2.8: Esc khi GO không tắt ngay mà hỏi xác nhận. Nút "Chiếu tiếp" được chọn sẵn nên Enter/Space lỡ tay cũng không tắt.</summary>
+    void ShowEndConfirm()
     {
-        for (int j = _sel; j >= 0; j--)
-            if (_slides[j].Label == "Điệp khúc") { Select(j); return; }
-        MainWindow.Current?.Toast("Bài này chưa có slide điệp khúc");
+        _num = "";
+        _confirmEnd = true;
+        EndConfirm.IsVisible = true;
+        KeepBtn.Focus();
+    }
+
+    void HideEndConfirm()
+    {
+        _confirmEnd = false;
+        EndConfirm.IsVisible = false;
+        Focus();
+    }
+
+    void OnKeepShow(object? s, RoutedEventArgs e) => HideEndConfirm();
+
+    /// <summary>Kết thúc chiếu: màn chiếu về hình giáo xứ, giữ nguyên vị trí slide. Phím Tới/Lui đầu tiên (hoặc bấm slide) chiếu lại.
+    /// Màn xuất thật (tivi, livestream) làm ở Giai đoạn 5; hiện chỉ đổi ô "đang chiếu" trong app.</summary>
+    void OnEndShow(object? s, RoutedEventArgs e)
+    {
+        HideEndConfirm();
+        BlackBtn.IsChecked = WhiteBtn.IsChecked = false;
+        ParishBtn.IsChecked = true;
+        RefreshAll();
+        MainWindow.Current?.Toast("Đã kết thúc chiếu: màn chiếu về hình giáo xứ. Bấm phím Tới để chiếu lại");
+    }
+
+    /// <summary>Slide thứ idx của bài item có phải điệp khúc không (bài mẫu dựa vào nhãn "Điệp khúc").</summary>
+    bool IsRefrain(int item, int idx)
+    {
+        if (_refrain.TryGetValue(item, out var marks)) return idx >= 0 && idx < marks.Length && marks[idx];
+        var sl = _deck.TryGetValue(item, out var d) ? d : SampleData.Slides(SampleData.Order[item]);
+        return idx >= 0 && idx < sl.Length && sl[idx].Label == "Điệp khúc";
+    }
+
+    /// <summary>Tính lại cờ ĐK của bài sau khi nạp file: tự nhận từ chữ trong slide, rồi áp phần người dùng đã sửa tay (theo SlideID).</summary>
+    void SetRefrain(int item, string path, DeckResult r)
+    {
+        var ids = r.SlideIds ?? Array.Empty<int>();
+        var ov = RefrainStore.Overrides(path);
+        var auto = new bool[r.Images.Length];
+        var marks = new bool[r.Images.Length];
+        for (int i = 0; i < marks.Length; i++)
+        {
+            auto[i] = r.Texts != null && i < r.Texts.Length && RefrainStore.LooksLikeRefrain(r.Texts[i]);
+            marks[i] = i < ids.Length && ov.TryGetValue(ids[i], out var v) ? v : auto[i];
+        }
+        _refrain[item] = marks;
+        _refrainAuto[item] = auto;
+    }
+
+    /// <summary>2.10: người dùng đánh dấu hoặc bỏ đánh dấu ĐK cho slide đang chọn; nhớ theo file và SlideID.</summary>
+    void OnMarkRefrain(object? s, RoutedEventArgs e)
+    {
+        if (!_deckPath.TryGetValue(_item, out var path) || !_refrain.TryGetValue(_item, out var marks)
+            || !_deckIds.TryGetValue(_item, out var ids) || _sel >= ids.Length)
+        {
+            MainWindow.Current?.Toast("Bài này chưa có file thật nên chưa đánh dấu ĐK được");
+            return;
+        }
+        bool now = !marks[_sel];
+        marks[_sel] = now;
+        bool auto = _refrainAuto.TryGetValue(_item, out var a) && _sel < a.Length && a[_sel];
+        RefrainStore.Set(path, ids[_sel], now, auto);
+        RefreshAll();
+        MainWindow.Current?.Toast(now ? $"Slide {_sel + 1} là điệp khúc (ĐK)" : $"Slide {_sel + 1} không còn là điệp khúc");
+    }
+
+    /// <summary>Về slide điệp khúc gần nhất đứng trước slide đang chọn (nút "Về điệp khúc" và phím D).</summary>
+    void OnRefrain(object? s, RoutedEventArgs e) => BackToRefrain();
+
+    void UpdateRefrainLabel() => RefrainLabel.Text = $"Về điệp khúc ({KeyBindings.Refrain})";
+
+    void BackToRefrain()
+    {
+        if (IsRefrain(_item, _sel)) { MainWindow.Current?.Toast("Đang ở slide điệp khúc"); return; }
+        for (int j = _sel - 1; j >= 0; j--)
+            if (IsRefrain(_item, j)) { if (Covered) ClearCover(); GoTo(j); return; }
+        MainWindow.Current?.Toast("Chưa có slide điệp khúc phía trước. Bấm \"Đánh dấu / bỏ ĐK\" để chọn");
     }
 
     void OnSettings(object? s, RoutedEventArgs e) => MainWindow.Current?.Navigate("set");

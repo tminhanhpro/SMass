@@ -14,7 +14,8 @@ public sealed record PptStatus(PptState State, string Summary, string Help);
 /// <summary>Lớp riêng để điều khiển PowerPoint (kế hoạch mục 2). Bước 2.1 mới có kiểm tra cài đặt.</summary>
 /// <param name="Images">Đường dẫn ảnh PNG từng slide, theo thứ tự (rỗng nếu lỗi).</param>
 /// <param name="SlideIds">Mã SlideID của từng slide (cùng thứ tự với Images). Mã này không đổi khi chèn, xoá, kéo slide khác, nên dùng để tìm lại đúng slide sau khi sửa (bước 2.6).</param>
-public sealed record DeckResult(bool Ok, string Message, string[] Images, int[]? SlideIds = null);
+/// <param name="Texts">Chữ ở đầu mỗi slide (cùng thứ tự với Images), dùng để nhận diện điệp khúc (bước 2.10).</param>
+public sealed record DeckResult(bool Ok, string Message, string[] Images, int[]? SlideIds = null, string[]? Texts = null);
 
 public sealed record SimpleResult(bool Ok, string Message);
 
@@ -280,6 +281,33 @@ public sealed class PowerPointService : IPowerPointService
         finally { try { Marshal.FinalReleaseComObject(app); } catch { } }
     }
 
+    /// <summary>Chữ của slide theo thứ tự hình, cắt ngắn (chỉ cần vài dòng đầu). Lỗi ở một hình thì bỏ qua hình đó.</summary>
+    [SupportedOSPlatform("windows")]
+    static string SlideText(dynamic slide)
+    {
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            int count = slide.Shapes.Count;
+            for (int k = 1; k <= count && sb.Length < 400; k++)
+            {
+                try
+                {
+                    dynamic sh = slide.Shapes.Item(k);
+                    if ((int)sh.HasTextFrame != 0)
+                    {
+                        string t = sh.TextFrame.TextRange.Text;
+                        if (!string.IsNullOrWhiteSpace(t)) sb.AppendLine(t.Trim());
+                    }
+                    Marshal.FinalReleaseComObject(sh);
+                }
+                catch { /* hình không có chữ hoặc không đọc được */ }
+            }
+        }
+        catch { }
+        return sb.ToString();
+    }
+
     static string ShortError(Exception ex)
     {
         var m = ex is COMException ? ex.Message : ex.GetBaseException().Message;
@@ -309,16 +337,18 @@ public sealed class PowerPointService : IPowerPointService
             Directory.CreateDirectory(outDir);
             var files = new string[n];
             var ids = new int[n];
+            var texts = new string[n];
             for (int i = 1; i <= n; i++)
             {
                 files[i - 1] = System.IO.Path.Combine(outDir, $"slide-{i:000}.png");
                 dynamic slide = pres.Slides.Item(i);
                 ids[i - 1] = (int)slide.SlideID;
                 slide.Export(files[i - 1], "PNG", width, height);
+                texts[i - 1] = SlideText(slide);
                 Marshal.FinalReleaseComObject(slide);
             }
             Logger.Info($"Đã xuất {n} slide từ {path}");
-            return new(true, $"{n} slide", files, ids);
+            return new(true, $"{n} slide", files, ids, texts);
         }
         finally
         {

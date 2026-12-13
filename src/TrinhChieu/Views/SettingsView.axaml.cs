@@ -22,7 +22,18 @@ public partial class SettingsView : UserControl
         var v = typeof(App).Assembly.GetName().Version;
         VersionText.Text = $"SMass · Trình chiếu nhà thờ · phiên bản {v?.Major}.{v?.Minor}.{v?.Build}";
         PptText.Text = PowerPointService.Instance.Check().Summary;
+        DbText.Text = LibraryDb.Describe();
         Refresh();
+    }
+
+    /// <summary>3.1: chạy thử cơ sở dữ liệu trên file tạm (không đụng thư viện thật) và hiện từng dòng Đạt/LỖI.</summary>
+    async void OnDbTest(object? s, RoutedEventArgs e)
+    {
+        DbTestBtn.IsEnabled = false;
+        DbTestResult.IsVisible = true;
+        DbTestResult.Text = "Đang kiểm tra...";
+        try { DbTestResult.Text = await Task.Run(LibraryDb.SelfTest); }
+        finally { DbTestBtn.IsEnabled = true; }
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
@@ -39,6 +50,8 @@ public partial class SettingsView : UserControl
             sizes.First(m => m.Item1 == ThemeService.Settings.FontSize).Item2,
             v => ThemeService.SetFontSize(sizes.First(m => m.Item2 == v).Item1));
         BuildThemeTiles();
+        Chips(RefrainKeyChips, KeyBindings.Choices.Select(k => k.ToString()).ToArray(), KeyBindings.Refrain.ToString(),
+            v => { if (Enum.TryParse<Key>(v, out var k) && !KeyBindings.SetRefrain(k)) MainWindow.Current?.Toast("Phím này đã có tác dụng khác"); });
         ShowPage();
     }
 

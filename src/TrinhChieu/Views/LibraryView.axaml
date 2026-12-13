@@ -1,12 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="TrinhChieu.Views.LibraryView">
-  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="16">
+             x:Class="TrinhChieu.Views.LibraryView"
+             DragDrop.AllowDrop="True">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="16">
     <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,10">
       <TextBlock Text="Thư viện &amp; soạn lễ" FontSize="22" FontWeight="Bold" VerticalAlignment="Top" Margin="0,4,16,0"/>
       <WrapPanel Grid.Column="1" HorizontalAlignment="Right">
         <Button Classes="chip" Content="Về màn chiếu" Click="OnBack"/>
-        <Button Classes="chip" Content="Nhập file / thư mục" Tag="Giai đoạn 3.2" Click="OnStub"/>
+        <Button x:Name="ImportBtn" Classes="chip" Content="Nhập file / thư mục" Click="OnImportMenu"/>
+        <Button Classes="chip" Content="Gợi ý mùa / phần lễ" Click="OnTagOpen"/>
+        <Button Classes="chip" Content="File trùng" Click="OnDupOpen"/>
+        <Button Classes="chip" Content="Kiểm tra font" Click="OnFontOpen"/>
         <Button Classes="chip" Content="Dán lời → tạo slide" Tag="Giai đoạn 3.8" Click="OnStub"/>
         <Button Classes="chip" Content="Nhân bản lễ trước" Tag="Giai đoạn 4.8" Click="OnStub"/>
         <Button Classes="chip" Content="Xuất / mở gói lễ" Tag="Giai đoạn 4.7" Click="OnStub"/>
@@ -15,10 +19,17 @@
         <Button Classes="chip" Content="Đăng lên thư viện chung" Tag="Giai đoạn 7" Click="OnStub"/>
       </WrapPanel>
     </Grid>
-    <TextBox Grid.Row="1" Watermark="Tìm theo tên hoặc lời bài hát (gõ không dấu)" Margin="0,0,0,10"/>
-    <WrapPanel x:Name="SeasonChips" Grid.Row="2" Margin="0,0,0,2"/>
-    <WrapPanel x:Name="PartChips" Grid.Row="3" Margin="0,0,0,2"/>
-    <Grid Grid.Row="4" ColumnDefinitions="*,340">
+    <!-- 3.2: kết quả nhập file -->
+    <Border x:Name="ImportBox" Grid.Row="1" IsVisible="False" Classes="panel" Margin="0,0,0,10" Padding="12,9">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="ImportText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="chip" Content="Đóng" VerticalAlignment="Top" Margin="12,0,0,0" Click="OnImportClose"/>
+      </Grid>
+    </Border>
+    <TextBox Grid.Row="2" Watermark="Tìm theo tên hoặc lời bài hát (gõ không dấu)" Margin="0,0,0,10"/>
+    <WrapPanel x:Name="SeasonChips" Grid.Row="3" Margin="0,0,0,2"/>
+    <WrapPanel x:Name="PartChips" Grid.Row="4" Margin="0,0,0,2"/>
+    <Grid Grid.Row="5" ColumnDefinitions="*,340">
       <ScrollViewer Margin="0,0,12,0">
         <ItemsControl x:Name="Cards">
           <ItemsControl.ItemsPanel>
@@ -37,5 +48,41 @@
         </ScrollViewer>
       </Border>
     </Grid>
+    <!-- 3.2: hiện khi kéo file hoặc thư mục vào cửa sổ -->
+    <Border x:Name="DropHint" Grid.RowSpan="6" IsVisible="False" IsHitTestVisible="False" ZIndex="20" Background="#99000000" CornerRadius="12">
+      <TextBlock Text="Thả file .ppt, .pptx hoặc thư mục vào đây để nhập" FontSize="22" FontWeight="Bold" Foreground="White"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+    </Border>
+    <!-- 3.3: xác nhận gợi ý mùa và phần lễ -->
+    <Border x:Name="TagBox" Grid.RowSpan="6" IsVisible="False" ZIndex="15" Background="#CC000000" CornerRadius="12" Padding="24">
+      <Border Classes="panel" MaxWidth="1000" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="16">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Gợi ý mùa và phần lễ" FontSize="20" FontWeight="Bold"/>
+            <TextBlock x:Name="TagIntro" Classes="muted" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ScrollViewer Grid.Row="1" Margin="0,10"><StackPanel x:Name="TagGroups" Spacing="10"/></ScrollViewer>
+          <WrapPanel Grid.Row="2" HorizontalAlignment="Right">
+            <Button Classes="chip" Content="Để sau" Click="OnTagClose"/>
+            <Button x:Name="TagSaveBtn" Classes="chip active" Content="Lưu các nhóm đã chọn" Click="OnTagSave"/>
+          </WrapPanel>
+        </Grid>
+      </Border>
+    </Border>
+    <!-- 3.4: danh sách file trùng, font thiếu -->
+    <Border x:Name="InfoBox" Grid.RowSpan="6" IsVisible="False" ZIndex="16" Background="#CC000000" CornerRadius="12" Padding="24">
+      <Border Classes="panel" MaxWidth="1000" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="16">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock x:Name="InfoTitle" FontSize="20" FontWeight="Bold"/>
+            <TextBlock x:Name="InfoIntro" Classes="muted" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ScrollViewer Grid.Row="1" Margin="0,10"><StackPanel x:Name="InfoBody" Spacing="10"/></ScrollViewer>
+          <WrapPanel Grid.Row="2" HorizontalAlignment="Right">
+            <Button Classes="chip" Content="Đóng" Click="OnInfoClose"/>
+          </WrapPanel>
+        </Grid>
+      </Border>
+    </Border>
   </Grid>
 </UserControl>

@@ -2,45 +2,96 @@ name: build
 on:
   push:
     branches: [main, master]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write   # cần để tự tạo Release khi đẩy tag vX.Y.Z
+  contents: write   # cần để tự tạo Release
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
+
+      # Số phiên bản = "số lớn.số nhỏ" trong TrinhChieu.csproj (mục <Version>) + số lần build (tăng dần mỗi lần)
+      - name: Tính số phiên bản
+        id: ver
+        shell: pwsh
+        run: |
+          $base = ([xml](Get-Content src/TrinhChieu/TrinhChieu.csproj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $p = $base.Split('.')
+          $ver = "$($p[0]).$($p[1]).${{ github.run_number }}"
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "Phiên bản: $ver"
 
       - name: Build và đóng gói exe (Windows 64-bit, không cần cài .NET)
         run: >
           dotnet publish src/TrinhChieu/TrinhChieu.csproj -c Release -r win-x64
           --self-contained true -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
           -p:DebugType=none -p:DebugSymbols=false
+          -p:Version=${{ steps.ver.outputs.version }}
+          -p:InformationalVersion=${{ steps.ver.outputs.version }}
           -o publish
 
-      - name: Đổi tên exe thành SMass.exe và nén zip
+      - name: Đổi tên exe thành SMass.exe
+        shell: pwsh
+        run: Rename-Item publish/TrinhChieu.exe SMass.exe
+
+      # Chạy thử chính file exe vừa build: mở app thật, dựng cả 3 màn, thử SQLite, rồi tự thoát.
+      # Không đạt thì in nhật ký lỗi ra ngay đây (không chặn việc đưa lên Releases, nhưng ghi rõ trong ghi chú bản phát hành).
+      - name: Chạy thử exe (smoke test)
+        id: smoke
+        continue-on-error: true
         shell: pwsh
         run: |
-          Rename-Item publish/TrinhChieu.exe SMass.exe
-          Compress-Archive -Path publish/* -DestinationPath SMass-win-x64.zip
+          $exe = Join-Path $PWD "publish/SMass.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke" -PassThru
+          $done = $p.WaitForExit(90000)
+          $code = if ($done) { $p.ExitCode } else { -1 }
+          if (-not $done) { try { $p.Kill() } catch {} }
+          Write-Host "Mã thoát: $code"
+          $logs = Join-Path $env:APPDATA "TrinhChieu/logs"
+          if (Test-Path $logs) { Get-ChildItem $logs -Filter *.log | ForEach-Object { Write-Host "=== $($_.Name)"; Get-Content $_.FullName } }
+          else { Write-Host "Không thấy thư mục nhật ký: $logs (exe có thể đã chết trước khi ghi được gì)" }
+          if ($code -ne 0) { Write-Host "::error::exe không chạy đạt (mã $code). Xem nhật ký ở trên."; exit 1 }
 
-      - uses: actions/upload-artifact@v4
+      - name: Nén zip
+        shell: pwsh
+        run: Compress-Archive -Path publish/SMass.exe -DestinationPath SMass-win-x64.zip
+
+      - uses: actions/upload-artifact@v6
         with:
           name: SMass-win-x64
-          path: SMass-win-x64.zip
+          path: |
+            SMass-win-x64.zip
+            publish/SMass.exe
 
-      - name: Tạo Release (chỉ khi đẩy tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: SMass-win-x64.zip
+      # Mỗi lần build xong trên nhánh chính: tự tạo bản phát hành mới vX.Y.Z (Z tăng dần), đính SMass.exe và zip
+      - name: Đưa lên Releases
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $sha = (Get-FileHash publish/SMass.exe -Algorithm SHA256).Hash.ToLower()
+          $smoke = if ("${{ steps.smoke.outcome }}" -eq "success") { "Đạt (exe đã được mở thử trên Windows sạch)" } else { "KHÔNG đạt, xem nhật ký ở bước 'Chạy thử exe' trong Actions" }
+          $notes = @"
+          Bản $ver (build số ${{ github.run_number }}, commit ${{ github.sha }}).
+
+          Tải **SMass.exe** về và chạy trực tiếp (không cần cài .NET). Không mở file trong khi vẫn nằm trong zip.
+          Chạy thử tự động: $smoke
+          SHA-256 SMass.exe: $sha
+
+          Exe chưa ký số nên Windows SmartScreen có thể cảnh báo: bấm "Thông tin thêm" rồi "Vẫn chạy".
+          Nếu app không mở được: vào %AppData%\TrinhChieu\logs, gửi file .log mới nhất.
+          "@
+          $notes | Set-Content notes.md -Encoding utf8
+          Copy-Item publish/SMass.exe SMass.exe
+          gh release create "v$ver" SMass.exe SMass-win-x64.zip --title "SMass $ver" --notes-file notes.md --target "${{ github.sha }}" --latest

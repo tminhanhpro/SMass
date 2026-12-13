@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using TrinhChieu.Services;
 
@@ -5,12 +6,51 @@ namespace TrinhChieu;
 
 internal static class Program
 {
+    /// <summary>true khi chạy bằng "SMass.exe --smoke": app tự mở, kiểm tra, rồi tự thoát (dùng trên GitHub Actions để biết exe có chạy được không).</summary>
+    public static bool SmokeMode { get; private set; }
+
+    /// <summary>Lỗi ghi nhận trong lúc chạy thử (smoke). null = chưa thấy lỗi.</summary>
+    public static string? SmokeError { get; set; }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxW")]
+    static extern int MessageBox(IntPtr hWnd, string text, string caption, uint type);
+
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Logger.Error("Lỗi không bắt được", e.ExceptionObject as Exception);
-        try { BuildAvaloniaApp().StartWithClassicDesktopLifetime(args); }
-        catch (Exception ex) { Logger.Error("App dừng do lỗi", ex); throw; }
+        SmokeMode = args.Contains("--smoke");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            Logger.Error("Lỗi không bắt được", e.ExceptionObject as Exception);
+            if (SmokeMode) SmokeError ??= "Lỗi không bắt được: " + e.ExceptionObject;
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) => Logger.Error("Lỗi trong tác vụ nền", e.Exception);
+
+        try
+        {
+            Logger.Info($"Mở app {(SmokeMode ? "(chạy thử --smoke) " : "")}· {Environment.OSVersion} · .NET {Environment.Version}");
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("App dừng do lỗi", ex);
+            ShowFatal(ex);
+            return 1;
+        }
+    }
+
+    /// <summary>App tắt vì lỗi thì hiện hộp báo (trước đây app đóng im lặng nên không biết lỗi gì).</summary>
+    static void ShowFatal(Exception ex)
+    {
+        var root = ex.GetBaseException();
+        string text = "SMass không khởi động được.\n\n" + root.GetType().Name + ": " + root.Message +
+                      "\n\nNhật ký lỗi nằm ở:\n" + Logger.Dir + "\n\nHãy gửi file nhật ký mới nhất cho người hỗ trợ.";
+        if (SmokeMode || !OperatingSystem.IsWindows())
+        {
+            Console.Error.WriteLine(text);
+            return;
+        }
+        try { MessageBox(IntPtr.Zero, text, "SMass", 0x10); } catch { /* không hiện được hộp thoại thì thôi, nhật ký đã ghi */ }
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

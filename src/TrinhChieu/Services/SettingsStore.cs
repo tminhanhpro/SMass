@@ -7,6 +7,7 @@ public sealed class AppSettings
     public string Mode { get; set; } = "Toi";        // Toi | Sang | Windows
     public string Theme { get; set; } = "Tim";       // Auto | Tim | Hong | TrangVang | XanhLa | Do | XanhDuong | Den
     public string FontSize { get; set; } = "Vua";    // Vua | Lon | RatLon
+    public string RefrainKey { get; set; } = "D";    // phím về điệp khúc (một chữ A-Z, không trùng phím khác)
 }
 
 public static class SettingsStore

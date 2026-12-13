@@ -36,6 +36,13 @@
               <WrapPanel x:Name="FontChips"/>
             </StackPanel>
           </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="caps" Text="PHÍM VỀ ĐIỆP KHÚC"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="Chỉ hiện các phím chữ chưa có tác dụng khác (không trùng phím chiếu của PowerPoint và phím của app). Có hiệu lực khi đang GO."/>
+              <WrapPanel x:Name="RefrainKeyChips"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
 
         <!-- Màn xuất + Livestream (ảnh 05) -->
@@ -129,8 +136,12 @@
           <StackPanel Spacing="10">
             <Image Source="avares://TrinhChieu/Assets/smass-logo.png" Width="160" Height="160" HorizontalAlignment="Left" RenderOptions.BitmapInterpolationMode="HighQuality"/>
             <TextBlock Classes="caps" Text="ỨNG DỤNG PHI LỢI NHUẬN PHỤC VỤ GIÁO XỨ"/>
-            <Border Classes="panel" Padding="12,9"><StackPanel Spacing="4"><TextBlock x:Name="VersionText"/><TextBlock x:Name="PptText" Classes="muted"/></StackPanel></Border>
-            <WrapPanel><Button Classes="chip" Content="Gửi báo lỗi" Tag="Giai đoạn 10.6" Click="OnStub"/></WrapPanel>
+            <Border Classes="panel" Padding="12,9"><StackPanel Spacing="4"><TextBlock x:Name="VersionText"/><TextBlock x:Name="PptText" Classes="muted"/><TextBlock x:Name="DbText" Classes="muted" TextWrapping="Wrap"/></StackPanel></Border>
+            <WrapPanel>
+              <Button Classes="chip" Content="Gửi báo lỗi" Tag="Giai đoạn 10.6" Click="OnStub"/>
+              <Button x:Name="DbTestBtn" Classes="chip" Content="Kiểm tra cơ sở dữ liệu" Click="OnDbTest"/>
+            </WrapPanel>
+            <TextBlock x:Name="DbTestResult" IsVisible="False" TextWrapping="Wrap"/>
             <TextBlock Text="Đóng góp (không bao giờ hiện lên màn chiếu)"/>
             <Border Background="White" Width="232" Height="232" HorizontalAlignment="Left">
               <TextBlock Text="[QR ngân hàng]" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/>
