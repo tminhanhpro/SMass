@@ -13,11 +13,11 @@
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock x:Name="Clock" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
-          <Button Classes="chip" Tag="Giai đoạn 5" Click="OnStub"><c:IconLabel Icon="rehearse" Text="Tập dượt"/></Button>
-          <Button Classes="chip" Tag="Giai đoạn 5" Click="OnStub"><c:IconLabel Icon="check" Text="Kiểm tra trước lễ"/></Button>
+          <Button Classes="chip" Click="OnRehearse"><c:IconLabel Icon="rehearse" Text="Tập dượt"/></Button>
+          <Button Classes="chip" Click="OnPreCheck"><c:IconLabel Icon="check" Text="Kiểm tra trước lễ"/></Button>
           <Button Classes="chip" Click="OnSettings"><c:IconLabel Icon="sliders" Text="Cài đặt"/></Button>
-          <Button Classes="chip" Tag="Giai đoạn 6" Click="OnStub"><c:IconLabel Icon="phone" Text="Điện thoại (QR)"/></Button>
-          <Button Classes="danger" Tag="Giai đoạn 8" Click="OnStub"><c:IconLabel Icon="live" Text="Phát trực tiếp"/></Button>
+          <Button Classes="chip" Click="OnPhone"><c:IconLabel Icon="phone" Text="Điện thoại (QR)"/></Button>
+          <Button Classes="danger" Click="OnLive"><c:IconLabel Icon="live" Text="Phát trực tiếp"/></Button>
         </StackPanel>
       </Grid>
     </Border>
@@ -42,7 +42,7 @@
           <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="8">
               <StackPanel x:Name="OrderList" Spacing="8"/>
-              <Button Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Tag="Giai đoạn 4.5" Click="OnStub"><c:IconLabel Icon="bolt" Text="Chèn bài đột xuất"/></Button>
+              <Button Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnInsertSong"><c:IconLabel Icon="bolt" Text="Chèn bài đột xuất"/></Button>
             </StackPanel>
           </ScrollViewer>
           <Button Grid.Row="2" Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
@@ -56,7 +56,11 @@
           <StackPanel>
             <TextBlock x:Name="PreviewTitle" Classes="caps" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
             <WrapPanel>
+              <Button Classes="chip active" Content="🖥 Bật / tắt màn chiếu" Click="OnToggleOutput"/>
+              <Button Classes="chip" Content="Chữ chạy" Click="OnTicker"/>
+              <Button Classes="chip" Content="Mở lại lễ đang chiếu dở" Click="OnResume"/>
               <Button x:Name="OpenBtn" Classes="chip" Click="OnOpenPptx"><c:IconLabel Icon="open" Text="Mở file .pptx"/></Button>
+              <Button Classes="chip" Content="✎ Gõ chữ trong app" Click="OnTypeText"/>
               <Button Classes="chip" Click="OnEditPpt"><c:IconLabel Icon="edit" Text="Sửa trong PowerPoint"/></Button>
               <Button Classes="chip" Click="OnSavePpt"><c:IconLabel Icon="save" Text="Lưu (giữ 3 bản cũ)"/></Button>
               <Button Classes="chip" Click="OnRestoreMenu"><c:IconLabel Icon="restore" Text="Khôi phục bản cũ"/></Button>

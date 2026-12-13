@@ -161,4 +161,21 @@
     <Setter Property="Background" Value="{DynamicResource PanelAltBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
   </Style>
+  <Style Selector="Button.back">
+    <Setter Property="FontSize" Value="18"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Padding" Value="20,12"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="Margin" Value="0,0,16,6"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.back /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#D00000"/>
+    <Setter Property="Foreground" Value="#FFFFFF"/>
+  </Style>
+  <Style Selector="Button.back:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#A00000"/>
+    <Setter Property="Foreground" Value="#FFFFFF"/>
+  </Style>
 </Styles>

@@ -1,0 +1,82 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using TrinhChieu.Services;
+
+namespace TrinhChieu.Views;
+
+/// <summary>8.3: bắt đầu / dừng phát và chuyển cảnh OBS.</summary>
+public sealed class LiveDialog : Window
+{
+    readonly StackPanel _panel = new() { Margin = new Thickness(20), Spacing = 8 };
+    readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
+    readonly Action<bool> _streaming;
+
+    /// <param name="streaming">báo cho màn chính bắt đầu / dừng đếm giờ (5.9)</param>
+    public LiveDialog(Action<bool> streaming)
+    {
+        _streaming = streaming;
+        Title = "Phát trực tiếp (OBS)";
+        Width = 420;
+        Height = 560;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Content = new ScrollViewer { Content = _panel };
+        _panel.Children.Add(_status);
+        Opened += async (_, _) => await Load();
+    }
+
+    Button Add(Panel p, string text, Func<Task> run)
+    {
+        var b = new Button { Content = text };
+        b.Click += async (_, _) =>
+        {
+            b.IsEnabled = false;
+            try { await run(); }
+            catch (Exception ex) { Logger.Error("Lệnh OBS lỗi", ex); _status.Text = ex.Message; }
+            finally { b.IsEnabled = true; }
+        };
+        p.Children.Add(b);
+        return b;
+    }
+
+    async Task Load()
+    {
+        var ticker = new CheckBox { Content = "Chữ chạy trên livestream" };
+        Add(_panel, "Tạo cảnh SMass / cập nhật chữ chạy", async () =>
+        {
+            await ObsSlides.SetupAsync(ticker.IsChecked == true, TickerDialog.Message);
+            _status.Text = "Đã cập nhật cảnh SMass trong OBS";
+        });
+        _panel.Children.Add(ticker);
+
+        // Bắt đầu và dừng đều phải bấm hai lần để tránh lỡ tay trong giờ lễ
+        bool armed = false;
+        Button go = null!;
+        go = Add(_panel, "Bắt đầu / dừng phát", async () =>
+        {
+            bool on = (await ObsClient.Request("GetStreamStatus")).GetProperty("outputActive").GetBoolean();
+            if (!armed) { armed = true; go.Content = on ? "Bấm lần nữa để DỪNG PHÁT" : "Bấm lần nữa để BẮT ĐẦU PHÁT"; return; }
+            armed = false;
+            go.Content = "Bắt đầu / dừng phát";
+            await ObsClient.Request(on ? "StopStream" : "StartStream");
+            _streaming(!on);
+            _status.Text = on ? "Đã dừng phát" : "Đã bắt đầu phát";
+        });
+
+        var guide = new Button { Content = "Hướng dẫn phát YouTube + Facebook cùng lúc" };
+        guide.Click += (_, _) => new MultiStreamGuide().ShowDialog(this);
+        _panel.Children.Add(guide);
+
+        try
+        {
+            var list = await ObsClient.Request("GetSceneList");
+            _panel.Children.Add(new TextBlock { Text = "Chuyển cảnh:" });
+            foreach (var sc in list.GetProperty("scenes").EnumerateArray().Reverse())
+            {
+                string name = sc.GetProperty("sceneName").GetString()!;
+                Add(_panel, name, () => ObsClient.Request("SetCurrentProgramScene", new { sceneName = name }));
+            }
+        }
+        catch (Exception ex) { Logger.Error("Không kết nối OBS", ex); _status.Text = "Chưa kết nối được OBS. Vào Cài đặt > Livestream. " + ex.Message; }
+    }
+}

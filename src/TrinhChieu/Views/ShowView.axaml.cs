@@ -19,6 +19,10 @@ public partial class ShowView : UserControl
     int _sel = 2;        // slide đang xem trước
     int _live = 2;       // slide đang chiếu thật (đứng yên khi EDIT)
     bool _go = true;
+    string[] _parts = SampleData.Order;   // 4.3: các phần của lễ đang chiếu
+    int _firstExtra = int.MaxValue;        // 4.5: từ vị trí này trở đi là bài chèn đột xuất
+    (int Item, int Slide)? _returnTo;      // 4.5: chỗ quay lại sau bài chèn
+    bool _waiting, _loadingOrder;          // hình chờ giữa hai bài
     SlideItem[] _slides = Array.Empty<SlideItem>();
     SlideItem? _liveSlide;   // ảnh chụp slide đang lên màn chiếu; EDIT thì giữ nguyên (đứng hình)
     readonly List<Button> _thumbs = new();
@@ -46,6 +50,10 @@ public partial class ShowView : UserControl
         BuildOrder();
         LoadItem(_item, 2);
         SetMode(true);
+        Clock.Background = Brushes.Transparent;
+        Clock.Cursor = new Cursor(StandardCursorType.Hand);
+        ToolTip.SetTip(Clock, "Bấm để bắt đầu / dừng đếm thời lượng livestream");
+        Clock.PointerPressed += OnLiveTimer;
         UpdateClock();
         TryDelete(Path.Combine(Path.GetTempPath(), "SMass", "slides"));   // dọn ảnh slide của lần chạy trước
         CheckPowerPoint(false);
@@ -59,17 +67,42 @@ public partial class ShowView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    void UpdateClock() => Clock.Text = $"{DateTime.Now:HH:mm} · Live 00:00";
+    void UpdateClock()
+    {
+        var t = _liveTimer.Elapsed;
+        string live = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
+        Clock.Text = $"{DateTime.Now:HH:mm} · {(_liveTimer.IsRunning ? "● " : "")}Live {live}";
+        CheckOutputScreen();
+    }
+
+    // 5.9: thời lượng livestream, bấm tay vào đồng hồ (tới Giai đoạn 8 sẽ tự chạy theo OBS). Chỉ hiện trên màn điều khiển.
+    readonly System.Diagnostics.Stopwatch _liveTimer = new();
+
+    // 8.3: bảng phát trực tiếp
+    void OnLive(object? s, RoutedEventArgs e)
+    {
+        if (MainWindow.Current is not { } win) return;
+        if (_rehearsing) { win.Toast("ĐANG TẬP DƯỢT: không phát trực tiếp"); return; }
+        new LiveDialog(on => { if (on) _liveTimer.Restart(); else _liveTimer.Stop(); UpdateClock(); }).Show(win);
+    }
+
+    void OnLiveTimer(object? s, PointerPressedEventArgs e)
+    {
+        if (_liveTimer.IsRunning) _liveTimer.Stop();   // dừng: giữ số để xem
+        else if (_rehearsing) { MainWindow.Current?.Toast("ĐANG TẬP DƯỢT: không đếm livestream"); return; }
+        else _liveTimer.Restart();
+        UpdateClock();
+    }
 
     void BuildOrder()
     {
         OrderList.Children.Clear();
-        for (int i = 0; i < SampleData.Order.Length; i++)
+        for (int i = 0; i < _parts.Length; i++)
         {
             int idx = i;
             var b = new Button
             {
-                Content = $"{i + 1}. {SampleData.Order[i]}",
+                Content = $"{i + 1}. {_parts[i]}",
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
             };
@@ -80,10 +113,81 @@ public partial class ShowView : UserControl
         }
     }
 
+    /// <summary>4.3: đưa lễ đã soạn lên màn chiếu, nạp lần lượt từng bài. Xong thì ở EDIT, bấm GO để chiếu.</summary>
+    public async Task LoadOrderAsync(ServiceOrder o)
+    {
+        if (_loadingOrder || o.Slots.Count == 0) return;
+        _loadingOrder = true;
+        try
+        {
+            SetMode(false);
+            _deck.Clear(); _deckName.Clear(); _deckDir.Clear(); _deckPath.Clear(); _deckIds.Clear();
+            _deckStamp.Clear(); _refrain.Clear(); _refrainAuto.Clear(); _edited.Clear();
+            _parts = o.Slots.Select(x => x.Part).ToArray();
+            _order = null; _waiting = false;
+            _firstExtra = int.MaxValue; _returnTo = null;
+            var missing = new List<string>();
+            for (int i = 0; i < o.Slots.Count; i++)
+            {
+                var slot = o.Slots[i];
+                if (slot.Empty) continue;
+                if (!File.Exists(slot.Path)) { missing.Add(slot.Title); continue; }
+                LoadItem(i, 0);
+                await LoadDeckAsync(slot.Path, 0);
+                if (!_deckPath.ContainsKey(i)) missing.Add(slot.Title);
+            }
+            LoadItem(0, 0);
+            BuildOrder();
+            _order = o;
+            SaveResume();
+            MainWindow.Current?.Toast(missing.Count == 0 ? "Đã nạp lễ. Bấm GO để chiếu"
+                : "CHƯA NẠP ĐƯỢC: " + string.Join(", ", missing), 10);
+        }
+        catch (Exception ex) { Logger.Error("Nạp lễ lên màn chiếu lỗi", ex); MainWindow.Current?.Toast("Không nạp được lễ: " + ex.Message); }
+        finally { _loadingOrder = false; }
+    }
+
+    /// <summary>4.5: chèn một bài ngoài thứ tự lễ. Màn chiếu đứng hình tới khi bấm GO; hết bài thì quay lại chỗ cũ.</summary>
+    async void OnInsertSong(object? s, RoutedEventArgs e)
+    {
+        if (_loadingOrder || TopLevel.GetTopLevel(this) is not { } top) return;
+        _loadingOrder = true;
+        try
+        {
+            var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Chọn bài đột xuất",
+                FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt" } } }
+            });
+            if (picked.Count == 0) return;
+            SetMode(false);
+            var spot = (_item, _sel);
+            int at = _parts.Length;
+            _parts = _parts.Append("Bài chèn").ToArray();
+            LoadItem(at, 0);
+            await LoadDeckAsync(picked[0].Path.LocalPath, 0);
+            if (!_deckPath.ContainsKey(at))
+            {
+                _parts = _parts.Take(at).ToArray();
+                LoadItem(spot._item, spot._sel);
+                MainWindow.Current?.Toast("KHÔNG NẠP ĐƯỢC bài chèn, đã về chỗ cũ");
+            }
+            else
+            {
+                _firstExtra = Math.Min(_firstExtra, at);
+                if (spot._item < _firstExtra) _returnTo = spot;   // chèn nối tiếp thì vẫn nhớ chỗ đầu tiên
+                MainWindow.Current?.Toast("Đã chèn. Bấm GO để chiếu, hết bài sẽ quay lại chỗ cũ", 8);
+            }
+            BuildOrder();
+        }
+        catch (Exception ex) { Logger.Error("Chèn bài đột xuất lỗi", ex); MainWindow.Current?.Toast("Không chèn được: " + ex.Message); }
+        finally { _loadingOrder = false; }
+    }
+
     void LoadItem(int item, int slide)
     {
         _item = item;
-        _slides = _deck.TryGetValue(item, out var real) ? real : SampleData.Slides(SampleData.Order[item]);
+        _slides = _deck.TryGetValue(item, out var real) ? real : SampleData.Slides(_parts[item]);
         _sel = Math.Min(slide, _slides.Length - 1);
         if (_go) _live = _sel;
         BuildThumbs();
@@ -122,7 +226,7 @@ public partial class ShowView : UserControl
 
     void RefreshAll()
     {
-        string name = _deckName.TryGetValue(_item, out var fn) ? fn : SampleData.Order[_item];
+        string name = _deckName.TryGetValue(_item, out var fn) ? fn : _parts[_item];
         string head = _go ? "XEM TRƯỚC" : "ĐANG SOẠN";
         PreviewTitle.Text = $"{head} · {name.ToUpperInvariant()} · SLIDE {_sel + 1}/{_slides.Length}" + (IsRefrain(_item, _sel) ? " · ĐK" : "");
         for (int i = 0; i < _thumbBadges.Count; i++) _thumbBadges[i].IsVisible = IsRefrain(_item, i);
@@ -140,8 +244,10 @@ public partial class ShowView : UserControl
         LiveBadge.Classes.Set("go", _go);
         LiveBadge.Classes.Set("edit", !_go);
         string cover = ApplyCover();
-        LiveBadgeText.Text = (_go ? "●  ĐANG CHIẾU" : "ĐỨNG HÌNH · khán giả vẫn thấy slide này") + cover;
+        LiveBadgeText.Text = (_rehearsing ? "★ TẬP DƯỢT · " : "") + (_go ? "●  ĐANG CHIẾU" : "ĐỨNG HÌNH · khán giả vẫn thấy slide này") + cover;
         for (int i = 0; i < _thumbs.Count; i++) _thumbs[i].Classes.Set("active", i == _sel);
+        UpdateOutput();
+        SaveResume();
 
         // 2.9: slide kế tiếp và số slide; cuối bài thì hiện bài sau (ảnh slide đầu nếu bài sau đã gắn file)
         if (_sel + 1 < _slides.Length)
@@ -150,10 +256,10 @@ public partial class ShowView : UserControl
             NextPreview.ImagePath = _slides[_sel + 1].Image;
             NextInfo.Text = $"Kế tiếp · slide {_sel + 2}/{_slides.Length}";
         }
-        else if (_item + 1 < SampleData.Order.Length)
+        else if (_item + 1 < _parts.Length)
         {
             int ni = _item + 1;
-            string nn = _deckName.TryGetValue(ni, out var dn) ? dn : SampleData.Order[ni];
+            string nn = _deckName.TryGetValue(ni, out var dn) ? dn : _parts[ni];
             if (_deck.TryGetValue(ni, out var nd) && nd.Length > 0)
             {
                 NextPreview.Text = nd[0].Label;
@@ -328,6 +434,28 @@ public partial class ShowView : UserControl
     }
 
     /// <summary>2.3 + sao lưu của 2.4: sao lưu file gốc, mở trong PowerPoint để sửa, chuyển sang EDIT (màn chiếu đứng hình).</summary>
+    async void OnTypeText(object? s, RoutedEventArgs e)
+    {
+        if (!_deckPath.TryGetValue(_item, out var path) || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)
+            || !_deckIds.TryGetValue(_item, out var ids) || _sel < 0 || _sel >= ids.Length || MainWindow.Current is not { } win)
+        {
+            MainWindow.Current?.Toast("Hãy mở một file .pptx và chọn slide cần sửa");
+            return;
+        }
+        try
+        {
+            SetMode(false);   // EDIT: màn chiếu đứng hình trong khi sửa
+            if (!await SlideEditDialog.EditAsync(win, path, ids[_sel])) return;
+            await LoadDeckAsync(path, _sel);
+            win.Toast("Đã lưu chữ. Bấm GO để chiếu bản mới");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Gõ chữ trong app lỗi", ex);
+            win.Toast("Không sửa được: " + ex.Message);
+        }
+    }
+
     async void OnEditPpt(object? s, RoutedEventArgs e)
     {
         if (!_deckPath.TryGetValue(_item, out var path))
@@ -517,15 +645,116 @@ public partial class ShowView : UserControl
     }
 
     /// <summary>Màn đen/trắng/hình giáo xứ theo 3 nút bên phải. Trả về chữ thêm vào nhãn ĐANG CHIẾU.</summary>
+    OutputWindow? _out;
+
+    void UpdateOutput()
+    {
+        _out?.Update(_liveSlide?.Image, LiveCover.IsVisible ? LiveCover.Background : null, LiveCoverText.Text);
+        if (!_rehearsing) ObsSlides.Show(LiveCover.IsVisible ? null : _liveSlide?.Image);   // tập dượt thì không đưa lên livestream
+    }
+
+    /// <summary>5.1: mở hoặc đóng màn chiếu trên màn hình thứ hai.</summary>
+    void OnToggleOutput(object? s, RoutedEventArgs e)
+    {
+        if (_out != null) { _out.Close(); return; }
+        if (_rehearsing) { MainWindow.Current?.Toast("ĐANG TẬP DƯỢT: bấm Tập dượt lần nữa rồi mới bật màn chiếu"); return; }
+        if (MainWindow.Current is not { } win) return;
+        var here = win.Screens.ScreenFromPoint(win.Position) ?? win.Screens.Primary;
+        var other = win.Screens.All.FirstOrDefault(x => here == null || x.Bounds != here.Bounds);
+        if (other == null)
+        {
+            win.Toast("CHƯA THẤY MÀN HÌNH THỨ HAI. Cắm HDMI, bấm Windows + P, chọn Extend (Mở rộng) rồi bấm lại", 10);
+            return;
+        }
+        var w = new OutputWindow(other.Bounds.Position);
+        EventHandler closeWithApp = (_, _) => w.Close();
+        win.Closed += closeWithApp;
+        w.Closed += (_, _) => { win.Closed -= closeWithApp; _out = null; KeepAwake.Set(false); };
+        _out = w;
+        w.Show();
+        KeepAwake.Set(true);
+        win.Toast("Đã bật màn chiếu. Nhớ bật \"Không làm phiền\" và tạm hoãn Windows Update trước giờ lễ", 8);
+        UpdateOutput();
+        win.Activate();
+    }
+
+    /// <summary>5.4: rút dây thì đóng màn chiếu, không để nó đè lên màn điều khiển.</summary>
+    void CheckOutputScreen()
+    {
+        if (_out != null && MainWindow.Current is { } win && win.Screens.ScreenCount < 2)
+        {
+            _out.Close();
+            win.Toast("MẤT MÀN HÌNH THỨ HAI: đã đóng màn chiếu. Cắm lại rồi bấm Bật màn chiếu", 10);
+        }
+    }
+
+    async void OnTicker(object? s, RoutedEventArgs e)
+    {
+        if (MainWindow.Current is not { } win) return;
+        await TickerDialog.ShowAsync(win);
+        _out?.ApplyTicker();
+    }
+
+    bool _rehearsing;
+
+    /// <summary>5.10: tập dượt trên máy điều khiển, không xuất ra tivi.</summary>
+    void OnRehearse(object? s, RoutedEventArgs e)
+    {
+        _rehearsing = !_rehearsing;
+        if (_rehearsing) _out?.Close();
+        RefreshAll();
+        MainWindow.Current?.Toast(_rehearsing ? "BẮT ĐẦU TẬP DƯỢT: tivi đã tắt" : "Đã thoát tập dượt. Nhớ bật lại màn chiếu", 6);
+    }
+
+    // 5.6: nhớ lễ và slide đang chiếu để mở lại khi app tắt đột ngột
+    sealed record Resume(ServiceOrder Order, int Item, int Slide);
+    ServiceOrder? _order;
+    string _lastResume = "";
+    static string ResumeFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "resume.json");
+
+    void SaveResume()
+    {
+        if (_order == null || _loadingOrder || _rehearsing || !_go || _item >= _order.Slots.Count) return;
+        var json = System.Text.Json.JsonSerializer.Serialize(new Resume(_order, _item, _sel));
+        if (json == _lastResume) return;
+        try
+        {
+            File.WriteAllText(ResumeFile + ".tmp", json);
+            File.Move(ResumeFile + ".tmp", ResumeFile, true);
+            _lastResume = json;
+        }
+        catch (Exception ex) { Logger.Error("Không ghi được chỗ đang chiếu", ex); }
+    }
+
+    async void OnResume(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!File.Exists(ResumeFile)) { MainWindow.Current?.Toast("Chưa có lễ nào chiếu dở"); return; }
+            var r = System.Text.Json.JsonSerializer.Deserialize<Resume>(File.ReadAllText(ResumeFile));
+            if (r == null) return;
+            await LoadOrderAsync(r.Order);
+            if (r.Item < _parts.Length) { LoadItem(r.Item, r.Slide); BuildOrder(); }
+            MainWindow.Current?.Toast("Đã về đúng slide. Bấm GO để chiếu", 8);
+        }
+        catch (Exception ex) { Logger.Error("Mở lại lễ lỗi", ex); MainWindow.Current?.Toast("Không mở lại được: " + ex.Message); }
+    }
+
+    async void OnPreCheck(object? s, RoutedEventArgs e)
+    {
+        try { if (MainWindow.Current is { } win) await PreCheckDialog.ShowAsync(win); }
+        catch (Exception ex) { Logger.Error("Kiểm tra trước lễ lỗi", ex); }
+    }
+
     string ApplyCover()
     {
         bool black = BlackBtn.IsChecked == true, white = WhiteBtn.IsChecked == true, parish = ParishBtn.IsChecked == true;
         LiveCover.IsVisible = black || white || parish;
         IBrush fill = Brushes.Black;
         if (white) fill = Brushes.White;
-        else if (parish) fill = new SolidColorBrush(Color.Parse("#1B1B2B"));
+        else if (parish) fill = ParishImage.Brush ?? new SolidColorBrush(Color.Parse("#1B1B2B"));
         LiveCover.Background = fill;
-        LiveCoverText.Text = parish ? "Hình giáo xứ" : "";
+        LiveCoverText.Text = parish && ParishImage.Brush == null ? "Hình giáo xứ" : "";
         return black ? " · MÀN ĐEN" : white ? " · MÀN TRẮNG" : parish ? " · HÌNH GIÁO XỨ" : "";
     }
 
@@ -595,9 +824,29 @@ public partial class ShowView : UserControl
         if (next || prev)
         {
             e.Handled = true;
-            if (Covered) { ClearCover(); return; }   // đang màn đen/trắng: phím đầu tiên chỉ bật lại slide (cần đối chiếu ở 2.8)
+            if (Covered)
+            {
+                bool advance = _waiting && next && ParishBtn.IsChecked == true && _sel == _slides.Length - 1;
+                _waiting = false;
+                ClearCover();
+                if (advance)
+                {
+                    if (_returnTo is { } back && _item >= _firstExtra) { _returnTo = null; LoadItem(back.Item, back.Slide); }
+                    else LoadItem(_item + 1, 0);
+                    BuildOrder();
+                }
+                return;
+            }   // đang màn đen/trắng: phím đầu tiên chỉ bật lại slide (cần đối chiếu ở 2.8)
             int t = _sel + (next ? 1 : -1);
-            if (t >= _slides.Length) { MainWindow.Current?.Toast("Đã ở slide cuối của bài"); return; }
+            if (t >= _slides.Length)
+            {
+                bool returning = _item >= _firstExtra && _returnTo != null;
+                if (!returning && _item + 1 >= Math.Min(_parts.Length, _firstExtra)) { MainWindow.Current?.Toast("Đã hết lễ"); return; }
+                _waiting = true;
+                ToggleCover(ParishBtn);
+                MainWindow.Current?.Toast("Hình chờ. Bấm tới lần nữa để " + (returning ? "quay lại chỗ cũ" : "sang bài: " + _parts[_item + 1]));
+                return;
+            }
             if (t < 0) { MainWindow.Current?.Toast("Đang ở slide đầu của bài"); return; }
             GoTo(t);
             return;
@@ -649,7 +898,7 @@ public partial class ShowView : UserControl
     bool IsRefrain(int item, int idx)
     {
         if (_refrain.TryGetValue(item, out var marks)) return idx >= 0 && idx < marks.Length && marks[idx];
-        var sl = _deck.TryGetValue(item, out var d) ? d : SampleData.Slides(SampleData.Order[item]);
+        var sl = _deck.TryGetValue(item, out var d) ? d : SampleData.Slides(_parts[item]);
         return idx >= 0 && idx < sl.Length && sl[idx].Label == "Điệp khúc";
     }
 

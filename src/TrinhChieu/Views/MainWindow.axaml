@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="TrinhChieu.Views.MainWindow"
-        Title="SMass · Trình chiếu nhà thờ"
+        Title="SMass - Trình Chiếu Thánh Lễ"
         Icon="avares://TrinhChieu/Assets/app-256.png"
         Width="1366" Height="768" MinWidth="1100" MinHeight="620"
         WindowStartupLocation="CenterScreen" FontSize="14">
@@ -9,8 +9,8 @@
     <ContentControl x:Name="Host"/>
     <Border x:Name="ToastBox" IsVisible="False" ZIndex="10"
             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,110"
-            Padding="18,10" CornerRadius="10" Background="{DynamicResource TextBrush}">
-      <TextBlock x:Name="ToastText" Foreground="{DynamicResource BgBrush}" FontWeight="SemiBold"/>
+            MaxWidth="760" Padding="18,10" CornerRadius="10" Background="{DynamicResource TextBrush}">
+      <TextBlock x:Name="ToastText" Foreground="{DynamicResource BgBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
     </Border>
   </Grid>
 </Window>

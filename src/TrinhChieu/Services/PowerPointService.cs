@@ -28,7 +28,7 @@ public interface IPowerPointService
     PptStatus Check();
 
     /// <summary>Mở file ở chế độ chỉ đọc (không cửa sổ, không đụng file gốc), đếm slide và xuất mỗi slide ra ảnh PNG.</summary>
-    Task<DeckResult> ExportSlidesAsync(string pptxPath, string outDir, int width = 960);
+    Task<DeckResult> ExportSlidesAsync(string pptxPath, string outDir, int width = 1280);
 
     /// <summary>Mở file gốc trong cửa sổ PowerPoint thật để sửa (bấm Ctrl+S là lưu đè file gốc). Đã mở sẵn thì đưa cửa sổ đó lên trước.</summary>
     Task<SimpleResult> OpenForEditAsync(string pptxPath);
@@ -64,7 +64,7 @@ public sealed class PowerPointService : IPowerPointService
         return st;
     }
 
-    public Task<DeckResult> ExportSlidesAsync(string pptxPath, string outDir, int width = 960)
+    public Task<DeckResult> ExportSlidesAsync(string pptxPath, string outDir, int width = 1280)
     {
         var tcs = new TaskCompletionSource<DeckResult>();
         if (!OperatingSystem.IsWindows())
@@ -323,12 +323,17 @@ public sealed class PowerPointService : IPowerPointService
         if (type == null) return new(false, "Chưa cài Microsoft PowerPoint", Array.Empty<string>());
 
         bool weStarted = Process.GetProcessesByName("POWERPNT").Length == 0;
+        // Chỉ đọc từ BẢN SAO TẠM: không bao giờ giữ file gốc, để PowerPoint luôn lưu đè được
+        string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "smass-" + Guid.NewGuid().ToString("N") + System.IO.Path.GetExtension(path));
+        using (var src = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var dst = File.Create(copy)) src.CopyTo(dst);
+
         dynamic? app = null, pres = null;
         try
         {
             app = Activator.CreateInstance(type)!;
             // ReadOnly = true, Untitled = true (mở như bản sao tạm), WithWindow = false: không hiện cửa sổ PowerPoint
-            pres = app.Presentations.Open(path, -1, -1, 0);
+            pres = app.Presentations.Open(copy, -1, -1, 0);
             int n = pres.Slides.Count;
             double sw = pres.PageSetup.SlideWidth, sh = pres.PageSetup.SlideHeight;
             int height = Math.Max(1, (int)Math.Round(width * sh / sw));
@@ -356,6 +361,8 @@ public sealed class PowerPointService : IPowerPointService
             try { if (weStarted && app != null && app.Presentations.Count == 0) app.Quit(); } catch { }
             try { if (pres != null) Marshal.FinalReleaseComObject(pres); } catch { }
             try { if (app != null) Marshal.FinalReleaseComObject(app); } catch { }
+            GC.Collect(); GC.WaitForPendingFinalizers();   // nhả nốt các tham chiếu COM phụ
+            try { File.Delete(copy); } catch { }
         }
     }
 

@@ -2,9 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="TrinhChieu.Views.SettingsView">
   <Grid RowDefinitions="Auto,Auto,*" Margin="16">
-    <Grid ColumnDefinitions="*,Auto">
-      <TextBlock Text="Cài đặt" FontSize="22" FontWeight="Bold"/>
-      <Button Grid.Column="1" Classes="chip" Content="← Về màn chiếu" Click="OnBack"/>
+    <Grid ColumnDefinitions="Auto,*">
+      <Button Classes="back" Content="← QUAY LẠI" Click="OnBack"/>
+      <TextBlock Grid.Column="1" Text="Cài đặt" FontSize="22" FontWeight="Bold"/>
     </Grid>
     <WrapPanel x:Name="Tabs" Grid.Row="1" Margin="0,10,0,4"/>
 
@@ -15,7 +15,7 @@
           <Border Classes="panel">
             <StackPanel Spacing="8">
               <TextBlock Classes="caps" Text="MÃ PIN BẢO VỆ THƯ VIỆN"/>
-              <WrapPanel><Button Classes="chip" Content="Đặt hoặc đổi PIN" Tag="Giai đoạn 3.11" Click="OnStub"/></WrapPanel>
+              <WrapPanel><Button Classes="chip" Content="Đặt hoặc đổi PIN" Click="OnPin"/></WrapPanel>
             </StackPanel>
           </Border>
           <Border Classes="panel">
@@ -68,7 +68,7 @@
               <Border Classes="panel" Padding="12,9"><TextBlock Text="Máy yếu hoặc chỉ có 1 cổng: xuất 1 màn" TextWrapping="Wrap"/></Border>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Hình chờ giáo xứ" VerticalAlignment="Center"/>
-                <Button Classes="chip" Content="Chọn hình" Tag="Giai đoạn 5.3" Click="OnStub"/>
+                <Button Classes="chip" Content="Chọn hình" Click="OnPickParish"/>
               </StackPanel>
             </StackPanel>
           </Border>
@@ -79,7 +79,10 @@
                 <ToggleButton Classes="chip" IsChecked="True" Content="Qua OBS" Click="OnRadio"/>
                 <ToggleButton Classes="chip" Content="App tự phát" Click="OnRadio"/>
               </WrapPanel>
-              <TextBox Watermark="Địa chỉ và mật khẩu OBS" PasswordChar="•"/>
+              <TextBox x:Name="ObsUrl" Watermark="Địa chỉ OBS (ws://127.0.0.1:4455)"/>
+              <TextBox x:Name="ObsPass" Watermark="Mật khẩu OBS WebSocket" PasswordChar="•"/>
+              <Button Classes="chip" Content="Lưu và thử kết nối" Click="OnObsSave"/>
+              <TextBlock x:Name="ObsStatus" TextWrapping="Wrap"/>
               <TextBox Watermark="Khóa luồng YouTube" PasswordChar="•"/>
               <TextBox Watermark="Khóa luồng Facebook" PasswordChar="•"/>
               <TextBox Watermark="Máy quay · Micro · Chất lượng"/>

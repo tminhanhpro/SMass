@@ -8,6 +8,8 @@ public sealed class AppSettings
     public string Theme { get; set; } = "Tim";       // Auto | Tim | Hong | TrangVang | XanhLa | Do | XanhDuong | Den
     public string FontSize { get; set; } = "Vua";    // Vua | Lon | RatLon
     public string RefrainKey { get; set; } = "D";    // phím về điệp khúc (một chữ A-Z, không trùng phím khác)
+    public string LastBackup { get; set; } = "";     // 3.9: giờ sao lưu gần nhất (UTC, định dạng "o"), rỗng = chưa sao lưu
+    public string BackupTo { get; set; } = "";       // 3.9: ổ hoặc thư mục sao lưu đã chọn lần trước
 }
 
 public static class SettingsStore

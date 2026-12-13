@@ -31,6 +31,8 @@ public sealed record SongRow(long Id, string Title, bool Favorite, string[] Seas
 public sealed class LibraryDb
 {
     const int SchemaVersion = 3;
+    /// <summary>Phiên bản cấu trúc cơ sở dữ liệu của bản app này (gói sao lưu từ bản mới hơn sẽ bị từ chối khi khôi phục).</summary>
+    public const int CurrentSchema = SchemaVersion;
     readonly string _connStr;
     public string FilePath { get; }
 
@@ -60,6 +62,23 @@ public sealed class LibraryDb
         var c = new SqliteConnection(_connStr);
         c.Open();
         return c;
+    }
+
+    /// <summary>7.5: file được thay nội dung thì ghi lại dấu mới.</summary>
+    public void SetHash(string path, string hash)
+    {
+        using var c = Open();
+        Cmd(c, "UPDATE files SET hash=$h WHERE path=$p", null, ("$h", hash), ("$p", path)).ExecuteNonQuery();
+    }
+
+    /// <summary>4.7: mọi file trong thư viện, để so trùng khi mở gói lễ.</summary>
+    public List<(long SongId, string Path, string? Hash)> FileList()
+    {
+        var l = new List<(long, string, string?)>();
+        using var c = Open();
+        using var r = Cmd(c, "SELECT song_id, path, hash FROM files").ExecuteReader();
+        while (r.Read()) l.Add((r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2)));
+        return l;
     }
 
     /// <summary>SHA-256 của nội dung file (chữ thường). Đọc không được thì trả null: file đó chỉ không được so trùng nội dung.</summary>
@@ -138,6 +157,44 @@ public sealed class LibraryDb
                     plain TEXT NOT NULL)", tx).ExecuteNonQuery();
         }
         Cmd(c, $"PRAGMA user_version = {SchemaVersion}", tx).ExecuteNonQuery();
+        tx.Commit();
+    }
+
+    // ---------- 3.9: sao lưu ----------
+
+    /// <summary>Chép nguyên vẹn cơ sở dữ liệu sang file khác bằng VACUUM INTO: bản chép luôn nhất quán dù app đang ghi, gọn, không kèm file -wal. File đích cũ (nếu có) bị xoá.</summary>
+    public void SnapshotTo(string dest)
+    {
+        if (File.Exists(dest)) File.Delete(dest);
+        using var c = Open();
+        Cmd(c, "VACUUM INTO '" + dest.Replace("'", "''") + "'").ExecuteNonQuery();
+    }
+
+    /// <summary>Mở một file cơ sở dữ liệu ở chế độ chỉ đọc (không tạo, không nâng cấp), chạy PRAGMA integrity_check, đọc phiên bản cấu trúc và số bài. Không bao giờ ném lỗi.</summary>
+    public static DbCheck CheckFile(string path)
+    {
+        try
+        {
+            var cs = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString();
+            using var c = new SqliteConnection(cs);
+            c.Open();
+            string res = Convert.ToString(Cmd(c, "PRAGMA integrity_check").ExecuteScalar()) ?? "";
+            int ver = Convert.ToInt32(Cmd(c, "PRAGMA user_version").ExecuteScalar());
+            int songs = ver >= 1 ? Convert.ToInt32(Cmd(c, "SELECT COUNT(*) FROM songs").ExecuteScalar()) : 0;
+            return new DbCheck(res == "ok" && ver >= 1, ver, songs, res == "ok" ? (ver >= 1 ? "" : "file rỗng hoặc không phải thư viện SMass") : res);
+        }
+        catch (Exception ex) { return new DbCheck(false, 0, 0, ex.Message); }
+    }
+
+    /// <summary>3.9b: đổi đường dẫn file (cũ -> mới) trong một file cơ sở dữ liệu đang chờ khôi phục.</summary>
+    public static void RemapPaths(string dbFile, IReadOnlyDictionary<string, string> map)
+    {
+        var cs = new SqliteConnectionStringBuilder { DataSource = dbFile, Pooling = false }.ToString();
+        using var c = new SqliteConnection(cs);
+        c.Open();
+        using var tx = c.BeginTransaction();
+        foreach (var (from, to) in map)
+            Cmd(c, "UPDATE files SET path=$n WHERE path=$o", tx, ("$n", Path.GetFullPath(to)), ("$o", from)).ExecuteNonQuery();
         tx.Commit();
     }
 
@@ -755,6 +812,10 @@ public sealed class LibraryDb
                     .All(k => SampleData.Seasons.Contains(LiturgyCalendar.LibrarySeason(k))));
             }
             finally { try { Directory.Delete(root, true); } catch { /* thư mục tạm */ } }
+            SlideTextCheck.SelfTest(Check);   // 3.10
+            PinService.SelfTest(Check);       // 3.11
+            OrderStore.SelfTest(Check);       // 4.1
+            LibraryBackup.SelfTest(Check);   // 3.9: sao lưu ra USB giả, khôi phục sang máy giả
         }
         catch (Exception ex)
         {

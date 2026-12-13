@@ -12,6 +12,9 @@ internal static class Program
     /// <summary>Lỗi ghi nhận trong lúc chạy thử (smoke). null = chưa thấy lỗi.</summary>
     public static string? SmokeError { get; set; }
 
+    /// <summary>Câu thông báo cho người dùng sau khi khôi phục thư viện ở lần mở app này (null = không có việc khôi phục).</summary>
+    public static string? StartupNotice { get; private set; }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxW")]
     static extern int MessageBox(IntPtr hWnd, string text, string caption, uint type);
 
@@ -25,6 +28,10 @@ internal static class Program
             if (SmokeMode) SmokeError ??= "Lỗi không bắt được: " + e.ExceptionObject;
         };
         TaskScheduler.UnobservedTaskException += (_, e) => Logger.Error("Lỗi trong tác vụ nền", e.Exception);
+
+        // 3.9: có khôi phục thư viện đang chờ thì áp dụng NGAY ở đây, trước khi cài đặt hay cơ sở dữ liệu được mở
+        try { StartupNotice = LibraryBackup.ApplyPendingNow(); }
+        catch (Exception ex) { Logger.Error("Áp dụng khôi phục thư viện lỗi", ex); }
 
         try
         {

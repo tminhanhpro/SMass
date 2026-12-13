@@ -3,20 +3,21 @@
              x:Class="TrinhChieu.Views.LibraryView"
              DragDrop.AllowDrop="True">
   <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="16">
-    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,10">
-      <TextBlock Text="Thư viện &amp; soạn lễ" FontSize="22" FontWeight="Bold" VerticalAlignment="Top" Margin="0,4,16,0"/>
-      <WrapPanel Grid.Column="1" HorizontalAlignment="Right">
-        <Button Classes="chip" Content="Về màn chiếu" Click="OnBack"/>
-        <Button x:Name="ImportBtn" Classes="chip" Content="Nhập file / thư mục" Click="OnImportMenu"/>
+    <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,10">
+      <Button Classes="back" Content="← QUAY LẠI" Click="OnBack" VerticalAlignment="Top"/>
+      <TextBlock Grid.Column="1" Text="Thư viện &amp; soạn lễ" FontSize="22" FontWeight="Bold" VerticalAlignment="Top" Margin="0,4,16,0"/>
+      <WrapPanel Grid.Column="2" HorizontalAlignment="Right">
+                <Button x:Name="ImportBtn" Classes="chip" Content="Nhập file / thư mục" Click="OnImportMenu"/>
         <Button Classes="chip" Content="Gợi ý mùa / phần lễ" Click="OnTagOpen"/>
         <Button Classes="chip" Content="File trùng" Click="OnDupOpen"/>
         <Button Classes="chip" Content="Kiểm tra font" Click="OnFontOpen"/>
-        <Button Classes="chip" Content="Dán lời → tạo slide" Tag="Giai đoạn 3.8" Click="OnStub"/>
-        <Button Classes="chip" Content="Nhân bản lễ trước" Tag="Giai đoạn 4.8" Click="OnStub"/>
-        <Button Classes="chip" Content="Xuất / mở gói lễ" Tag="Giai đoạn 4.7" Click="OnStub"/>
-        <Button Classes="chip" Content="Đồng bộ từng phần" Tag="Giai đoạn 7" Click="OnStub"/>
-        <Button Classes="chip" Content="Đồng bộ tất cả" Tag="Giai đoạn 7" Click="OnStub"/>
-        <Button Classes="chip" Content="Đăng lên thư viện chung" Tag="Giai đoạn 7" Click="OnStub"/>
+        <Button Classes="chip" Content="Kiểm tra chữ" Click="OnTextCheckOpen"/>
+        <Button Classes="chip" Content="Dán lời → tạo slide" Click="OnPasteOpen"/>
+        <Button Classes="chip" Content="Nhân bản lễ trước" Click="OnCloneOrder"/>
+        <Button Classes="chip" Content="Xuất / mở gói lễ" Click="OnPackageMenu"/>
+        <Button Classes="chip" Content="Đồng bộ từng phần" Tag="pick" Click="OnSync"/>
+        <Button Classes="chip" Content="Đồng bộ tất cả" Click="OnSync"/>
+        <Button Classes="chip" Content="Đăng lên thư viện chung" Click="OnUpload"/>
       </WrapPanel>
     </Grid>
     <!-- 3.2: kết quả nhập file -->
@@ -47,8 +48,31 @@
       <Border Grid.Column="1" Classes="panel">
         <ScrollViewer>
           <StackPanel Spacing="8">
-            <TextBlock Classes="caps" Text="SOẠN LỄ · MẪU CHÚA NHẬT"/>
+            <TextBlock Classes="caps" Text="SOẠN LỄ"/>
+            <TextBox x:Name="OrderName" Watermark="Tên lễ"/>
+            <WrapPanel>
+              <Button Classes="chip active" Content="Lưu lễ" Click="OnSaveOrder"/>
+              <Button Classes="chip" Content="Lễ mới" Click="OnNewOrder"/>
+              <Button Classes="chip active" Content="▶ Đưa lên màn chiếu" Click="OnShowOrder"/>
+              <Button Classes="chip" Content="Nhập pptx và tự xếp lễ" Click="OnAutoOrder"/>
+            </WrapPanel>
+            <ComboBox x:Name="SavedOrders" HorizontalAlignment="Stretch" PlaceholderText="Lễ đã lưu"/>
+            <WrapPanel>
+              <Button Classes="chip" Content="Mở" Click="OnOpenOrder"/>
+              <Button Classes="chip" Content="Xoá" Click="OnDeleteOrder"/>
+            </WrapPanel>
+            <TextBlock Classes="caps" Text="MẪU"/>
+            <WrapPanel x:Name="OrderTemplates"/>
             <StackPanel x:Name="Slots" Spacing="8"/>
+            <WrapPanel>
+              <ComboBox x:Name="AddPartBox" Width="160" Margin="0,0,8,8"/>
+              <Button Classes="chip" Content="+ Thêm ô" Click="OnAddSlot"/>
+            </WrapPanel>
+            <TextBox x:Name="TemplateName" Watermark="Tên mẫu mới"/>
+            <WrapPanel>
+              <Button Classes="chip" Content="Lưu các ô thành mẫu" Click="OnSaveTemplate"/>
+              <Button x:Name="DeleteTemplateBtn" Classes="chip" Content="Xoá mẫu đang chọn" IsVisible="False" Click="OnDeleteTemplate"/>
+            </WrapPanel>
             <Button Classes="chip active" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Content="Ghép thành một lần chiếu" Tag="Giai đoạn 4.3" Click="OnStub"/>
           </StackPanel>
@@ -65,13 +89,13 @@
       <Border Classes="panel" MaxWidth="1000" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="16">
         <Grid RowDefinitions="Auto,*,Auto">
           <StackPanel Spacing="4">
+            <Button Classes="back" Content="← QUAY LẠI" Click="OnTagClose"/>
             <TextBlock Text="Gợi ý mùa và phần lễ" FontSize="20" FontWeight="Bold"/>
             <TextBlock x:Name="TagIntro" Classes="muted" TextWrapping="Wrap"/>
           </StackPanel>
           <ScrollViewer Grid.Row="1" Margin="0,10"><StackPanel x:Name="TagGroups" Spacing="10"/></ScrollViewer>
           <WrapPanel Grid.Row="2" HorizontalAlignment="Right">
-            <Button Classes="chip" Content="Để sau" Click="OnTagClose"/>
-            <Button x:Name="TagSaveBtn" Classes="chip active" Content="Lưu các nhóm đã chọn" Click="OnTagSave"/>
+                        <Button x:Name="TagSaveBtn" Classes="chip active" Content="Lưu các nhóm đã chọn" Click="OnTagSave"/>
           </WrapPanel>
         </Grid>
       </Border>
@@ -81,13 +105,13 @@
       <Border Classes="panel" MaxWidth="1000" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="16">
         <Grid RowDefinitions="Auto,*,Auto">
           <StackPanel Spacing="4">
+            <Button Classes="back" Content="← QUAY LẠI" Click="OnInfoClose"/>
             <TextBlock x:Name="InfoTitle" FontSize="20" FontWeight="Bold"/>
             <TextBlock x:Name="InfoIntro" Classes="muted" TextWrapping="Wrap"/>
           </StackPanel>
           <ScrollViewer Grid.Row="1" Margin="0,10"><StackPanel x:Name="InfoBody" Spacing="10"/></ScrollViewer>
           <WrapPanel Grid.Row="2" HorizontalAlignment="Right">
-            <Button Classes="chip" Content="Đóng" Click="OnInfoClose"/>
-          </WrapPanel>
+                      </WrapPanel>
         </Grid>
       </Border>
     </Border>

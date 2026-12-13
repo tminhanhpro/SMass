@@ -62,7 +62,59 @@ Chưa làm: nút Tập dượt/Kiểm tra... (hiện chỉ báo "sẽ làm ở G
 
 - 3.7 lịch phụng vụ offline, tự chọn mùa của Chúa nhật tới. `Services/LiturgyCalendar.cs` (đã có từ trước, tính Phục Sinh, Vọng, Chay, Thường Niên... không cần mạng) thêm `NextSundaySeason`: đổi mùa phụng vụ sang đúng 5 tên mùa của thư viện (Mùa Vọng, Giáng Sinh, Mùa Chay, Phục Sinh, Thường Niên). Mở màn Thư viện thì nút mùa của Chúa nhật tới được chọn sẵn và danh sách đã lọc theo mùa đó; dòng trạng thái ghi rõ tên Chúa nhật (ví dụ "Chúa nhật III Mùa Vọng"). Bấm lại nút mùa đang chọn để bỏ lọc. Thư viện chưa có bài nào gắn mùa đó thì không tự lọc (tránh màn trống). Nút "Kiểm tra cơ sở dữ liệu" có thêm phép thử lịch: Phục Sinh 2027 là 28/3, 13/12/2026 là Chúa nhật III Mùa Vọng, Lễ Chúa chịu phép rửa 10/1/2027, ranh giới các mùa.
 
+- 3.8 dán lời, tự chia slide theo mẫu, xem trước rồi mới lưu .pptx (ảnh 10, cột trái). Màn Thư viện > nút "Dán lời → tạo slide" mở màn "Dán lời và sao lưu" (`Views/PasteView`). Chọn mẫu (Đáp ca, Alleluia, Bài hát, Kinh đọc, Thông báo), gõ tên bài (hoặc để trống: lấy dòng đầu của lời), dán lời, bấm "Xem trước": các slide hiện ở cột phải (có nhãn từng slide). Quy tắc chia: dòng trống là sang slide mới; mẫu có tựa bài thì đoạn đầu là slide tựa; đoạn bắt đầu bằng "ĐK", "Đ.K", "ĐK:" hoặc "Điệp khúc" là điệp khúc (giữ chữ ĐK trong slide nên bước 2.10 tự nhận khi mở file) và với Đáp ca, Alleluia thì được chèn lại sau mỗi câu (ĐK, câu 1, ĐK, câu 2, ĐK); mỗi slide tối đa 4 dòng (Kinh đọc 6, Thông báo 8), đoạn dài hơn tự chia đều. "Tạo slide" luôn bắt xem trước trước: nếu lời, tên hoặc mẫu đã đổi từ lần xem trước thì chỉ hiện lại các slide và phải bấm lần nữa mới lưu. Lưu: hộp chọn nơi lưu, ghi file .pptx 16:9 (nền tối, chữ Arial trắng, điệp khúc vàng nhạt, cỡ chữ tự vừa khung), đè file cũ thì sao lưu trước (giữ 3 bản), rồi thêm bài vào thư viện với phần lễ theo mẫu (lời tự được đọc để tìm). File ghi trực tiếp bằng XML, không cần PowerPoint; ghi ra file tạm rồi đổi tên nên không để lại file dở. Cột phải ảnh 10 (Sao lưu ra USB) làm ở 3.9; cột phải hiện tạm phần xem trước (vị trí này là bổ sung, cần chủ dự án đồng ý, kế hoạch mục 0). Code: `Services/LyricSplitter.cs`, `Services/PptxWriter.cs`, `Views/PasteView.axaml(.cs)`. Đã thử: chia lời 5 mẫu, ghi rồi đọc lại bằng `DeckText`, mở bằng python-pptx và LibreOffice (hiện đúng dấu tiếng Việt, ký tự đặc biệt < > & " ').
+
 - Sửa lỗi mở app (NullReferenceException lúc khởi động): các màn hình tự khai báo `InitializeComponent()` che mất hàm do bộ sinh mã của Avalonia tạo, nên mọi control có tên (SearchBox, Host, LeTitle, Clock...) đều null. Đã thêm `<AvaloniaNameGeneratorBehavior>OnlyProperties</AvaloniaNameGeneratorBehavior>` vào `TrinhChieu.csproj`: control có tên được tra cứu theo tên khi dùng, không phụ thuộc hàm `InitializeComponent`. Không đổi gì khác trong code.
+
+- 3.9 sao lưu thư viện ra USB và khôi phục trên máy khác (màn Dán lời và sao lưu, cột phải, ảnh 10). Bấm "Sao lưu ra USB": app chọn sẵn USB nếu chỉ có một ổ (nhiều ổ thì bấm chọn; ổ cứng ngoài dùng "Chọn thư mục khác…"), rồi ghi MỘT file `SMass-Sao-luu\SMass-sao-luu-ngày-giờ.zip` gồm: `library.db` (bản chép nhất quán bằng `VACUUM INTO`, an toàn dù app đang chạy), `settings.json`, `refrain.json` (điệp khúc đánh dấu tay), thư mục `orders` (thứ tự lễ, có từ bước 4.2) và `manifest.json` (ngày giờ, tên máy, phiên bản, số bài, dấu vân tay SHA-256 từng file). Ghi ra file `.tmp` rồi mới đổi tên, đọc lại kiểm tra ngay; rút USB giữa chừng không để lại gói hỏng. Giữ 10 gói mới nhất trong USB (xoá gói cũ hơn). Báo rõ khi USB đầy, bị khóa ghi hay đã rút. Dòng "Lần sao lưu gần nhất" lấy từ `settings.json` (`LastBackup`, `BackupTo`).
+  - Khôi phục ("Khôi phục từ USB"): chọn file .zip; app kiểm tra dấu vân tay từng file, chạy `PRAGMA integrity_check` trên cơ sở dữ liệu trong gói, từ chối gói hỏng, gói bị sửa, gói có tên file lạ (`..`), gói từ bản app mới hơn. Gói tốt thì hiện tóm tắt (ngày, máy, số bài) và cảnh báo, phải bấm "Khôi phục và mở lại app". Bấm xong gói được giải sẵn vào `%AppData%\TrinhChieu\restore-pending`, app tự mở lại; ở ĐẦU `Main` (trước khi mở cơ sở dữ liệu hay đọc cài đặt) dữ liệu hiện tại được dọn sang `before-restore\ngày-giờ` (giữ 3 bản) rồi dữ liệu trong gói vào chỗ. Lỗi giữa chừng thì tự trả dữ liệu cũ về. Thông báo kết quả hiện 14 giây sau khi mở lại. Chạy bằng `dotnet run` không tự mở lại được, app báo đóng và mở lại tay.
+  - Chưa làm: kèm file PowerPoint của bài vào gói (gói hiện chỉ lưu đường dẫn nên trên máy khác bài hiện nhưng file chưa có cho tới khi chép file sang); đó là bước 3.9b. Code: `Services/LibraryBackup.cs` (lõi, không phụ thuộc SQLite), `Services/LibraryBackup.Glue.cs` (nối với `LibraryDb.SnapshotTo`, `LibraryDb.CheckFile`), `Views/PasteView.axaml(.cs)`. Nút "Kiểm tra cơ sở dữ liệu" và exe chạy thử trên GitHub có thêm phép thử: sao lưu ra USB giả, khôi phục sang máy giả, so lại bài, mùa, phần lễ, ngày hát, ⭐, cài đặt, thứ tự lễ; gói bị sửa một byte phải bị từ chối. Lõi đã biên dịch và chạy thử 17 phép thử ngoài app (gói tạo/đọc lại, sửa nội dung, tên file độc hại, khôi phục, giữ 10 gói, USB lỗi).
+
+- 3.9b gói sao lưu kèm file PowerPoint. Ô "Kèm file PowerPoint của bài" (chọn sẵn, có ghi số file và dung lượng). Khôi phục: file được chép vào thư mục mới `Tài liệu\SMass\Khoi-phuc-...` (không đè file đang có), thư viện và điệp khúc đánh dấu tay đổi theo đường dẫn mới; máy đã có đúng file ở chỗ cũ thì dùng luôn. USB giữ 3 gói kèm file và 10 gói không kèm. Gói lớn hơn 4 GB cần USB exFAT/NTFS. Ô chọn này chưa có trong ảnh 10, cần chủ dự án đồng ý.
+
+- 3.10 cảnh báo chữ quá nhỏ hoặc tràn khung. Nút "Kiểm tra chữ" ở màn Thư viện liệt kê bài và số slide; bản tóm tắt sau khi nhập cũng nhắc. Ngưỡng 28 pt trên slide 16:9 chuẩn (`SlideTextCheck.MinPt`). Đo bằng ước lượng từ XML (theo bố cục và bản mẫu), không cần PowerPoint; chữ trong nhóm hình chỉ xét cỡ, không xét tràn; .ppt cũ chưa kiểm tra được. Code: `Services/SlideTextCheck.cs`.
+
+- 3.11 mã PIN (4 đến 8 chữ số) cho: mở Cài đặt, bỏ file khỏi thư viện, khôi phục đè thư viện. Không bao giờ hỏi PIN cho việc chiếu. Đặt ở Cài đặt > Giao diện; lúc đặt app hiện một mã đặt lại để dùng khi quên (mất cả mã thì đóng app, xoá `%AppData%\\TrinhChieu\\pin.json`). Sai 5 lần phải đợi 30 giây. Đây là khoá chống bấm nhầm, người dùng được máy vẫn xoá được file PIN. Code: `Services/PinService.cs`, `Views/PinDialog.cs`.
+
+## Giai đoạn 4 (đang làm từng bước nhỏ)
+- 4.1 mẫu lễ. Khung SOẠN LỄ ở màn Thư viện có mẫu Chúa nhật, Lễ cưới, An táng và mẫu tự tạo (thêm, bỏ ô rồi "Lưu các ô thành mẫu"). Đổi mẫu vẫn giữ bài đã chọn. Bản đang soạn tự lưu ở `%AppData%\TrinhChieu\orders` (có trong gói sao lưu). Các ô mặc định của Lễ cưới, An táng là đề xuất, cần chủ dự án duyệt. Code: `Services/OrderStore.cs`.
+
+- 4.2 soạn lễ: kéo thẻ bài vào ô (hoặc "+ Vào lễ"), đổi thứ tự bằng ▲▼ hoặc kéo ô này thả lên ô kia, đặt tên rồi "Lưu lễ", mở lại từ danh sách "Lễ đã lưu". Lễ đã lưu nằm trong gói sao lưu; khôi phục kèm file thì đường dẫn trong lễ tự đổi theo. Chưa nối lễ đã soạn sang màn chiếu (đó là bước 4.3).
+
+- 5.9 đồng hồ và thời lượng livestream (chỉ trên màn điều khiển): bấm vào đồng hồ ở thanh trên để bắt đầu đếm, bấm lại để dừng. Đang tập dượt thì không bắt đầu đếm. Tự chạy theo OBS làm ở Giai đoạn 8.
+
+- 5.3 hình giáo xứ: Cài đặt > Màn xuất > "Chọn hình" (png, jpg, bmp; nên 16:9, hình tỉ lệ khác sẽ bị cắt mép cho kín màn). Nút "Hình giáo xứ" và hình chờ giữa hai bài dùng hình này; chưa chọn thì dùng nền màu như cũ. Hình chưa nằm trong gói sao lưu USB.
+
+- 4.7 gói lễ: màn Thư viện > "Xuất / mở gói lễ". Xuất ra một file .smassle gồm thứ tự lễ, file bài, hình giáo xứ, danh sách font (font-can-co.txt). Mở trên máy khác: bài giống hệt thì dùng bản đang có; bài trùng tên file nhưng khác nội dung thì hỏi dùng bản nào; không đè file nào. Bài mới giải vào Tài liệu\SMass\Goi-le.
+
+- 6.1 nút "Điện thoại (QR)": bật máy chủ nội bộ (cổng 8765) và hiện mã QR kèm mã phiên ngẫu nhiên. Thêm gói NuGet QRCoder.
+
+- 6.2 trang điện thoại: Tới, Lui, Màn đen, số slide. Chỉ đổi màn chiếu khi máy đang GO.
+
+- 6.3 điện thoại tự kết nối lại khi rớt Wi-Fi; nút "Ngắt mọi điện thoại" đổi mã phiên và hiện QR mới.
+
+- 6.4 hướng dẫn cho phép qua Windows Firewall, hiện ngay trong hộp mã QR.
+
+- 7.1 đến 7.3 (phần máy chủ): thư mục `worker/` gồm Cloudflare Worker dùng R2 binding (không có khóa R2 trong app), đăng ký mã giáo xứ, đăng/sửa/tải bài, chỉ .pptx tối đa 10 MB, chặn macro. Cài theo `worker/HUONG-DAN.md`; chạy thử `node test.mjs deck.pptx macro.pptx`. App chưa nối vào máy chủ này.
+
+- 7.4 đồng bộ từng phần / tất cả (màn Thư viện): lần đầu nhập địa chỉ máy chủ, tên giáo xứ, mật khẩu đăng ký. Rớt mạng thì bấm lại để làm tiếp.
+- 7.5 bài trùng khác nội dung: hỏi từng bài (dùng bản chung có sao lưu, giữ bản máy, giữ cả hai, để sau).
+
+- 7.3b nút "Đăng lên thư viện chung": chọn bài .pptx để đăng; bài đã đăng mà sửa thì cập nhật.
+
+- 7.6 "Báo lỗi" và "Ẩn" (ở Đồng bộ từng phần); trang quản trị `/admin` trên Worker để ẩn hoặc xóa bài xấu.
+
+- 7.7 cảnh báo dung lượng: từ 8 GB báo khi đăng bài, từ 9,5 GB ngừng nhận (mức miễn phí R2 khoảng 10 GB). Sau khi sửa Worker cần chạy lại `npx wrangler deploy`.
+
+- 8.1 Cài đặt > Livestream: nhập địa chỉ và mật khẩu OBS WebSocket rồi "Lưu và thử kết nối". Mật khẩu mã hóa bằng DPAPI, lưu ở obs.json (không nằm trong gói sao lưu).
+
+- 8.2 slide đang chiếu được đưa sang cảnh "SMass" trong OBS (nguồn "SMass Slide"; màn đen/trắng/hình giáo xứ thì để trống). Chữ chạy là nguồn "SMass Chu chay", bật/tắt riêng cho livestream. Cảnh được tạo ở bảng "Phát trực tiếp".
+
+- 8.3 nút "Phát trực tiếp": tạo cảnh, bắt đầu/dừng phát (bấm hai lần), chuyển cảnh. Đồng hồ livestream tự chạy. Thêm máy quay, điện thoại thành các cảnh trong OBS.
+
+- 8.4 hướng dẫn phát YouTube và Facebook cùng lúc: bảng "Phát trực tiếp" > "Hướng dẫn phát YouTube + Facebook cùng lúc" (cài plugin obs-multi-rtmp, luồng chính YouTube, thêm đích Facebook, lưu ý băng thông). App không giữ khoá luồng. Code: `Views/MultiStreamGuide.cs`. Chưa thử với OBS thật; tên menu của plugin có thể khác theo phiên bản.
+
+- 8.5 Kiểm tra trước lễ có thêm mục OBS (chỉ khi đã bật ở Cài đặt > Livestream): OBS kết nối được không (kèm phiên bản), có cảnh "SMass" và nguồn slide chưa, OBS đã điền luồng phát chưa (chỉ báo có/không, không hiện khoá luồng), đang phát hay chưa. Chạy nền nên hộp mở ngay. Chưa bật OBS thì ghi một dòng xám, không báo đỏ. Code: `Services/ObsPreCheck.cs`, `Views/PreCheckDialog.cs`. Chưa thử với OBS thật; cần OBS 28 trở lên.
 
 ## Lấy file exe từ GitHub
 Workflow: `.github/workflows/build.yml` (chạy trên Windows, ra exe 64-bit tự chứa, không cần cài .NET).

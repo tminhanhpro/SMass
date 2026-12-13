@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TrinhChieu.Views.PasteView">
+  <Grid RowDefinitions="Auto,*" Margin="16">
+    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,10">
+      <Button Classes="back" Content="← QUAY LẠI" Click="OnBack"/>
+      <TextBlock Grid.Column="1" Text="Dán lời và sao lưu" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="*,*">
+      <!-- Cột trái (ảnh 10): dán lời, tự chia slide -->
+      <ScrollViewer Grid.Column="0" Margin="0,0,6,0">
+        <Border Classes="panel" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="caps" Text="DÁN LỜI TỰ CHIA SLIDE"/>
+            <TextBlock Classes="caps" Text="MẪU"/>
+            <WrapPanel x:Name="TemplateChips"/>
+            <TextBox x:Name="TitleBox" Watermark="Tên bài (để trống thì lấy dòng đầu của lời)"/>
+            <TextBox x:Name="LyricBox" Height="280" AcceptsReturn="True" TextWrapping="Wrap"
+                     Watermark="[Dán lời vào đây, dòng trống là sang slide mới]"/>
+            <TextBlock x:Name="TemplateHint" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+            <WrapPanel>
+              <Button x:Name="PreviewBtn" Classes="chip" Content="Xem trước" Click="OnPreview"/>
+              <Button x:Name="CreateBtn" Classes="chip active" Content="Tạo slide" Click="OnCreate"/>
+            </WrapPanel>
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" IsVisible="False"/>
+          </StackPanel>
+        </Border>
+      </ScrollViewer>
+      <!-- Cột phải: Sao lưu thư viện (ảnh 10, bước 3.9) và xem trước các slide (3.8) -->
+      <ScrollViewer Grid.Column="1" Margin="6,0,0,0">
+        <StackPanel Spacing="12" VerticalAlignment="Top">
+          <Border Classes="panel">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="caps" Text="SAO LƯU THƯ VIỆN"/>
+              <TextBlock Classes="caps" Text="Ổ USB"/>
+              <WrapPanel x:Name="DriveChips"/>
+              <TextBlock x:Name="DriveNote" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+              <TextBlock x:Name="LastBackupText" TextWrapping="Wrap"/>
+              <CheckBox x:Name="WithFilesBox" IsChecked="True" Content="Kèm file PowerPoint của bài"/>
+              <TextBlock x:Name="FilesNote" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+              <WrapPanel>
+                <Button x:Name="BackupBtn" Classes="chip active" Content="Sao lưu ra USB" Click="OnBackup"/>
+                <Button x:Name="RestoreBtn" Classes="chip" Content="Khôi phục từ USB" Click="OnRestore"/>
+              </WrapPanel>
+              <TextBlock x:Name="BackupStatus" TextWrapping="Wrap" IsVisible="False"/>
+              <Border x:Name="RestoreBox" Classes="panel" IsVisible="False">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="caps" Text="KHÔI PHỤC TỪ GÓI NÀY?"/>
+                  <TextBlock x:Name="RestoreSummary" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="RestoreWarn" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  <WrapPanel>
+                    <Button x:Name="RestoreOkBtn" Classes="chip active" Content="Khôi phục và mở lại app" Click="OnRestoreConfirm"/>
+                    <Button x:Name="RestoreNoBtn" Classes="chip" Content="Hủy" Click="OnRestoreCancel"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                         Text="Gói sao lưu là một file .zip gồm: danh sách bài (tên, mùa, phần lễ, ngày đã hát, ⭐), cài đặt, điệp khúc đã đánh dấu và thứ tự lễ. Chọn kèm file PowerPoint thì máy khác khôi phục là mở được bài ngay, file nằm trong Tài liệu\SMass. App giữ 10 gói không kèm file và 3 gói kèm file mới nhất trong USB."/>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
+              <TextBlock x:Name="PreviewCaption" Classes="caps" Text="XEM TRƯỚC"/>
+              <TextBlock x:Name="PreviewNote" Classes="muted" TextWrapping="Wrap"
+                         Text="Dán lời ở bên trái rồi bấm &quot;Xem trước&quot;: các slide sẽ hiện ở đây. Chỉ khi bấm &quot;Tạo slide&quot; app mới lưu file .pptx."/>
+              <WrapPanel x:Name="PreviewPanel"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

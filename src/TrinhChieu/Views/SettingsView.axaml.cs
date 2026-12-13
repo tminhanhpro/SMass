@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using TrinhChieu.Services;
 
 namespace TrinhChieu.Views;
@@ -23,6 +24,7 @@ public partial class SettingsView : UserControl
         VersionText.Text = $"SMass · Trình chiếu nhà thờ · phiên bản {v?.Major}.{v?.Minor}.{v?.Build}";
         PptText.Text = PowerPointService.Instance.Check().Summary;
         DbText.Text = LibraryDb.Describe();
+        ObsUrl.Text = ObsClient.Load().Url;
         Refresh();
     }
 
@@ -34,6 +36,36 @@ public partial class SettingsView : UserControl
         DbTestResult.Text = "Đang kiểm tra...";
         try { DbTestResult.Text = await Task.Run(LibraryDb.SelfTest); }
         finally { DbTestBtn.IsEnabled = true; }
+    }
+
+    /// <summary>5.3: chọn hình chờ giáo xứ.</summary>
+    async void OnPickParish(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(this) is not { } top) return;
+            var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Chọn hình chờ giáo xứ (nên 16:9)",
+                FileTypeFilter = new[] { new FilePickerFileType("Hình ảnh") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" } } }
+            });
+            if (picked.Count == 0) return;
+            ParishImage.Set(picked[0].Path.LocalPath);
+            MainWindow.Current?.Toast("Đã đổi hình giáo xứ. Lần hiện kế tiếp sẽ dùng hình mới");
+        }
+        catch (Exception ex) { Logger.Error("Chọn hình giáo xứ lỗi", ex); MainWindow.Current?.Toast("Không dùng được hình này: " + ex.Message); }
+    }
+
+    async void OnObsSave(object? s, RoutedEventArgs e)
+    {
+        ObsStatus.Text = "Đang thử...";
+        try
+        {
+            ObsClient.Save(ObsUrl.Text ?? "", ObsPass.Text ?? "");
+            var v = await ObsClient.Request("GetVersion");
+            ObsStatus.Text = "Đã kết nối OBS " + v.GetProperty("obsVersion").GetString();
+        }
+        catch (Exception ex) { Logger.Error("Kết nối OBS lỗi", ex); ObsStatus.Text = "Không kết nối được: mở OBS, vào Tools > WebSocket Server Settings, bật server. " + ex.Message; }
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
@@ -102,6 +134,13 @@ public partial class SettingsView : UserControl
         };
         tile.PointerPressed += (_, _) => { ThemeService.SetTheme(key); Refresh(); };
         return tile;
+    }
+
+    async void OnPin(object? s, RoutedEventArgs e)
+    {
+        if (MainWindow.Current is not { } w) return;
+        try { await PinDialog.ManageAsync(w); }
+        catch (Exception ex) { Logger.Error("Hộp đặt PIN lỗi", ex); }
     }
 
     void OnBack(object? s, RoutedEventArgs e) => MainWindow.Current?.Navigate("show");
