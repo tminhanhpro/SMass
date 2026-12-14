@@ -13,14 +13,16 @@ using TrinhChieu.Services;
 
 namespace TrinhChieu.Views;
 
-/// <summary>13.2c: nhấn đúp trên xem trước để sửa chữ tại chỗ, tự lưu.</summary>
+/// <summary>13.2c: sửa chữ tại chỗ trên xem trước, tự lưu. Ở chế độ EDIT, mở trang nào thì ô sửa tự mở và con trỏ nhấp nháy sẵn trong chữ của trang đó; bấm vào chữ cũng sửa được ngay.</summary>
 public partial class ShowView
 {
     sealed class Field { public int Index; public string Start = "", Saved = ""; public TextBox Box = null!; }
 
     readonly Canvas _overlay = new() { ClipToBounds = true };
     readonly TextBlock _saveState = new() { FontSize = 13, Foreground = Brushes.White, Background = Brushes.Black, IsVisible = false };
-    readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };   // gõ xong 0,4 giây là lưu
+    readonly DispatcherTimer _autoTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };   // chờ chút khi bấm lướt qua nhiều trang
+    (int Item, int Slide) _autoSpot = (-1, -1);                                                    // trang đã tự mở ô sửa (không mở lại sau khi người dùng bấm ra ngoài)
     readonly HashSet<string> _inlineBackedUp = new(StringComparer.OrdinalIgnoreCase);
     readonly List<Field> _fields = new();
     Control? _inline;
@@ -35,11 +37,54 @@ public partial class ShowView
         _overlay.Margin = Preview.Margin;
         _overlay.Children.Add(_saveState);
         host.Children.Add(_overlay);
-        Preview.DoubleTapped += (_, e) => OpenInline(e.GetPosition(_overlay));
+        Preview.Tapped += (_, e) => { if (_inline == null) OpenInline(e.GetPosition(_overlay)); };   // bấm một lần vào chữ là sửa
+        _autoTimer.Tick += (_, _) => AutoOpenInline();
         _saveTimer.Tick += (_, _) => SaveInline();
         // bấm ra ngoài hộp là xong
         AttachedToVisualTree += (_, _) => TopLevel.GetTopLevel(this)?.AddHandler(PointerPressedEvent, OnOutside, RoutingStrategies.Tunnel);
         DetachedFromVisualTree += (_, _) => { CloseInline(); TopLevel.GetTopLevel(this)?.RemoveHandler(PointerPressedEvent, OnOutside); };
+    }
+
+    /// <summary>Gọi sau mỗi lần đổi trang: đang EDIT và trang chưa mở ô sửa thì hẹn mở ô sửa.</summary>
+    void ScheduleAutoInline()
+    {
+        if (_go || _inline != null || _autoSpot == (_item, _sel)) return;
+        _autoTimer.Stop();
+        _autoTimer.Start();
+    }
+
+    /// <summary>Mở ô sửa ở khối chữ lớn nhất của trang hiện tại.</summary>
+    void AutoOpenInline()
+    {
+        _autoTimer.Stop();
+        if (_go || _inline != null || !IsEffectivelyVisible || _sel < 0) return;
+        if (_opening) { _autoTimer.Start(); return; }   // còn đang nạp ảnh sau lần sửa trước: chờ xong rồi mở
+        if (_autoSpot == (_item, _sel)) return;
+        if (!_deckPath.TryGetValue(_item, out var path) || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)
+            || !_deckIds.TryGetValue(_item, out var ids) || _sel >= ids.Length) return;
+        // đang gõ ở ô khác (tên lễ, chữ chạy...) thì không giành con trỏ
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox) return;
+        double fx = 0.5, fy = 0.5;
+        try
+        {
+            var big = SlideEditor.Boxes(path, ids[_sel]).Where(b => b != null).OrderByDescending(b => b!.W * b.H).FirstOrDefault();
+            if (big != null) { fx = big.X + big.W / 2; fy = big.Y + big.H / 2; }
+        }
+        catch (Exception ex) { Logger.Error("Tìm khối chữ để tự mở ô sửa lỗi", ex); }
+        _autoSpot = (_item, _sel);
+        OpenInline(default, (fx, fy));
+    }
+
+    /// <summary>Đang gõ mà muốn sang trang kế/trước: lưu rồi đổi trang, ô sửa của trang mới tự mở.</summary>
+    void NavInline(int delta)
+    {
+        if (_inline == null || !SaveInline()) return;
+        int t = Math.Clamp(_sel + delta, 0, _slides.Length - 1);
+        if (t == _sel) return;
+        CloseInline();
+        _sel = t;
+        RefreshAll();
+        if (t < _thumbs.Count) _thumbs[t].BringIntoView();
     }
 
     void OnOutside(object? s, PointerPressedEventArgs e)
@@ -67,7 +112,7 @@ public partial class ShowView
         return r.Ok;
     }
 
-    async void OpenInline(Point at)
+    async void OpenInline(Point at, (double X, double Y)? frac = null)
     {
         if (_inline != null || _opening || !_deckPath.TryGetValue(_item, out var path)
             || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase) || !_deckIds.ContainsKey(_item)) return;
@@ -88,6 +133,7 @@ public partial class ShowView
             double sw = Math.Min(960, 540 * aspect) * scale, sh = Math.Min(540, 960 / aspect) * scale;
             double ox = (W - sw) / 2, oy = (H - sh) / 2;
             double fx = (at.X - ox) / sw, fy = (at.Y - oy) / sh;
+            if (frac is { } fr) { fx = fr.X; fy = fr.Y; }
             if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
 
             Show("Đang mở ô sửa…");
@@ -104,11 +150,17 @@ public partial class ShowView
             panel ??= BuildPanel(path, id, fx, fy, ox, oy, sw, sh);
             if (panel == null) return;
 
-            SetMode(false);   // màn chiếu đứng hình khi sửa
+            if (_go) SetMode(false);   // màn chiếu đứng hình khi sửa
             if (onSlide) Preview.ImagePath = view!.Background;
             _inline = panel;
+            _autoSpot = (_item, _sel);
             _overlay.Children.Add(panel);
-            Dispatcher.UIThread.Post(() => _fields.FirstOrDefault()?.Box.Focus());
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_fields.FirstOrDefault()?.Box is not { } box) return;
+                box.Focus();
+                box.CaretIndex = (box.Text ?? "").Length;   // con trỏ nhấp nháy ngay cuối chữ, gõ được liền
+            });
         }
         catch (Exception ex)
         {
@@ -197,6 +249,8 @@ public partial class ShowView
         box.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.Escape) { e.Handled = true; box.Text = f.Start; CloseInline(); }
+            else if (e.Key == Key.PageDown || (e.Key == Key.Right && e.KeyModifiers == KeyModifiers.Alt)) { e.Handled = true; NavInline(1); }
+            else if (e.Key == Key.PageUp || (e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt)) { e.Handled = true; NavInline(-1); }
             else if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { e.Handled = true; CloseInline(); }
         }, RoutingStrategies.Tunnel);
         _fields.Add(f);

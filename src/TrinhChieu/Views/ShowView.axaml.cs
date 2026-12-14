@@ -74,7 +74,9 @@ public partial class ShowView : UserControl
     {
         var t = _liveTimer.Elapsed;
         string live = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
-        Clock.Text = $"{DateTime.Now:HH:mm} · {(_liveTimer.IsRunning ? "● " : "")}Live {live}";
+        var now = DateTime.Now;
+        string[] thu = { "CN", "T2", "T3", "T4", "T5", "T6", "T7" };
+        Clock.Text = $"{thu[(int)now.DayOfWeek]} {now:dd/MM} · {now:HH:mm} · {(_liveTimer.IsRunning ? "● " : "")}Live {live}";
         CheckOutputScreen();
         RefreshDay();
     }
@@ -89,6 +91,10 @@ public partial class ShowView : UserControl
         _dayShown = today;
         try
         {
+            // sang ngày mới: tên lễ và tiêu đề tự đổi theo, không cần mở lại app
+            LeTitle.Text = LiturgyCalendar.Describe(LiturgyCalendar.NextSunday(today)).Label;
+            MainWindow.Current?.RefreshAutoOrderName();
+            RefreshOrderBar();
             var d = LiturgyDay.Get(today);
             DayDot.Background = new SolidColorBrush(CalendarDialog.VestmentColor(d.Color));
             DayText.Text = d.Title;
@@ -277,6 +283,7 @@ public partial class ShowView : UserControl
         for (int i = 0; i < _thumbs.Count; i++) _thumbs[i].Classes.Set("active", i == _sel);
         UpdateOutput();
         SaveResume();
+        ScheduleAutoInline();   // EDIT: mở trang nào thì con trỏ nhấp nháy sẵn trong chữ trang đó
 
         // 2.9: slide kế tiếp và số slide; cuối bài thì hiện bài sau (ảnh slide đầu nếu bài sau đã gắn file)
         if (_sel + 1 < _slides.Length)
@@ -313,6 +320,7 @@ public partial class ShowView : UserControl
     void SetMode(bool go)
     {
         _go = go;
+        if (!go && _inline == null) _autoSpot = (-1, -1);   // vào EDIT thì trang đang xem tự mở ô sửa
         if (go) _live = _sel;
         GoBtn.Classes.Set("goon", go);
         EditBtn.Classes.Set("editon", !go);

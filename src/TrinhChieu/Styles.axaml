@@ -141,19 +141,15 @@
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
   </Style>
-  <!-- GO đang chiếu: luôn có viền dày và chữ trắng đậm, kể cả theme Đỏ -->
-  <Style Selector="Button.goon /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource GoBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource GoTextBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}"/>
+  <!-- EDIT / GO đang bật: nền trắng khi giao diện tối, xanh đậm khi giao diện sáng (BigBtnBrush đặt ở ThemeService), giữ nguyên khi bấm/rê chuột -->
+  <Style Selector="Button.goon /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.editon /template/ ContentPresenter#PART_ContentPresenter, Button.editon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.editon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource BigBtnBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource BigBtnTextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BigBtnBrush}"/>
     <Setter Property="BorderThickness" Value="3"/>
   </Style>
-  <!-- EDIT đang soạn: viền nhấn dày -->
-  <Style Selector="Button.editon /template/ ContentPresenter#PART_ContentPresenter, Button.editon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-    <Setter Property="BorderThickness" Value="3"/>
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  <Style Selector="Button.goon, Button.editon">
+    <Setter Property="Foreground" Value="{DynamicResource BigBtnTextBrush}"/>
   </Style>
 
   <Style Selector="WrapPanel > Button.chip, WrapPanel > ToggleButton.chip">

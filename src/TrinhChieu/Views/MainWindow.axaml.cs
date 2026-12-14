@@ -134,6 +134,7 @@ public partial class MainWindow : Window
     public string OrderNameNow => _lib.OrderNameNow;
     public bool OrderUnsaved => _lib.OrderUnsaved;
     public void SetOrderName(string name) => _lib.SetOrderName(name);
+    public void RefreshAutoOrderName() => _lib.RefreshAutoName();
     public bool SaveOrder() => _lib.SaveOrderFromBar();
     public void NewOrder() => _lib.NewOrderFromBar();
     public void OpenOrder(string name) { _lib.OpenOrderByName(name); _show.RefreshOrderBar(); }

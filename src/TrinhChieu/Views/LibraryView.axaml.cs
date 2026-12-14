@@ -9,6 +9,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using TrinhChieu.Controls;
 using TrinhChieu.Models;
 using TrinhChieu.Services;
@@ -29,6 +30,8 @@ public partial class LibraryView : UserControl
         AddPartBox.ItemsSource = OrderStore.KnownParts();
         AddPartBox.SelectedIndex = 0;
         OrderName.Text = _order.Name.Length > 0 ? _order.Name : DefaultOrderName();
+        _lastAutoName = DefaultOrderName();
+        RefreshAutoName();   // lễ cũ còn tên tự đặt của tuần trước thì đổi sang tuần này
         RefreshSaved();
         PickDefaultSeason();
         Rebuild();
@@ -530,29 +533,39 @@ public partial class LibraryView : UserControl
 
     void Rebuild()
     {
-        BuildChips(SeasonChips, SampleData.Seasons, _season, v => _season = v);
-        BuildChips(PartChips, SampleData.Parts, _part, v => _part = v);
+        BuildChips(SeasonChips, SampleData.Seasons, () => _season, v => _season = v);
+        BuildChips(PartChips, SampleData.Parts, () => _part, v => _part = v);
         BuildSlots();
     }
 
-    /// <summary>Nút lọc: bấm để chọn, bấm lại nút đang chọn để bỏ lọc. Mùa và phần lễ lọc cùng lúc (bài phải có cả hai).</summary>
-    void BuildChips(WrapPanel panel, string[] items, string current, Action<string> set)
+    /// <summary>Nút lọc: bấm để chọn, bấm lại nút đang chọn để bỏ lọc. Mùa và phần lễ lọc cùng lúc (bài phải có cả hai).
+    /// Nút chỉ dựng một lần rồi đổi màu tại chỗ: dựng lại ngay lúc đang bấm làm nút biến mất, bấm không trúng và màn giật.</summary>
+    void BuildChips(WrapPanel panel, string[] items, Func<string> get, Action<string> set)
     {
-        panel.Children.Clear();
-        foreach (var it in items)
+        if (panel.Children.Count != items.Length)
         {
-            var b = new Button { Content = it };
-            b.Classes.Add("chip");
-            b.Classes.Set("active", it == current);
-            b.Click += async (_, _) =>
+            panel.Children.Clear();
+            foreach (var it in items)
             {
-                set(it == current ? "" : it);
-                Rebuild();
-                _shown = PageSize;
-                await RefreshListAsync();
-            };
-            panel.Children.Add(b);
+                var b = new Button { Content = it };
+                b.Classes.Add("chip");
+                b.Click += (_, _) =>
+                {
+                    set(get() == it ? "" : it);
+                    RefreshChips();
+                    _shown = PageSize;
+                    _ = RefreshListAsync();
+                };
+                panel.Children.Add(b);
+            }
         }
+        foreach (var b in panel.Children.OfType<Button>()) b.Classes.Set("active", (b.Content as string) == get());
+    }
+
+    void RefreshChips()
+    {
+        BuildChips(SeasonChips, SampleData.Seasons, () => _season, v => _season = v);
+        BuildChips(PartChips, SampleData.Parts, () => _part, v => _part = v);
     }
 
     Border MakeCard(SongCard c, SongRow song, string previewText, double previewSize = 64)
@@ -583,7 +596,7 @@ public partial class LibraryView : UserControl
         remove.Classes.Add("chip");
         ToolTip.SetTip(remove, "Xoá bài khỏi thư viện (file .pptx trên máy không bị xoá)");
         remove.Click += (_, _) => RemoveSongFromLibrary(song);
-        var hover = new WrapPanel { IsVisible = false };
+        var hover = new WrapPanel { Opacity = 0, IsHitTestVisible = false };   // giữ chỗ, chỉ mờ/hiện: đổi IsVisible làm thẻ co giãn theo chuột nên giật
         hover.Children.Add(export);
         hover.Children.Add(remove);
 
@@ -598,25 +611,53 @@ public partial class LibraryView : UserControl
         stack.Children.Add(pic);
         stack.Children.Add(title);
         stack.Children.Add(info);
-        stack.Children.Add(TagCombo("Chọn mùa", SampleData.Seasons, song.Seasons, v => LibraryDb.Instance.SetSeasons(song.Id, v)));
-        stack.Children.Add(TagCombo("Chọn phần lễ", SampleData.Parts, song.Parts, v => LibraryDb.Instance.SetParts(song.Id, v)));
+        void Retag(SongRow now)
+        {
+            song = now;
+            for (int i = 0; i < _filtered.Count; i++) if (_filtered[i].Song.Id == now.Id) _filtered[i] = _filtered[i] with { Song = now };
+            string p = now.Parts.Length > 0 ? string.Join(", ", now.Parts) : "chưa có phần lễ";
+            if (now.Seasons.Length > 0) p += " · " + string.Join(", ", now.Seasons);
+            info.Text = $"{c.FirstLine} · {p}\nHát gần nhất: {c.LastSung}";
+        }
+        stack.Children.Add(TagCombo("Chọn mùa", SampleData.Seasons, song.Seasons, async v =>
+        {
+            long id = song.Id;
+            await System.Threading.Tasks.Task.Run(() => LibraryDb.Instance.SetSeasons(id, new[] { v }));
+            Retag(song with { Seasons = new[] { v } });
+        }));
+        stack.Children.Add(TagCombo("Chọn phần lễ", SampleData.Parts, song.Parts, async v =>
+        {
+            long id = song.Id;
+            await System.Threading.Tasks.Task.Run(() => LibraryDb.Instance.SetParts(id, new[] { v }));
+            Retag(song with { Parts = new[] { v } });
+        }));
         stack.Children.Add(buttons);
         stack.Children.Add(hover);
 
         var card = new Border { Margin = new Thickness(0, 0, 10, 10), Child = stack };
         card.Classes.Add("panel");
-        card.PointerEntered += (_, _) => hover.IsVisible = true;
-        card.PointerExited += (_, _) => hover.IsVisible = false;
+        card.PointerEntered += (_, _) => { hover.Opacity = 1; hover.IsHitTestVisible = true; };
+        card.PointerExited += (_, _) => { hover.Opacity = 0; hover.IsHitTestVisible = false; };
         // 4.2: giữ chuột trên thẻ rồi kéo sang một ô soạn lễ (nút bấm trên thẻ không bị ảnh hưởng)
         ToolTip.SetTip(card, "Kéo thả bài vào ô bên phải");
         card.PointerPressed += async (_, e) =>
         {
             if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
+            // bấm vào ô chọn mùa/phần lễ hay nút thì không bắt đầu kéo (kéo chiếm chuột làm ô chọn không mở được)
+            if (InsideControl(e.Source, card)) return;
             var data = new DataObject();
             data.Set(SongDrag, song);
             await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
         };
         return card;
+    }
+
+    /// <summary>Nguồn bấm nằm trong ô chọn, nút hay ô gõ của thẻ (không phải phần trống của thẻ).</summary>
+    static bool InsideControl(object? source, Visual stop)
+    {
+        for (var v = source as Visual; v != null && v != stop; v = v.GetVisualParent())
+            if (v is ComboBox or Button or TextBox or ComboBoxItem) return true;
+        return false;
     }
 
     static async System.Threading.Tasks.Task LoadThumbAsync(SlidePreview pic, string path)
@@ -625,14 +666,16 @@ public partial class LibraryView : UserControl
         if (img != null) pic.ImagePath = img;
     }
 
-    ComboBox TagCombo(string hint, string[] all, string[] current, Action<string[]> save)
+    /// <summary>Ô chọn mùa/phần lễ trên thẻ. Chọn xong chỉ lưu và cập nhật chính thẻ đó: vẽ lại cả danh sách lúc ô chọn đang mở
+    /// làm thẻ bị thay mới, ô chọn đóng mất, không chọn được và màn giật.</summary>
+    ComboBox TagCombo(string hint, string[] all, string[] current, Func<string, Task> save)
     {
         var box = new ComboBox { PlaceholderText = hint, ItemsSource = all, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
         box.SelectedItem = current.Length > 0 ? current[0] : null;
         box.SelectionChanged += async (_, _) =>
         {
             if (box.SelectedItem is not string v) return;
-            try { save(new[] { v }); await RefreshListAsync(); }
+            try { await save(v); }
             catch (Exception ex) { Logger.Error("Gán mùa/phần lễ lỗi", ex); MainWindow.Current?.Toast("Không lưu được: " + ex.Message); }
         };
         return box;
@@ -804,6 +847,27 @@ public partial class LibraryView : UserControl
     static string FileOf(SongRow s) => s.Files.Length > 0 ? s.Files[0].Path : "";
 
     const string SongDrag = "smass-song", SlotDrag = "smass-slot";
+
+    string _lastAutoName = "";
+
+    /// <summary>Qua ngày mới thì tên lễ tự đặt (chưa ai sửa tay) đổi theo Chúa nhật tới. Tên người dùng tự gõ thì giữ nguyên.</summary>
+    public void RefreshAutoName()
+    {
+        string cur = OrderNameNow, fresh = DefaultOrderName();
+        bool auto = cur.Length == 0 || cur == _lastAutoName || cur == fresh || IsOldAutoName(cur);
+        _lastAutoName = fresh;
+        if (!auto || cur == fresh) return;
+        OrderName.Text = fresh;
+        if (_order.Name.Length > 0 && _order.Name == cur) _order.Name = fresh;
+    }
+
+    /// <summary>Tên dạng "Chúa nhật XX 14-12-2026" do app đặt cho một ngày đã qua.</summary>
+    static bool IsOldAutoName(string name)
+    {
+        if (name.Length < 12 || name[^11] != ' ') return false;
+        if (!DateOnly.TryParseExact(name[^10..], "dd-MM-yyyy", out var d) || d >= DateOnly.FromDateTime(DateTime.Today)) return false;
+        return name[..^11] == LiturgyCalendar.Describe(d).Label;
+    }
 
     static string DefaultOrderName()
     {
@@ -1454,7 +1518,7 @@ public partial class LibraryView : UserControl
             if (season.Length == 0 || season == _season || !LibraryDb.Instance.List().Any(x => x.Seasons.Contains(season))) return;
             _season = season;
             _autoSeason = "";
-            Rebuild();
+            RefreshChips();
             _shown = PageSize;
             await RefreshListAsync();
         }

@@ -115,6 +115,9 @@ public static class ThemeService
         Set(app, "TitleBarBrush", title);
         Set(app, "GoBrush", C("#D92D33"));
         Set(app, "GoTextBrush", Colors.White);
+        // nút lớn EDIT / GO đang bật: trắng (tối) hoặc xanh đậm (sáng)
+        Set(app, "BigBtnBrush", dark ? Colors.White : C("#12307A"));
+        Set(app, "BigBtnTextBrush", dark ? C("#12151C") : Colors.White);
         Changed?.Invoke();
     }
 }
