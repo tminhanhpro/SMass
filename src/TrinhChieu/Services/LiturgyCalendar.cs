@@ -21,12 +21,22 @@ public static class LiturgyCalendar
         return xmas.AddDays(dow == 0 ? -28 : -(dow + 21));
     }
 
-    /// <summary>Chúa nhật Chúa chịu phép rửa: Chúa nhật sau Chúa nhật Hiển Linh (Hiển Linh dời về Chúa nhật từ 2 đến 8/1).</summary>
-    public static DateOnly Baptism(int y)
+    /// <summary>Chúa nhật Lễ Hiển Linh theo lệ Việt Nam: dời về Chúa nhật từ 2 đến 8/1 (cần chủ dự án đối chiếu lịch giáo phận).</summary>
+    public static DateOnly EpiphanySunday(int y)
     {
         var d = new DateOnly(y, 1, 2);
         while (d.DayOfWeek != DayOfWeek.Sunday) d = d.AddDays(1);
-        return d.AddDays(7);
+        return d;
+    }
+
+    /// <summary>Chúa nhật đứng sau Lễ Hiển Linh. Tuần Thường Niên số 1 bắt đầu từ thứ Hai sau ngày này (hoặc sau Lễ Chúa chịu phép rửa dời sang thứ Hai).</summary>
+    public static DateOnly BaptismSunday(int y) => EpiphanySunday(y).AddDays(7);
+
+    /// <summary>Ngày Lễ Chúa Giêsu chịu phép rửa: Chúa nhật sau Hiển Linh; nếu Hiển Linh rơi vào 7 hoặc 8/1 thì lễ dời sang thứ Hai liền sau.</summary>
+    public static DateOnly Baptism(int y)
+    {
+        var e = EpiphanySunday(y);
+        return e.Day >= 7 ? e.AddDays(1) : e.AddDays(7);
     }
 
     public static DateOnly NextSunday(DateOnly d)
@@ -65,6 +75,7 @@ public static class LiturgyCalendar
         var pentecost = easter.AddDays(49);
         var advent1 = Advent1(y);
         var baptism = Baptism(y);
+        var baptismSunday = BaptismSunday(y);
         bool sunday = d.DayOfWeek == DayOfWeek.Sunday;
 
         if (d >= new DateOnly(y, 12, 25))
@@ -102,7 +113,7 @@ public static class LiturgyCalendar
         if (sunday)
         {
             int n;
-            if (d < ash) n = (d.DayNumber - baptism.DayNumber) / 7 + 1;
+            if (d < ash) n = (d.DayNumber - baptismSunday.DayNumber) / 7 + (baptism == baptismSunday ? 1 : 2);   // lễ Chúa chịu phép rửa dời sang thứ Hai thì Chúa nhật này đã là Chúa nhật II
             else n = 34 - (advent1.AddDays(-7).DayNumber - d.DayNumber) / 7;
             return new Info("ThuongNien", "XanhLa", $"Chúa nhật {Roman(n)} Thường Niên");
         }

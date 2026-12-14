@@ -16,6 +16,8 @@
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <!-- 10.4b: hướng dẫn một trang nhúng vào exe; bản gốc duy nhất là docs/huong-dan-1-trang.html -->
+    <AvaloniaResource Include="..\..\docs\huong-dan-1-trang.html" Link="Assets\huong-dan-1-trang.html" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />

@@ -63,6 +63,14 @@ public sealed class LiveDialog : Window
             _status.Text = on ? "Đã dừng phát" : "Đã bắt đầu phát";
         });
 
+        var self = new Button { Content = "Phát bằng app (không cần OBS): YouTube, Facebook" };
+        self.Click += (_, _) => new SelfLiveDialog().Show(this);
+        _panel.Children.Add(self);
+
+        var dev = new Button { Content = "Máy quay và micro cho chế độ tự phát (không cần OBS)" };
+        dev.Click += (_, _) => new LiveDeviceDialog().ShowDialog(this);
+        _panel.Children.Add(dev);
+
         var guide = new Button { Content = "Hướng dẫn phát YouTube + Facebook cùng lúc" };
         guide.Click += (_, _) => new MultiStreamGuide().ShowDialog(this);
         _panel.Children.Add(guide);

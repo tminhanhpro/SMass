@@ -8,29 +8,37 @@ namespace TrinhChieu.Services;
 public static class PptxWriter
 {
     const int SlideW = 12192000, SlideH = 6858000;
-    const string Bg = "0B1020";
-
     const string NsA = "http://schemas.openxmlformats.org/drawingml/2006/main";
     const string NsR = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const string NsP = "http://schemas.openxmlformats.org/presentationml/2006/main";
     const string Decl = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
-    /// <summary>Cỡ chữ (pt) vừa khung: thử từ lớn xuống nhỏ, tính cả dòng dài tự xuống dòng; lấy cỡ lớn nhất mà cả khối chữ còn nằm trong khung. Tựa bài to hơn.</summary>
-    public static int FontSize(string text, bool title)
+    /// <summary>Cỡ chữ (pt) vừa khung với giao diện mặc định.</summary>
+    public static int FontSize(string text, bool title) => FontSize(text, title, new SlideStyle());
+
+    /// <summary>Cỡ chữ (pt) vừa khung: thử từ lớn xuống nhỏ, tính cả dòng dài tự xuống dòng; lấy cỡ lớn nhất mà cả khối chữ còn nằm trong khung. Tựa bài to hơn.
+    /// 12.12c: chọn cỡ cố định thì dùng đúng cỡ đó; ngược lại khung theo lề, chiều cao dòng theo giãn dòng, và không nhỏ hơn cỡ tối thiểu.</summary>
+    public static int FontSize(string text, bool title, SlideStyle look)
     {
+        look = look.Clean();
+        if (look.FixedSize) return look.FixedPt;
+        var box = look.Box();
+        double width = 860.0 * box.W / 10972800, height = 430.0 * box.H / 5943600, spacing = look.LineSpacing / 100.0;
         var lines = text.Split('\n');
-        for (int size = title ? 60 : 54; size > 24; size--)
+        for (int size = title ? 60 : 54; size > look.MinPt; size--)
         {
-            double perLine = 860.0 / (size * 0.56);   // số ký tự vừa một dòng ở cỡ này
+            double perLine = width / (size * 0.56);   // số ký tự vừa một dòng ở cỡ này
             int rows = lines.Sum(l => Math.Max(1, (int)Math.Ceiling(l.Length / perLine)));
-            if (rows * size * 1.25 <= 430) return size;
+            if (rows * size * 1.25 * spacing <= height) return size;
         }
-        return 24;
+        return look.MinPt;
     }
 
     /// <summary>Ghi file. Ghi ra file tạm cùng thư mục rồi đổi tên, nên không bao giờ để lại file dở dang hay đè hỏng file cũ.</summary>
-    public static void Write(string path, IReadOnlyList<LyricSplitter.Slide> slides, bool overwrite = false)
+    public static void Write(string path, IReadOnlyList<LyricSplitter.Slide> slides, bool overwrite = false, SlideStyle? style = null)
     {
+        var look = (style ?? SlideStyle.Load()).Clean();
+        string? image = look.BackgroundImagePath();   // 12.12d: ảnh nền (nếu hợp lệ); không thì màu nền
         if (slides.Count == 0) throw new ArgumentException("Chưa có slide nào để ghi");
         string full = Path.GetFullPath(path);
         string tmp = full + ".tmp" + Environment.ProcessId;
@@ -39,22 +47,24 @@ public static class PptxWriter
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
             using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
             {
-                Add(zip, "[Content_Types].xml", ContentTypes(slides.Count));
+                Add(zip, "[Content_Types].xml", ContentTypes(slides.Count, image == null ? null : Path.GetExtension(image).ToLowerInvariant()));
                 Add(zip, "_rels/.rels", Decl + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                     "<Relationship Id=\"rId1\" Type=\"" + NsR + "/officeDocument\" Target=\"ppt/presentation.xml\"/></Relationships>");
                 Add(zip, "ppt/presentation.xml", Presentation(slides.Count));
                 Add(zip, "ppt/_rels/presentation.xml.rels", PresentationRels(slides.Count));
-                Add(zip, "ppt/slideMasters/slideMaster1.xml", Master());
+                Add(zip, "ppt/slideMasters/slideMaster1.xml", Master(look, image != null));
                 Add(zip, "ppt/slideMasters/_rels/slideMaster1.xml.rels", Decl + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                     "<Relationship Id=\"rId1\" Type=\"" + NsR + "/slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/>" +
-                    "<Relationship Id=\"rId2\" Type=\"" + NsR + "/theme\" Target=\"../theme/theme1.xml\"/></Relationships>");
+                    "<Relationship Id=\"rId2\" Type=\"" + NsR + "/theme\" Target=\"../theme/theme1.xml\"/>" +
+                    (image == null ? "" : "<Relationship Id=\"rId3\" Type=\"" + NsR + "/image\" Target=\"../media/bg" + Path.GetExtension(image).ToLowerInvariant() + "\"/>") + "</Relationships>");
+                if (image != null) AddFile(zip, "ppt/media/bg" + Path.GetExtension(image).ToLowerInvariant(), image);
                 Add(zip, "ppt/slideLayouts/slideLayout1.xml", Layout());
                 Add(zip, "ppt/slideLayouts/_rels/slideLayout1.xml.rels", Decl + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                     "<Relationship Id=\"rId1\" Type=\"" + NsR + "/slideMaster\" Target=\"../slideMasters/slideMaster1.xml\"/></Relationships>");
-                Add(zip, "ppt/theme/theme1.xml", Theme());
+                Add(zip, "ppt/theme/theme1.xml", Theme(look));
                 for (int i = 0; i < slides.Count; i++)
                 {
-                    Add(zip, $"ppt/slides/slide{i + 1}.xml", SlideXml(slides[i]));
+                    Add(zip, $"ppt/slides/slide{i + 1}.xml", SlideXml(slides[i], look, image != null));
                     Add(zip, $"ppt/slides/_rels/slide{i + 1}.xml.rels", Decl + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                         "<Relationship Id=\"rId1\" Type=\"" + NsR + "/slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/></Relationships>");
                 }
@@ -66,6 +76,14 @@ public static class PptxWriter
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* không xoá được file tạm thì thôi */ }
             throw;
         }
+    }
+
+    static void AddFile(ZipArchive zip, string name, string file)
+    {
+        var e = zip.CreateEntry(name, CompressionLevel.NoCompression);   // png, jpg đã nén sẵn
+        using var s = e.Open();
+        using var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        f.CopyTo(s);
     }
 
     static void Add(ZipArchive zip, string name, string xml)
@@ -99,12 +117,13 @@ public static class PptxWriter
         return sb.ToString();
     }
 
-    static string ContentTypes(int n)
+    static string ContentTypes(int n, string? imageExt = null)
     {
         var sb = new StringBuilder(Decl);
         sb.Append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">");
         sb.Append("<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>");
         sb.Append("<Default Extension=\"xml\" ContentType=\"application/xml\"/>");
+        if (imageExt != null) sb.Append(imageExt == ".png" ? "<Default Extension=\"png\" ContentType=\"image/png\"/>" : $"<Default Extension=\"{imageExt.TrimStart('.')}\" ContentType=\"image/jpeg\"/>");
         sb.Append("<Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>");
         sb.Append("<Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/>");
         sb.Append("<Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>");
@@ -143,10 +162,12 @@ public static class PptxWriter
         "<p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>" +
         "<p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>";
 
-    static string BgXml() => $"<p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"{Bg}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>";
+    const string ImageBg = "<p:bg><p:bgPr><a:blipFill dpi=\"0\" rotWithShape=\"1\"><a:blip r:embed=\"rId3\"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>";
 
-    static string Master() =>
-        Decl + $"<p:sldMaster xmlns:a=\"{NsA}\" xmlns:r=\"{NsR}\" xmlns:p=\"{NsP}\"><p:cSld>{BgXml()}<p:spTree>{EmptyTree}</p:spTree></p:cSld>" +
+    static string BgXml(string bg) => $"<p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"{bg}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>";
+
+    static string Master(SlideStyle look, bool image = false) =>
+        Decl + $"<p:sldMaster xmlns:a=\"{NsA}\" xmlns:r=\"{NsR}\" xmlns:p=\"{NsP}\"><p:cSld>{(image ? ImageBg : BgXml(look.Background))}<p:spTree>{EmptyTree}</p:spTree></p:cSld>" +
         "<p:clrMap bg1=\"dk1\" tx1=\"lt1\" bg2=\"dk2\" tx2=\"lt2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>" +
         "<p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"rId1\"/></p:sldLayoutIdLst>" +
         "<p:txStyles>" +
@@ -159,36 +180,43 @@ public static class PptxWriter
         Decl + $"<p:sldLayout xmlns:a=\"{NsA}\" xmlns:r=\"{NsR}\" xmlns:p=\"{NsP}\" type=\"blank\" preserve=\"1\"><p:cSld name=\"Trống\"><p:spTree>{EmptyTree}</p:spTree></p:cSld>" +
         "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>";
 
-    static string SlideXml(LyricSplitter.Slide s)
+    static string SlideXml(LyricSplitter.Slide s, SlideStyle look, bool image = false)
     {
         bool title = s.Label == "Tựa bài";
         string text = s.Text.Replace("\r\n", "\n").Replace('\r', '\n').Trim('\n');
-        int size = FontSize(text, title) * 100;
-        string color = s.Refrain ? "FFE08A" : "FFFFFF";
-        string bold = title ? "1" : "0";
+        int size = FontSize(text, title, look) * 100;
+        string color = s.Refrain ? look.Refrain : look.Text;
+        string bold = title || look.Bold ? "1" : "0";
+        string ital = look.Italic ? " i=\"1\"" : "";
+        string font = Esc(look.Font);
+        string align = look.Justify && !title ? "just" : "ctr";
         var sb = new StringBuilder(Decl);
-        sb.Append($"<p:sld xmlns:a=\"{NsA}\" xmlns:r=\"{NsR}\" xmlns:p=\"{NsP}\"><p:cSld name=\"{Esc(s.Label)}\">{BgXml()}<p:spTree>{EmptyTree}");
+        sb.Append($"<p:sld xmlns:a=\"{NsA}\" xmlns:r=\"{NsR}\" xmlns:p=\"{NsP}\"><p:cSld name=\"{Esc(s.Label)}\">{(image ? "" : BgXml(look.Background))}<p:spTree>{EmptyTree}");
         sb.Append("<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Lời\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>");
-        sb.Append("<p:spPr><a:xfrm><a:off x=\"609600\" y=\"457200\"/><a:ext cx=\"10972800\" cy=\"5943600\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>");
+        var box = look.Box();
+        sb.Append($"<p:spPr><a:xfrm><a:off x=\"{box.X}\" y=\"{box.Y}\"/><a:ext cx=\"{box.W}\" cy=\"{box.H}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>");
+        string spacing = look.LineSpacing == 100 ? "" : $"<a:lnSpc><a:spcPct val=\"{look.LineSpacing * 1000}\"/></a:lnSpc>";
         sb.Append("<p:txBody><a:bodyPr wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\" anchor=\"ctr\"><a:normAutofit/></a:bodyPr><a:lstStyle/>");
         foreach (var line in text.Split('\n'))
         {
-            sb.Append("<a:p><a:pPr algn=\"ctr\"/>");
+            sb.Append(spacing.Length == 0 ? $"<a:p><a:pPr algn=\"{align}\"/>" : $"<a:p><a:pPr algn=\"{align}\">{spacing}</a:pPr>");
             if (line.Length > 0)
-                sb.Append($"<a:r><a:rPr lang=\"vi-VN\" sz=\"{size}\" b=\"{bold}\" dirty=\"0\"><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill><a:latin typeface=\"Arial\"/><a:cs typeface=\"Arial\"/></a:rPr><a:t>{Esc(line)}</a:t></a:r>");
+                sb.Append($"<a:r><a:rPr lang=\"vi-VN\" sz=\"{size}\" b=\"{bold}\"{ital} dirty=\"0\"><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill><a:latin typeface=\"{font}\"/><a:cs typeface=\"{font}\"/></a:rPr><a:t>{Esc(line)}</a:t></a:r>");
             sb.Append($"<a:endParaRPr lang=\"vi-VN\" sz=\"{size}\" dirty=\"0\"/></a:p>");
         }
-        sb.Append("</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+        sb.Append("</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>");
+        if (look.Fade) sb.Append("<p:transition><p:fade/></p:transition>");
+        sb.Append("</p:sld>");
         return sb.ToString();
     }
 
-    static string Theme()
+    static string Theme(SlideStyle look)
     {
         const string fill = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
         string ln(int w) => $"<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\">{fill}<a:prstDash val=\"solid\"/></a:ln>";
         return Decl + $"<a:theme xmlns:a=\"{NsA}\" name=\"SMass\"><a:themeElements>" +
             "<a:clrScheme name=\"SMass\">" +
-            "<a:dk1><a:srgbClr val=\"0B1020\"/></a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/></a:lt1>" +
+            "<a:dk1><a:srgbClr val=\"" + look.Background + "\"/></a:dk1><a:lt1><a:srgbClr val=\"" + look.Text + "\"/></a:lt1>" +
             "<a:dk2><a:srgbClr val=\"1C2340\"/></a:dk2><a:lt2><a:srgbClr val=\"E8EAF2\"/></a:lt2>" +
             "<a:accent1><a:srgbClr val=\"8B7CFF\"/></a:accent1><a:accent2><a:srgbClr val=\"FFE08A\"/></a:accent2>" +
             "<a:accent3><a:srgbClr val=\"3FB06A\"/></a:accent3><a:accent4><a:srgbClr val=\"E5484D\"/></a:accent4>" +

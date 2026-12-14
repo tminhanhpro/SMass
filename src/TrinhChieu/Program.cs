@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Fonts;
 using TrinhChieu.Services;
 
 namespace TrinhChieu;
@@ -61,5 +63,11 @@ internal static class Program
     }
 
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
+        AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont()
+            // 13.5a: font Be Vietnam Pro đóng gói trong exe làm font mặc định của giao diện (Inter giữ làm dự phòng)
+            .ConfigureFonts(fm => fm.AddFontCollection(new EmbeddedFontCollection(
+                new Uri(AppFonts.CollectionKey, UriKind.Absolute),
+                new Uri("avares://TrinhChieu/Assets/Fonts", UriKind.Absolute))))
+            .With(new FontManagerOptions { DefaultFamilyName = $"{AppFonts.CollectionKey}#{AppFonts.Default}" })
+            .LogToTrace();
 }

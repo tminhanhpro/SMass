@@ -52,6 +52,14 @@
   <Style Selector="Button.chip.active, ToggleButton.chip:checked">
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
+  <!-- 13.1: nút chỉ có biểu tượng (chú thích hiện khi rê chuột); vùng bấm 40x40 cho màn cảm ứng -->
+  <Style Selector="Button.chip.icon">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Width" Value="40"/>
+    <Setter Property="Height" Value="40"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
 
 
   <!-- Ô slide nhỏ: luôn nền tối như slide thật (ảnh 01, 02) -->

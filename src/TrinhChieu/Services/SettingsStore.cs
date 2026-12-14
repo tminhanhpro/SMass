@@ -9,7 +9,19 @@ public sealed class AppSettings
     public string FontSize { get; set; } = "Vua";    // Vua | Lon | RatLon
     public string RefrainKey { get; set; } = "D";    // phím về điệp khúc (một chữ A-Z, không trùng phím khác)
     public string LastBackup { get; set; } = "";     // 3.9: giờ sao lưu gần nhất (UTC, định dạng "o"), rỗng = chưa sao lưu
-    public string BackupTo { get; set; } = "";       // 3.9: ổ hoặc thư mục sao lưu đã chọn lần trước
+    public string BackupTo { get; set; } = "";
+    public double ThumbZoom { get; set; } = 1;       // 12.15b: cỡ hình thu nhỏ của dải trang (0,6 đến 2)
+    public List<CustomDayEntry> CustomDays { get; set; } = new();   // 13.6e: lễ riêng của giáo xứ       // 3.9: ổ hoặc thư mục sao lưu đã chọn lần trước
+}
+
+/// <summary>13.6e: một lễ riêng của giáo xứ trong settings.json (tháng, ngày cố định, tên, bậc, màu áo lễ).</summary>
+public sealed class CustomDayEntry
+{
+    public int Month { get; set; }
+    public int Day { get; set; }
+    public string Name { get; set; } = "";
+    public string Rank { get; set; } = "Lễ kính";
+    public string Color { get; set; } = "Trắng";
 }
 
 public static class SettingsStore

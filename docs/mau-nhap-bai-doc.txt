@@ -1,0 +1,23 @@
+Đây là file MẪU để nhập bài đọc hàng loạt (Lịch phụng vụ > "Nhập bài đọc từ file…").
+Lưu file thành .txt, mã UTF-8. Chữ dưới đây chỉ là chỗ giữ chỗ; hãy thay bằng bài đọc do giáo xứ có quyền dùng.
+Các dòng nằm trước dòng "==" đầu tiên (như mấy dòng này) là ghi chú, app bỏ qua.
+
+== 20/12/2026
+-- Bài đọc 1 | Is 7,10-14
+(chữ bài đọc 1 ở đây)
+-- Đáp ca | Tv 23
+ĐK. (câu đáp ở đây)
+
+Câu 1: (câu hát thứ nhất ở đây)
+
+Câu 2: (câu hát thứ hai ở đây)
+-- Bài đọc 2 | Rm 1,1-7
+(chữ bài đọc 2 ở đây)
+-- Alleluia | Mt 1,23
+(câu Alleluia ở đây)
+-- Tin Mừng | Mt 1,18-24
+(chữ Tin Mừng ở đây)
+
+== 2026-12-21
+-- Tin Mừng | Lc 1,39-45
+(ngày thường: chỉ cần ghi những phần có; phần nào chưa có chữ thì chỉ ghi tham chiếu cũng được)

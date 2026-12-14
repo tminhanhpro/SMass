@@ -1,0 +1,12 @@
+FONT ĐÓNG GÓI TRONG SMASS (13.5)
+
+Be Vietnam Pro (Regular, Bold, Italic, Bold Italic)
+  Bản quyền 2021 The Be Vietnam Pro Project Authors (https://github.com/bettergui/BeVietnamPro)
+  Giấy phép: SIL Open Font License 1.1 (file OFL-BeVietnamPro.txt cùng thư mục).
+  Nguồn tải: https://github.com/google/fonts/tree/main/ofl/bevietnampro
+  Có đủ dấu tiếng Việt. Được phép đóng gói và phân phối lại cùng phần mềm; không được bán riêng font.
+
+Quy tắc thêm font mới: chỉ thêm font có giấy phép OFL hoặc tương đương cho phép phân phối lại,
+chép file giấy phép vào thư mục này và ghi thêm một mục ở đây (tên, bản quyền, giấy phép, nguồn).
+Font có sẵn của Windows (Times New Roman, Arial, Calibri...) và font mua bản quyền KHÔNG được đóng gói.
+Font cũ VNI/TCVN3 không phải Unicode nên không đóng gói.

@@ -32,7 +32,8 @@ public static class ServicePackage
                 string name = Path.GetFileName(s.Path), entry = $"files/{i}/{name}";
                 zip.CreateEntryFromFile(s.Path, entry);
                 files.Add(new Item(i, entry, name));
-                fonts.UnionWith(FontChecker.Check(s.Path, new HashSet<string>()).Used);
+                // font cần có = font bài dùng mà file không tự nhúng (gói cũ ghi tất cả font bài dùng; khi mở gói vẫn lọc lại)
+                fonts.UnionWith(FontChecker.Check(s.Path, new HashSet<string>()).Missing);
             }
             if (File.Exists(Parish)) zip.CreateEntryFromFile(Parish, "hinh/parish.img");
             Text(zip, "goi.json", JsonSerializer.Serialize(new Manifest(1, order, files, fonts.ToList())));
@@ -56,6 +57,13 @@ public static class ServicePackage
         if (m?.Order?.Slots == null || m.Files == null) throw new InvalidDataException("Gói lễ bị hỏng");
         if (m.Version > 1) throw new InvalidDataException("Gói từ bản app mới hơn");
         return m;
+    }
+
+    /// <summary>13.5d: danh sách font mà gói ghi là cần có (đọc nhanh từ goi.json, chưa giải gì ra máy).</summary>
+    public static List<string> FontsNeeded(string package)
+    {
+        using var zip = ZipFile.OpenRead(package);
+        return Read(zip).Fonts ?? new List<string>();
     }
 
     static string HashOfEntry(ZipArchiveEntry e)
@@ -96,7 +104,7 @@ public static class ServicePackage
         {
             if (it.Slot < 0 || it.Slot >= m.Order.Slots.Count || zip.GetEntry(it.Entry) is not { } e) continue;
             string name = Path.GetFileName(it.FileName), ext = Path.GetExtension(name).ToLowerInvariant();
-            if (ext != ".pptx" && ext != ".ppt") continue;
+            if (ext is not (".pptx" or ".ppt" or ".ppsx" or ".pps")) continue;
             string hash = HashOfEntry(e);
             string? use = local.FirstOrDefault(f => f.Hash == hash).Path;
             if (use == null && keepLocal) use = clashes.FirstOrDefault(c => c.Slot == it.Slot)?.LocalPath;

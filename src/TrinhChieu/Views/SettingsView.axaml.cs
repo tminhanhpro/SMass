@@ -25,7 +25,65 @@ public partial class SettingsView : UserControl
         PptText.Text = PowerPointService.Instance.Check().Summary;
         DbText.Text = LibraryDb.Describe();
         ObsUrl.Text = ObsClient.Load().Url;
+        RefreshFontState();
         Refresh();
+    }
+
+    /// <summary>10.4b: mở hướng dẫn một trang cho người chiếu bằng trình duyệt.</summary>
+    void OnOnePageGuide(object? s, RoutedEventArgs e)
+    {
+        var (_, msg) = OnePageGuide.Open();
+        MainWindow.Current?.Toast(msg, 10);
+    }
+
+    /// <summary>10.6: gom nhật ký và thông tin máy thành một file zip để gửi người hỗ trợ (không kèm mật khẩu, khoá luồng, PIN).</summary>
+    async void OnBugReport(object? s, RoutedEventArgs e)
+    {
+        BugBtn.IsEnabled = false;
+        try
+        {
+            if (TopLevel.GetTopLevel(this) is not { } top) return;
+            var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Lưu file báo lỗi",
+                SuggestedFileName = BugReport.SuggestedName(),
+                DefaultExtension = "zip",
+                FileTypeChoices = new[] { new FilePickerFileType("File zip") { Patterns = new[] { "*.zip" } } },
+            });
+            if (file == null) return;
+            var (zip, logs) = await Task.Run(BugReport.Build);
+            await using (var st = await file.OpenWriteAsync()) await st.WriteAsync(zip);
+            MainWindow.Current?.Toast($"Đã lưu file báo lỗi ({logs} ngày nhật ký). Gửi file này cho người hỗ trợ; trong file không có mật khẩu hay khoá luồng", 12);
+        }
+        catch (Exception ex) { Logger.Error("Tạo file báo lỗi lỗi", ex); MainWindow.Current?.Toast("Không tạo được file báo lỗi: " + ex.Message); }
+        finally { BugBtn.IsEnabled = true; }
+    }
+
+    /// <summary>13.5b: hiện đã cài hay chưa, bật/tắt hai nút cho đúng.</summary>
+    void RefreshFontState()
+    {
+        bool can = FontInstaller.Supported;
+        bool on = can && FontInstaller.IsInstalled();
+        FontInstallState.Text = !can ? "Máy này không cài được font riêng cho người dùng (cần Windows 10 bản 1809 trở lên)."
+            : on ? "✔  Đã cài bộ font Be Vietnam Pro." : "Chưa cài. Bài PowerPoint dùng font Be Vietnam Pro sẽ bị PowerPoint đổi sang font khác.";
+        FontInstallBtn.IsEnabled = can && !on;
+        FontRemoveBtn.IsEnabled = can && on;
+    }
+
+    async void OnFontInstall(object? s, RoutedEventArgs e)
+    {
+        FontInstallBtn.IsEnabled = false;
+        var (ok, msg) = await Task.Run(FontInstaller.Install);
+        MainWindow.Current?.Toast(msg);
+        RefreshFontState();
+    }
+
+    async void OnFontRemove(object? s, RoutedEventArgs e)
+    {
+        FontRemoveBtn.IsEnabled = false;
+        var (ok, msg) = await Task.Run(FontInstaller.Uninstall);
+        MainWindow.Current?.Toast(msg);
+        RefreshFontState();
     }
 
     /// <summary>3.1: chạy thử cơ sở dữ liệu trên file tạm (không đụng thư viện thật) và hiện từng dòng Đạt/LỖI.</summary>

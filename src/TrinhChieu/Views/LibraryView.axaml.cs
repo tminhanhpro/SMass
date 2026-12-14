@@ -25,7 +25,8 @@ public partial class LibraryView : UserControl
     public LibraryView()
     {
         InitializeComponent();
-        AddPartBox.ItemsSource = SampleData.Parts;
+        AddHandler(KeyDownEvent, OnLibKeys, RoutingStrategies.Bubble);   // 12.10: phím L mở Lịch phụng vụ
+        AddPartBox.ItemsSource = OrderStore.KnownParts();
         AddPartBox.SelectedIndex = 0;
         OrderName.Text = _order.Name.Length > 0 ? _order.Name : DefaultOrderName();
         RefreshSaved();
@@ -62,20 +63,20 @@ public partial class LibraryView : UserControl
 
     async Task PickFilesAsync()
     {
-        var top = TopLevel.GetTopLevel(this);
+        var top = TopOf();
         if (top == null) return;
         var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Chọn file PowerPoint để nhập vào thư viện",
             AllowMultiple = true,
-            FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt" } } },
+            FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.ppsx", "*.pps" } } },
         });
         await ImportAsync(picked.Select(f => f.TryGetLocalPath()).OfType<string>().ToList());
     }
 
     async Task PickFolderAsync()
     {
-        var top = TopLevel.GetTopLevel(this);
+        var top = TopOf();
         if (top == null) return;
         var picked = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
@@ -136,7 +137,7 @@ public partial class LibraryView : UserControl
                 var miss = await Task.Run(() => rep.AddedPaths.Select(pp => FontChecker.Check(pp, installed)).Where(r => r.Checked)
                     .SelectMany(r => r.Missing).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList());
                 if (miss.Count > 0)
-                    msg += $"\nFont chưa cài trên máy: {string.Join(", ", miss.Take(8))}{(miss.Count > 8 ? $" và {miss.Count - 8} font nữa" : "")}. Bấm \"Kiểm tra font\" để xem file nào dùng.";
+                    msg += $"\nFont chưa cài trên máy: {string.Join(", ", miss.Take(8))}{(miss.Count > 8 ? $" và {miss.Count - 8} font nữa" : "")}. Bấm \"Kiểm tra font\" để xem file nào dùng." + AppFonts.HintFor(miss);
             }
             int hard = await Task.Run(() => rep.AddedPaths.Count(pp => SlideTextCheck.Check(pp).Issues.Count > 0));
             if (hard > 0) msg += $"\n{hard} file có slide chữ nhỏ hoặc có thể tràn khung. Bấm \"Kiểm tra chữ\" để xem.";
@@ -559,7 +560,12 @@ public partial class LibraryView : UserControl
         var preview = new Button();
         preview.Classes.Add("chip");
         preview.Content = "Xem trước";
-        preview.Click += (_, _) => MainWindow.Current?.Toast($"Xem trước {c.Title}: sẽ làm cùng soạn lễ (bước 4.2)");
+        preview.Click += async (_, _) =>
+        {
+            try { if (TopOf() is Window top && await SongPreviewDialog.ShowAsync(top, song)) AddToOrder(song); }
+            catch (Exception ex) { Logger.Error("Xem trước bài lỗi", ex); MainWindow.Current?.Toast("Không xem trước được: " + ex.Message); }
+        };
+        ToolTip.SetTip(preview, "Xem lời của bài (đọc từ file)");
         var add = new Button();
         add.Classes.Add("chip");
         add.Content = "+ Vào lễ";
@@ -567,6 +573,19 @@ public partial class LibraryView : UserControl
         var buttons = new WrapPanel();
         buttons.Children.Add(preview);
         buttons.Children.Add(add);
+
+        // 12.3d: Xuất và Xoá chỉ hiện khi rê chuột (hoặc chạm) lên thẻ
+        var export = new Button { Content = "Xuất" };
+        export.Classes.Add("chip");
+        ToolTip.SetTip(export, "Chép file của bài này ra một thư mục (ví dụ USB)");
+        export.Click += (_, _) => ExportSong(song);
+        var remove = new Button { Content = "Xoá" };
+        remove.Classes.Add("chip");
+        ToolTip.SetTip(remove, "Xoá bài khỏi thư viện (file .pptx trên máy không bị xoá)");
+        remove.Click += (_, _) => RemoveSongFromLibrary(song);
+        var hover = new WrapPanel { IsVisible = false };
+        hover.Children.Add(export);
+        hover.Children.Add(remove);
 
         var title = new TextBlock { Text = c.Title.ToUpperInvariant(), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         title.Classes.Add("caps");
@@ -578,9 +597,12 @@ public partial class LibraryView : UserControl
         stack.Children.Add(title);
         stack.Children.Add(info);
         stack.Children.Add(buttons);
+        stack.Children.Add(hover);
 
         var card = new Border { Margin = new Thickness(0, 0, 10, 10), Child = stack };
         card.Classes.Add("panel");
+        card.PointerEntered += (_, _) => hover.IsVisible = true;
+        card.PointerExited += (_, _) => hover.IsVisible = false;
         // 4.2: giữ chuột trên thẻ rồi kéo sang một ô soạn lễ (nút bấm trên thẻ không bị ảnh hưởng)
         ToolTip.SetTip(card, "Kéo thả bài vào ô bên phải");
         card.PointerPressed += async (_, e) =>
@@ -591,6 +613,36 @@ public partial class LibraryView : UserControl
             await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
         };
         return card;
+    }
+
+    /// <summary>12.3d: xuất file của một bài ra thư mục người dùng chọn.</summary>
+    async void ExportSong(SongRow song)
+    {
+        try
+        {
+            var path = FileOf(song);
+            if (path.Length == 0 || !File.Exists(path)) { MainWindow.Current?.Toast($"Bài \"{song.Title}\" không còn file trên máy"); return; }
+            if (TopOf() is not Window top) return;
+            var picked = await top.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Chọn thư mục để xuất bài" });
+            if (picked.Count == 0) return;
+            var r = SongExport.Run(new[] { (song.Title, "", path) }, picked[0].Path.LocalPath);
+            MainWindow.Current?.Toast(r.Copied > 0 ? $"Đã xuất \"{song.Title}\"" : r.Failed > 0 ? "Chép file lỗi, xem nhật ký" : "Không xuất được");
+        }
+        catch (Exception ex) { Logger.Error("Xuất bài lỗi", ex); MainWindow.Current?.Toast("Không xuất được: " + ex.Message); }
+    }
+
+    /// <summary>12.3d: xoá bài khỏi thư viện (hỏi mã PIN nếu đã đặt). Không xoá file .pptx trên máy.</summary>
+    async void RemoveSongFromLibrary(SongRow song)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            if (!await PinDialog.AllowAsync(top, $"xoá bài \"{song.Title}\" khỏi thư viện")) return;
+            LibraryDb.Instance.DeleteSong(song.Id);
+            MainWindow.Current?.Toast($"Đã xoá \"{song.Title}\" khỏi thư viện. File .pptx trên máy không bị xoá");
+            await RefreshListAsync();
+        }
+        catch (Exception ex) { Logger.Error("Xoá bài lỗi", ex); MainWindow.Current?.Toast("Không xoá được: " + ex.Message); }
     }
 
     // ---------- 3.5 + 3.6: danh sách bài thật, tìm theo tên và lời, lọc mùa và phần lễ ----------
@@ -741,7 +793,7 @@ public partial class LibraryView : UserControl
     {
         try
         {
-            if (TopLevel.GetTopLevel(this) is not Window top) return;
+            if (TopOf() is not Window top) return;
             await new SyncDialog((s as Control)?.Tag as string == "pick").ShowDialog(top);
             await RefreshListAsync();
         }
@@ -750,13 +802,46 @@ public partial class LibraryView : UserControl
 
     void OnUpload(object? s, RoutedEventArgs e)
     {
-        try { if (TopLevel.GetTopLevel(this) is Window top) new UploadDialog().ShowDialog(top); }
+        try { if (TopOf() is Window top) new UploadDialog().ShowDialog(top); }
         catch (Exception ex) { Logger.Error("Mở đăng bài lỗi", ex); }
     }
 
     // ---------- 4.7: gói lễ ----------
 
     static readonly Avalonia.Platform.Storage.FilePickerFileType PackageType = new("Gói lễ SMass") { Patterns = new[] { "*.smassle" } };
+
+    async void OnUnicodeCopy(object? s, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        try
+        {
+            if (TopOf() is not { } top) return;
+            var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Chọn bài dùng font cũ",
+                FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppsx" } } }
+            });
+            if (picked.Count == 0 || picked[0].Path is not { IsFile: true } uri) return;
+            var (path, runs) = await System.Threading.Tasks.Task.Run(() => UnicodeCopy.Make(uri.LocalPath));
+            MainWindow.Current?.Toast(path == null ? "Không thấy chữ font cũ trong các slide" : $"Đã đổi {runs} đoạn chữ. Bản mới: {path}. Hãy mở xem lại trước khi chiếu", 12);
+        }
+        catch (Exception ex) { Logger.Error("Tạo bản Unicode lỗi", ex); MainWindow.Current?.Toast("Không tạo được: " + ex.Message); }
+    }
+
+    /// <summary>12.4: xuất tất cả bài trong thư viện.</summary>
+    async void OnExportSongs(object? s, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        try
+        {
+            if (TopOf() is not { } top) return;
+            var picked = await top.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Chọn thư mục để xuất bài hát" });
+            if (picked.Count == 0 || picked[0].Path is not { IsFile: true } uri) return;
+            var songs = LibraryDb.Instance.List()
+                .SelectMany(song => song.Files.Select(f => (song.Title, song.Parts.FirstOrDefault() ?? "Chưa phân loại", f.Path))).ToList();
+            var r = await System.Threading.Tasks.Task.Run(() => SongExport.Run(songs, uri.LocalPath));
+            MainWindow.Current?.Toast($"Đã xuất {r.Copied} file" + (r.Missing > 0 ? $", {r.Missing} file không còn trên máy" : "") + (r.Failed > 0 ? $", {r.Failed} file chép lỗi" : ""), 10);
+        }
+        catch (Exception ex) { Logger.Error("Xuất bài hát lỗi", ex); MainWindow.Current?.Toast("Không xuất được: " + ex.Message); }
+    }
 
     void OnPackageMenu(object? s, RoutedEventArgs e)
     {
@@ -776,7 +861,7 @@ public partial class LibraryView : UserControl
         try
         {
             if (_order.Slots.All(x => x.Empty)) { MainWindow.Current?.Toast("Lễ chưa có bài nào"); return; }
-            if (TopLevel.GetTopLevel(this) is not { } top) return;
+            if (TopOf() is not { } top) return;
             var f = await top.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
             {
                 Title = "Lưu gói lễ",
@@ -795,7 +880,7 @@ public partial class LibraryView : UserControl
     {
         try
         {
-            if (TopLevel.GetTopLevel(this) is not Window top) return;
+            if (TopOf() is not Window top) return;
             var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
                 Title = "Mở gói lễ", FileTypeFilter = new[] { PackageType }
@@ -814,7 +899,16 @@ public partial class LibraryView : UserControl
             OrderName.Text = _order.Name;
             OrderChanged();
             RefreshSaved();
-            MainWindow.Current?.Toast("Đã mở gói lễ. Vào \"Kiểm tra font\" để xem máy này có thiếu font không", 10);
+            var installed = InstalledFonts();
+            if (installed.Count == 0)
+                MainWindow.Current?.Toast("Đã mở gói lễ. Vào \"Kiểm tra font\" để xem máy này có thiếu font không", 10);
+            else
+            {
+                var miss = FontChecker.MissingAmong(await Task.Run(() => ServicePackage.FontsNeeded(path)), installed);
+                MainWindow.Current?.Toast(miss.Count == 0
+                    ? "Đã mở gói lễ. Máy này đủ font cho các bài trong gói"
+                    : $"Đã mở gói lễ. Máy này chưa cài font: {string.Join(", ", miss.Take(6))}{(miss.Count > 6 ? $" và {miss.Count - 6} font nữa" : "")}." + AppFonts.HintFor(miss), miss.Count == 0 ? 8 : 18);
+            }
         }
         catch (Exception ex) { Logger.Error("Mở gói lễ lỗi", ex); MainWindow.Current?.Toast("Không mở được gói: " + ex.Message, 8); }
     }
@@ -827,7 +921,32 @@ public partial class LibraryView : UserControl
 
     string _overwrite = "";   // tên lễ đã nhắc trùng; bấm Lưu lần nữa mới ghi đè
 
-    void OnSaveOrder(object? s, RoutedEventArgs e)
+    // 12.14c: thanh trên của màn chiếu dùng chung lễ đang soạn ở đây
+    public string OrderNameNow => (OrderName.Text ?? "").Trim();
+    public bool OrderUnsaved => OrderStore.Instance.Unsaved(_order);
+
+    public void SetOrderName(string name)
+    {
+        OrderName.Text = (name ?? "").Trim();
+        _overwrite = "";
+    }
+
+    public bool SaveOrderFromBar() => TrySaveOrder();
+
+    public void NewOrderFromBar() => OnNewOrder(null, new RoutedEventArgs());
+
+    void OnSaveOrder(object? s, RoutedEventArgs e) => TrySaveOrder();
+
+    /// <summary>12.1d: lưu lễ đang soạn rồi mở lễ mới cùng mẫu. Lưu không được (hoặc đang chờ bấm lần nữa để ghi đè) thì giữ nguyên lễ cũ.</summary>
+    void OnSaveAndNew(object? s, RoutedEventArgs e)
+    {
+        if (!TrySaveOrder()) return;
+        OnNewOrder(null, new RoutedEventArgs());
+        MainWindow.Current?.Toast("Đã lưu lễ trước và mở lễ mới", 4);
+    }
+
+    /// <summary>Trả về true khi đã ghi được lễ.</summary>
+    bool TrySaveOrder()
     {
         try
         {
@@ -837,7 +956,7 @@ public partial class LibraryView : UserControl
             {
                 _overwrite = name;
                 MainWindow.Current?.Toast("Đã có lễ tên này. Bấm Lưu lần nữa để ghi đè.", 5);
-                return;
+                return false;
             }
             _order.Name = name;
             store.Save(_order);
@@ -845,8 +964,9 @@ public partial class LibraryView : UserControl
             OrderChanged();
             RefreshSaved();
             MainWindow.Current?.Toast("Đã lưu lễ " + name);
+            return true;
         }
-        catch (Exception ex) { Logger.Error("Lưu lễ lỗi", ex); MainWindow.Current?.Toast("Không lưu được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Lưu lễ lỗi", ex); MainWindow.Current?.Toast("Không lưu được: " + ex.Message); return false; }
     }
 
     void OnNewOrder(object? s, RoutedEventArgs e)
@@ -860,6 +980,12 @@ public partial class LibraryView : UserControl
     void OnOpenOrder(object? s, RoutedEventArgs e)
     {
         if (SavedOrders.SelectedItem is not string name) { MainWindow.Current?.Toast("Chọn một lễ đã lưu trước"); return; }
+        OpenOrderByName(name);
+    }
+
+    /// <summary>Mở một lễ đã lưu để soạn (từ nút Mở ở màn Thư viện hoặc thanh trên màn chiếu).</summary>
+    public void OpenOrderByName(string name)
+    {
         var o = OrderStore.Instance.Load(name);
         if (o == null) { MainWindow.Current?.Toast("Không mở được lễ này"); return; }
         _order = o;
@@ -867,7 +993,11 @@ public partial class LibraryView : UserControl
         OrderChanged();
         int gone = o.Slots.Count(x => x.Path.Length > 0 && !File.Exists(x.Path));
         if (gone > 0) MainWindow.Current?.Toast($"{gone} bài trong lễ này không còn file trên máy", 6);
+        else MainWindow.Current?.Toast("Đã mở lễ " + name);
     }
+
+    /// <summary>Tên các lễ đã lưu (mới nhất trước nếu kho trả theo thứ tự đó).</summary>
+    public IReadOnlyList<string> SavedOrderNames() => OrderStore.Instance.Saved().ToList();
 
     async void OnDeleteOrder(object? s, RoutedEventArgs e)
     {
@@ -877,6 +1007,7 @@ public partial class LibraryView : UserControl
             if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, $"xoá lễ \"{name}\"")) return;
             OrderStore.Instance.Delete(name);
             RefreshSaved();
+            BuildSlots();
             w.Toast("Đã xoá lễ " + name);
         }
         catch (Exception ex) { Logger.Error("Xoá lễ lỗi", ex); MainWindow.Current?.Toast("Không xoá được lễ"); }
@@ -894,7 +1025,7 @@ public partial class LibraryView : UserControl
         });
         g.AddHandler(DragDrop.DropEvent, (object? _, DragEventArgs e) =>
         {
-            if (e.Data.Get(SongDrag) is SongRow song) OrderStore.Assign(_order.Slots[i], song.Id, song.Title, FileOf(song));
+            if (e.Data.Get(SongDrag) is SongRow song) { OrderStore.Assign(_order.Slots[i], song.Id, song.Title, FileOf(song)); GuideDialog.Mark(GuideDialog.StepAddSong); }
             else if (e.Data.Get(SlotDrag) is OrderSlot from) OrderStore.Move(_order, _order.Slots.IndexOf(from), i);
             else return;
             e.Handled = true;
@@ -913,7 +1044,7 @@ public partial class LibraryView : UserControl
     {
         try
         {
-            if (TopLevel.GetTopLevel(this) is not { } top) return;
+            if (TopOf() is not { } top) return;
             var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
                 Title = "Chọn các file .pptx của thánh lễ",
@@ -959,6 +1090,7 @@ public partial class LibraryView : UserControl
                 return;
             }
             var from = last.Name;
+            last.Date = "";   // lễ mới, chọn ngày lại
             last.Name = DefaultOrderName();
             if (OrderStore.Instance.Exists(last.Name)) last.Name += " (bản sao)";
             _order = last;
@@ -971,7 +1103,8 @@ public partial class LibraryView : UserControl
 
     async void OnShowOrder(object? s, RoutedEventArgs e)
     {
-        if (_order.Slots.All(x => x.Empty)) { MainWindow.Current?.Toast("Lễ chưa có bài nào"); return; }
+        if (_order.Slots.All(x => x.Empty || x.Off)) { MainWindow.Current?.Toast("Lễ chưa có bài nào đang bật"); return; }
+        RecordSung();
         if (MainWindow.Current is { } win) await win.ShowOrderAsync(_order);
     }
 
@@ -979,6 +1112,7 @@ public partial class LibraryView : UserControl
     {
         OrderStore.Add(_order, song.Id, song.Title, FileOf(song), _part, song.Parts);
         OrderChanged();
+        GuideDialog.Mark(GuideDialog.StepAddSong);
     }
 
     void OrderChanged()
@@ -990,6 +1124,14 @@ public partial class LibraryView : UserControl
     void BuildSlots()
     {
         BuildOrderTemplates();
+        bool unsaved = OrderStore.Instance.Unsaved(_order);   // 12.14
+        SaveOrderBtn.Content = unsaved ? "● Lưu lễ" : "Lưu lễ";
+        ToolTip.SetTip(SaveOrderBtn, unsaved ? "Lễ có thay đổi chưa lưu" : "Lễ đã lưu");
+        var day = MassDate.Parse(_order.Date);   // 12.10
+        MassDay.SelectedDate = day?.ToDateTime(TimeOnly.MinValue);
+        DayLabel.Text = day is { } dd ? LiturgyCalendar.Describe(dd).Label : "";
+        DayLabel.IsVisible = day != null;
+        CountdownBtn.Content = _order.CountdownTime.Length > 0 ? "Đếm ngược: " + _order.CountdownTime : "Đếm ngược: tắt";
         Slots.Children.Clear();
         for (int i = 0; i < _order.Slots.Count; i++) Slots.Children.Add(MakeSlot(i));
     }
@@ -1003,7 +1145,7 @@ public partial class LibraryView : UserControl
             var b = new Button { Content = t.Name };
             b.Classes.Add("chip");
             b.Classes.Set("active", t.Name == _order.Template);
-            b.Click += (_, _) => { _order = OrderStore.Apply(t, _order); OrderChanged(); };
+            b.Click += (_, _) => { _order = OrderStore.Apply(t, _order); OrderChanged(); GuideDialog.Mark(GuideDialog.StepType); };
             OrderTemplates.Children.Add(b);
         }
         DeleteTemplateBtn.IsVisible = all.Any(t => t.Name == _order.Template && !t.BuiltIn);
@@ -1021,7 +1163,8 @@ public partial class LibraryView : UserControl
     Grid MakeSlot(int i)
     {
         var slot = _order.Slots[i];
-        var name = new TextBlock { Text = slot.Part.ToUpperInvariant() };
+        string kind = OrderStore.KindOf(slot.Part);   // 12.1b: ghi loại phần khi không phải bài hát
+        var name = new TextBlock { Text = slot.Part.ToUpperInvariant() + (kind == OrderStore.KindSong ? "" : " · " + kind.ToUpperInvariant()) + (slot.Off ? " · ĐANG TẮT" : "") };
         name.Classes.Add("caps");
         var content = new TextBlock { Text = slot.Empty ? "Ô trống" : slot.Title, TextWrapping = TextWrapping.Wrap };
         if (slot.Empty) content.Classes.Add("muted");
@@ -1036,11 +1179,19 @@ public partial class LibraryView : UserControl
         };
         dashed.Bind(Shape.StrokeProperty, this.GetResourceObservable("MutedBrush"));
 
+        if (slot.Off) { name.Opacity = 0.5; content.Opacity = 0.5; }
+
         var buttons = new WrapPanel();
-        if (i > 0) buttons.Children.Add(SlotButton("▲", "Đưa ô lên", () => { OrderStore.Move(_order, i, i - 1); OrderChanged(); }));
-        if (i < _order.Slots.Count - 1) buttons.Children.Add(SlotButton("▼", "Đưa ô xuống", () => { OrderStore.Move(_order, i, i + 1); OrderChanged(); }));
+        buttons.Children.Add(SlotButton(slot.Off ? "Bật" : "Tắt", slot.Off ? "Bật lại phần này để đưa lên màn chiếu" : "Tắt phần này: vẫn giữ bài nhưng không đưa lên màn chiếu",
+            () => { slot.Off = !slot.Off; OrderChanged(); }));
+        buttons.Children.Add(SlotButton("Soạn chữ", "Gõ hoặc dán chữ thẳng vào phần này, không cần lưu vào thư viện", () => TypeIntoSlot(slot)));
+        buttons.Children.Add(SlotButton("Kinh", "Chọn một kinh trong thư viện Kinh để đưa vào phần này", () => PrayerIntoSlot(slot)));
+        buttons.Children.Add(SlotButton("Sách", "Chọn một bài trong sách hát cho phần này", () => BookIntoSlot(slot)));
+        buttons.Children.Add(SlotButton("Chọn câu", "Tìm bài, chọn từng câu muốn chiếu và lặp điệp khúc", () => PickIntoSlot(slot)));
+        if (i > 0) buttons.Children.Add(SlotButton("▲", "Đưa bài này lên một ô trong thứ tự lễ", () => { OrderStore.Move(_order, i, i - 1); OrderChanged(); }));
+        if (i < _order.Slots.Count - 1) buttons.Children.Add(SlotButton("▼", "Đưa bài này xuống một ô trong thứ tự lễ", () => { OrderStore.Move(_order, i, i + 1); OrderChanged(); }));
         if (!slot.Empty) buttons.Children.Add(SlotButton("Bỏ bài", "Để ô trống", () => { OrderStore.Assign(slot, 0, "", ""); OrderChanged(); }));
-        buttons.Children.Add(SlotButton("✕", "Bỏ ô này", () => { _order.Slots.Remove(slot); OrderChanged(); }));
+        buttons.Children.Add(SlotButton("✕", "Bỏ ô này khỏi thứ tự lễ, không xoá bài trong thư viện", () => { _order.Slots.Remove(slot); OrderChanged(); }));
 
         var inner = new StackPanel { Margin = new Thickness(10, 7), Spacing = 2 };
         inner.Children.Add(name);
@@ -1051,6 +1202,239 @@ public partial class LibraryView : UserControl
         g.Children.Add(inner);
         MakeDropTarget(g, i);
         return g;
+    }
+
+    /// <summary>12.6: soạn chữ trực tiếp vào một phần lễ.</summary>
+    async void TypeIntoSlot(OrderSlot slot)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            var made = await TextSlideDialog.AskAsync(top, slot);
+            if (made == null || !_order.Slots.Contains(slot)) return;
+            OrderStore.Assign(slot, 0, made.Title, made.Path);
+            OrderChanged();
+        }
+        catch (Exception ex) { Logger.Error("Soạn chữ vào lễ lỗi", ex); MainWindow.Current?.Toast("Không soạn được: " + ex.Message); }
+    }
+
+    /// <summary>12.2b: chọn kinh từ thư viện Kinh cho một phần lễ.</summary>
+    async void PrayerIntoSlot(OrderSlot slot)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            var targets = _order.Slots.Where(x => OrderStore.KindOf(x.Part) == OrderStore.KindText).ToList();
+            if (!targets.Contains(slot)) targets.Insert(0, slot);
+            var picked = await PrayerDialog.AskWithTargetAsync(top, slot, targets);
+            if (picked == null) return;
+            var (made, target) = picked.Value;
+            if (!_order.Slots.Contains(target)) return;
+            OrderStore.Assign(target, 0, made.Title, made.Path);
+            OrderChanged();
+            GuideDialog.Mark(GuideDialog.StepAddPrayer);
+        }
+        catch (Exception ex) { Logger.Error("Đưa kinh vào lễ lỗi", ex); MainWindow.Current?.Toast("Không thêm được kinh: " + ex.Message); }
+    }
+
+    /// <summary>12.3b: chọn bài từ sách hát cho một phần lễ.</summary>
+    async void BookIntoSlot(OrderSlot slot)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            var made = await SongBookDialog.AskAsync(top, slot);
+            if (made == null || !_order.Slots.Contains(slot)) return;
+            OrderStore.Assign(slot, made.SongId, made.Title, made.Path);
+            OrderChanged();
+            GuideDialog.Mark(GuideDialog.StepAddSong);
+        }
+        catch (Exception ex) { Logger.Error("Đưa bài từ sách vào lễ lỗi", ex); MainWindow.Current?.Toast("Không thêm được bài: " + ex.Message); }
+    }
+
+    /// <summary>12.5b: chọn bài và từng câu cho một phần lễ.</summary>
+    async void PickIntoSlot(OrderSlot slot)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            var made = await PickDialog.AskAsync(top, slot);
+            if (made == null || !_order.Slots.Contains(slot)) return;
+            OrderStore.Assign(slot, made.SongId, made.Title, made.Path);
+            OrderChanged();
+            GuideDialog.Mark(GuideDialog.StepAddSong);
+        }
+        catch (Exception ex) { Logger.Error("Chọn câu cho lễ lỗi", ex); MainWindow.Current?.Toast("Không thêm được bài: " + ex.Message); }
+    }
+
+    async void OnSongBooks(object? s, RoutedEventArgs e)
+    {
+        try { if (TopOf() is Window top) await SongBookDialog.AskAsync(top, null); }
+        catch (Exception ex) { Logger.Error("Mở sách hát lỗi", ex); MainWindow.Current?.Toast("Không mở được sách hát: " + ex.Message); }
+    }
+
+    void OnGuide(object? s, RoutedEventArgs e)
+    {
+        try { if (TopOf() is Window top) GuideDialog.Open(top); }
+        catch (Exception ex) { Logger.Error("Mở hướng dẫn nhanh lỗi", ex); MainWindow.Current?.Toast("Không mở được: " + ex.Message); }
+    }
+
+    /// <summary>Cửa sổ chính khi màn Thư viện không đang hiện (gọi từ thanh trên của màn chiếu, 12.14d).</summary>
+    TopLevel? TopOf() => TopLevel.GetTopLevel(this) ?? MainWindow.Current;
+
+    /// <summary>12.14: menu "⋯" gom các việc ít dùng. Các nút cũ vẫn giữ nguyên.</summary>
+    void OnMoreMenu(object? s, RoutedEventArgs e)
+    {
+        if (s is Control anchor) ShowMoreMenu(anchor);
+    }
+
+    /// <summary>Hiện menu "⋯" dưới nút <paramref name="anchor"/>; dùng cả từ thanh trên màn chiếu.</summary>
+    public void ShowMoreMenu(Control anchor)
+    {
+        var menu = new MenuFlyout();
+        void Add(string header, Action act)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) =>
+            {
+                try { act(); }
+                catch (Exception ex) { Logger.Error("Menu ⋯ lỗi: " + header, ex); MainWindow.Current?.Toast("Không làm được: " + ex.Message); }
+            };
+            menu.Items.Add(item);
+        }
+        Add("Kiểm tra buổi lễ", async () =>
+        {
+            if (TopOf() is Window top) await PreCheckDialog.ShowAsync(top);
+        });
+        Add("Lịch phụng vụ", OpenCalendar);
+        Add("Hướng dẫn nhanh", () => OnGuide(null, new RoutedEventArgs()));
+        Add("Hướng dẫn một trang (để in)", () => MainWindow.Current?.Toast(OnePageGuide.Open().Message, 10));
+        Add("Giao diện chiếu", () => OnSlideStyle(null, new RoutedEventArgs()));
+        menu.Items.Add(new Separator());
+        Add("Xuất gói lễ đang soạn", () => ExportPackage());
+        Add("Mở gói lễ", () => ImportPackage());
+        menu.Items.Add(new Separator());
+        Add("Sao lưu thư viện ra USB", () => MainWindow.Current?.Navigate("paste"));
+        Add("Nhập thư viện từ bản sao lưu", () => MainWindow.Current?.Navigate("paste"));
+        menu.ShowAt(anchor);
+    }
+
+    async void OnSlideStyle(object? s, RoutedEventArgs e)
+    {
+        try { if (TopOf() is Window top) await SlideStyleDialog.ShowFor(top); }
+        catch (Exception ex) { Logger.Error("Mở giao diện chiếu lỗi", ex); MainWindow.Current?.Toast("Không mở được: " + ex.Message); }
+    }
+
+    async void OnPrayers(object? s, RoutedEventArgs e)
+    {
+        try { if (TopOf() is Window top) await PrayerDialog.AskAsync(top, null); }
+        catch (Exception ex) { Logger.Error("Mở thư viện Kinh lỗi", ex); MainWindow.Current?.Toast("Không mở được thư viện Kinh: " + ex.Message); }
+    }
+
+    /// <summary>12.9: thêm màn hình chính vào đầu lễ. Huỷ thì không thêm gì.</summary>
+    async void OnAddScreen(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            var slot = new OrderSlot { Part = TextSlides.Screen };
+            var made = await TextSlideDialog.AskAsync(top, slot, "Thánh lễ");
+            if (made == null) return;
+            OrderStore.Assign(slot, 0, made.Title, made.Path);
+            _order.Slots.Insert(0, slot);
+            OrderChanged();
+        }
+        catch (Exception ex) { Logger.Error("Thêm màn hình chính lỗi", ex); MainWindow.Current?.Toast("Không thêm được: " + ex.Message); }
+    }
+
+    /// <summary>Mở Lịch phụng vụ ở ngày lễ đang chọn (không có thì hôm nay); nút "Soạn lễ cho ngày này" trong lịch gọi <see cref="PickMassDay"/>.</summary>
+    void OpenCalendar()
+    {
+        if (TopOf() is Window top) CalendarDialog.Open(top, MassDate.Parse(_order.Date), PickMassDay);
+    }
+
+    /// <summary>12.10: phím L (không kèm Ctrl, Shift, Alt) mở Lịch phụng vụ để chọn ngày lễ và lấy Đáp ca, Alleluia của ngày đó.
+    /// Bỏ qua khi đang gõ chữ (ô tìm, tên lễ, ô ngày) hoặc khi ô đang gõ đã xử lý phím này.</summary>
+    void OnLibKeys(object? s, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key != Key.L || e.KeyModifiers != KeyModifiers.None) return;
+        if (TopOf()?.FocusManager?.GetFocusedElement() is TextBox or CalendarDatePicker) return;
+        e.Handled = true;
+        try { OpenCalendar(); }
+        catch (Exception ex) { Logger.Error("Mở lịch bằng phím L lỗi", ex); MainWindow.Current?.Toast("Không mở được lịch: " + ex.Message); }
+    }
+
+    /// <summary>13.6c, 13.6g: \"Soạn lễ cho ngày này\" ở màn Lịch: đặt ngày lễ (như chọn ở ô Chọn ngày lễ) rồi điền bài đọc đã nhập tay của ngày đó
+    /// vào các ô còn trống (Đáp ca, Alleluia...). Ô đã có bài không bị đè.</summary>
+    void PickMassDay(DateOnly d)
+    {
+        MassDay.SelectedDate = d.ToDateTime(TimeOnly.MinValue);
+        try
+        {
+            var done = ReadingFill.Fill(_order, d, ReadingStore.Instance, OrderStore.Instance.TextDir);
+            if (done.Count > 0)
+            {
+                OrderChanged();
+                MainWindow.Current?.Toast("Đã điền sẵn từ bài đọc của ngày: " + string.Join(", ", done));
+            }
+        }
+        catch (Exception ex) { Logger.Error("Điền bài đọc vào lễ lỗi", ex); MainWindow.Current?.Toast("Không điền được bài đọc: " + ex.Message); }
+    }
+
+    /// <summary>12.10: chọn ngày lễ thì hiện tên ngày phụng vụ, đặt tên lễ (nếu chưa tự đặt) và lọc đúng mùa.</summary>
+    async void OnMassDate(object? s, SelectionChangedEventArgs e)
+    {
+        try
+        {
+            string now = MassDay.SelectedDate is { } t ? MassDate.Store(DateOnly.FromDateTime(t)) : "";
+            if (now == _order.Date) return;   // do app tự điền lại, không phải người dùng chọn
+            var before = MassDate.Parse(_order.Date);
+            string name = (OrderName.Text ?? "").Trim();
+            bool autoName = name.Length == 0 || name == DefaultOrderName() || (before is { } b && name == MassDate.OrderName(b));
+            _order.Date = now;
+            var day = MassDate.Parse(now);
+            if (day is { } d && autoName) OrderName.Text = MassDate.OrderName(d);
+            OrderChanged();
+            if (day != null) GuideDialog.Mark(GuideDialog.StepDate);
+            if (day is not { } chosen) return;
+            string season = LiturgyCalendar.LibrarySeason(LiturgyCalendar.Describe(chosen).Season);
+            if (season.Length == 0 || season == _season || !LibraryDb.Instance.List().Any(x => x.Seasons.Contains(season))) return;
+            _season = season;
+            _autoSeason = "";
+            Rebuild();
+            _shown = PageSize;
+            await RefreshListAsync();
+        }
+        catch (Exception ex) { Logger.Error("Chọn ngày lễ lỗi", ex); }
+    }
+
+    /// <summary>12.10: ngày lễ đã tới thì ghi các bài trong lễ là "đã hát" ngày đó.</summary>
+    void RecordSung()
+    {
+        try
+        {
+            if (MassDate.Sung(_order, DateOnly.FromDateTime(DateTime.Today)) is not { } sung) return;
+            foreach (var id in sung.Songs)
+            {
+                try { LibraryDb.Instance.AddSungDate(id, sung.Day); }
+                catch (Exception ex) { Logger.Error("Không ghi được ngày hát của bài " + id, ex); }   // bài đã bị bỏ khỏi thư viện
+            }
+        }
+        catch (Exception ex) { Logger.Error("Ghi ngày hát lỗi", ex); }
+    }
+
+    /// <summary>12.8: giờ lễ và lời nhắc đi theo thứ tự lễ.</summary>
+    async void OnCountdownSetup(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            var r = await CountdownDialog.AskAsync(top, _order.CountdownTime, _order.CountdownNote);
+            if (r == null) return;
+            (_order.CountdownTime, _order.CountdownNote) = (r.Time, r.Note);
+            OrderChanged();
+        }
+        catch (Exception ex) { Logger.Error("Đặt đếm ngược lỗi", ex); }
     }
 
     void OnAddSlot(object? s, RoutedEventArgs e)
@@ -1071,6 +1455,29 @@ public partial class LibraryView : UserControl
             MainWindow.Current?.Toast("Đã lưu mẫu " + name);
         }
         catch (Exception ex) { MainWindow.Current?.Toast("Không lưu được mẫu: " + ex.Message); }
+    }
+
+    /// <summary>12.1c: hộp tạo/sửa cấu trúc. Đang chọn mẫu tự tạo thì sửa chính nó; đang chọn mẫu có sẵn thì lấy các phần của nó làm điểm bắt đầu, phải đặt tên mới.
+    /// Lưu xong thì lễ đang soạn đổi sang cấu trúc đó (bài đã chọn được giữ như khi bấm đổi mẫu).</summary>
+    async void OnEditStructure(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            var all = OrderStore.Instance.Templates();
+            var cur = all.FirstOrDefault(t => t.Name == _order.Template);
+            bool mine = cur is { BuiltIn: false };
+            var parts = cur?.Parts ?? _order.Slots.Select(x => x.Part).ToArray();
+            var r = await StructureDialog.AskAsync(top, mine ? cur!.Name : null, mine ? cur!.Name : "", parts, all);
+            if (r == null) return;
+            OrderStore.Instance.SaveStructure(r.OldName, r.Name, r.Parts);
+            var saved = OrderStore.Instance.Templates().First(t => t.Name == r.Name);
+            _order = OrderStore.Apply(saved, _order);
+            OrderChanged();
+            MainWindow.Current?.Toast("Đã lưu cấu trúc " + r.Name);
+        }
+        catch (ArgumentException ex) { MainWindow.Current?.Toast("Không lưu được cấu trúc: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Sửa cấu trúc lỗi", ex); MainWindow.Current?.Toast("Không lưu được cấu trúc: " + ex.Message); }
     }
 
     async void OnDeleteTemplate(object? s, RoutedEventArgs e)

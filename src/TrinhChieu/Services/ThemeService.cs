@@ -19,10 +19,32 @@ public static class ThemeService
         new("XanhLa", "Xanh lá", "Thường Niên", C("#22703C"), C("#3FB06A")),
         new("Do", "Đỏ", "Hiện Xuống, Tử đạo", C("#8E1F1D"), C("#E5484D")),
         new("XanhDuong", "Xanh dương", "Đức Mẹ", C("#1D4F9C"), C("#4C8DF0")),
+        new("Cam", "Cam", "Tự chọn", C("#A8500F"), C("#F28C28")),
+        new("XanhNgoc", "Xanh ngọc", "Tự chọn", C("#0F6E66"), C("#2DC5B8")),
+        new("Xam", "Xám", "Tự chọn", C("#4B5563"), C("#A3ABB9")),
         new("Den", "Đen", "An táng", C("#000000"), C("#D5D8DE")),
     };
 
-    public static AppSettings Settings { get; } = SettingsStore.Load();
+    public static AppSettings Settings { get; } = LoadSettings();
+
+    static AppSettings LoadSettings()
+    {
+        var st = SettingsStore.Load();
+        PushCustomDays(st);
+        return st;
+    }
+
+    static void PushCustomDays(AppSettings st) =>
+        LiturgyDay.CustomDays = st.CustomDays.Select(c => new LiturgyDay.Custom(c.Month, c.Day, c.Name.Trim(), c.Rank, c.Color))
+            .Where(c => LiturgyDay.ValidateCustom(c) == null).ToList();
+
+    /// <summary>13.6e: lưu danh sách lễ riêng của giáo xứ (đã kiểm hợp lệ) và áp ngay cho lịch.</summary>
+    public static void SetCustomDays(IEnumerable<CustomDayEntry> list)
+    {
+        Settings.CustomDays = list.ToList();
+        PushCustomDays(Settings);
+        Save();
+    }
     public static event Action? Changed;
 
     public static double Scale => Settings.FontSize switch { "Lon" => 1.2, "RatLon" => 1.4, _ => 1.0 };

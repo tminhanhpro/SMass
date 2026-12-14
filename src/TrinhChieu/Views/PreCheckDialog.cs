@@ -44,18 +44,39 @@ public sealed class PreCheckDialog : Window
         Try("PowerPoint", () => { var p = PowerPointService.Instance.Check(); Row(p.State == PptState.Installed, p.Summary); });
         Try("File bài hát", () =>
         {
-            var slots = OrderStore.Instance.Current().Slots.Where(x => !x.Empty).ToList();
+            var slots = OrderStore.Active(OrderStore.Instance.Current()).Slots.Where(x => !x.Empty).ToList();
             var missing = slots.Where(x => !File.Exists(x.Path)).Select(x => x.Title).ToList();
             Row(slots.Count > 0 && missing.Count == 0, slots.Count == 0 ? "Lễ đang soạn chưa có bài"
                 : missing.Count == 0 ? $"Đủ file cho {slots.Count} bài" : "THIẾU FILE: " + string.Join(", ", missing));
         });
+        // 12.16: nội dung buổi lễ
+        Try("Phần chưa có bài", () =>
+        {
+            var empty = OrderStore.Active(OrderStore.Instance.Current()).Slots.Where(x => x.Empty).Select(x => x.Part).ToList();
+            Row(empty.Count == 0, empty.Count == 0 ? "Phần nào cũng đã có bài" : "Chưa có bài: " + string.Join(", ", empty));
+        });
+        Try("Cỡ chữ", () =>
+        {
+            var bad = OrderStore.Active(OrderStore.Instance.Current()).Slots
+                .Where(x => !x.Empty && File.Exists(x.Path) && DeckKind.IsOpenXml(x.Path))
+                .Select(x => (x.Title, R: SlideTextCheck.Check(x.Path)))
+                .Where(x => x.R.Checked && x.R.Issues.Count > 0)
+                .Select(x => $"{x.Title} (slide {string.Join(", ", x.R.Issues.Select(i => i.Slide).Distinct())})").ToList();
+            Row(bad.Count == 0, bad.Count == 0 ? "Không thấy slide chữ quá nhỏ hoặc tràn khung" : "Chữ quá nhỏ hoặc tràn: " + string.Join("; ", bad));
+        });
         Try("Font", () =>
         {
             var installed = FontManager.Current.SystemFonts.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var miss = OrderStore.Instance.Current().Slots.Where(x => !x.Empty && File.Exists(x.Path))
+            var miss = OrderStore.Active(OrderStore.Instance.Current()).Slots.Where(x => !x.Empty && File.Exists(x.Path))
                 .Select(x => FontChecker.Check(x.Path, installed)).Where(r => r.Checked)
                 .SelectMany(r => r.Missing).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            Row(miss.Count == 0, miss.Count == 0 ? "Không thiếu font (file .pptx)" : "Thiếu font: " + string.Join(", ", miss));
+            Row(miss.Count == 0, miss.Count == 0 ? "Không thiếu font (file .pptx, .ppsx)" : "Thiếu font: " + string.Join(", ", miss) + AppFonts.HintFor(miss));
+        });
+        Try("Font SMass", () =>   // 13.5b
+        {
+            if (!FontInstaller.Supported) { Row(true, "Bộ font SMass: bỏ qua (cần Windows 10 bản 1809 trở lên)"); return; }
+            bool on = FontInstaller.IsInstalled();
+            Row(on, on ? "Đã cài bộ font SMass cho PowerPoint" : "CHƯA CÀI bộ font SMass: vào Cài đặt > Giao diện > Cài bộ font của SMass (chỉ cần nếu bài dùng font Be Vietnam Pro)");
         });
         Try("Ổ đĩa", () =>
         {

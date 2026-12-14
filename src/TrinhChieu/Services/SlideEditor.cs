@@ -53,6 +53,40 @@ public static class SlideEditor
         return Paragraphs(Load(z, SlidePart(z, slideId))).Select((p, i) => new Line(i, TextOf(p), IsOldFont(p))).ToList();
     }
 
+    public static double Aspect(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var z = new ZipArchive(fs, ZipArchiveMode.Read);
+        var size = Load(z, "ppt/presentation.xml").Descendants(P + "sldSz").First();
+        return (double)size.Attribute("cx")! / (double)size.Attribute("cy")!;
+    }
+
+    /// <summary>13.2b: hộp của từng đoạn, cùng thứ tự với Read().</summary>
+    public static List<TextBox01?> Boxes(string path, int slideId)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var z = new ZipArchive(fs, ZipArchiveMode.Read);
+        var part = SlidePart(z, slideId);
+        var size = Load(z, "ppt/presentation.xml").Descendants(P + "sldSz").First();
+        var layoutPart = Related(z, part, "/slideLayout");
+        var layout = layoutPart == null ? null : Load(z, layoutPart);
+        var masterPart = layoutPart == null ? null : Related(z, layoutPart, "/slideMaster");
+        var master = masterPart == null ? null : Load(z, masterPart);
+        return Paragraphs(Load(z, part))
+            .Select(p => BoxLocator.Locate(p, layout, master, (double)size.Attribute("cx")!, (double)size.Attribute("cy")!))
+            .ToList();
+    }
+
+    static string? Related(ZipArchive z, string part, string kind)
+    {
+        int cut = part.LastIndexOf('/');
+        var rels = part[..cut] + "/_rels/" + part[(cut + 1)..] + ".rels";
+        if (z.GetEntry(rels) == null) return null;
+        var target = (string?)Load(z, rels).Root!.Elements()
+            .FirstOrDefault(x => ((string?)x.Attribute("Type"))?.EndsWith(kind) == true)?.Attribute("Target");
+        return target == null ? null : new Uri(new Uri("http://x/" + part), target).AbsolutePath.TrimStart('/');
+    }
+
     /// <summary>Ghi các dòng đã đổi. Sửa trên bản tạm rồi mới chép đè file gốc.</summary>
     public static void Write(string path, int slideId, IReadOnlyDictionary<int, string> changes)
     {
@@ -67,19 +101,7 @@ public static class SlideEditor
                 var ps = Paragraphs(doc);
                 foreach (var (i, text) in changes)
                 {
-                    var p = ps[i];
-                    var style = p.Elements(A + "r").First().Element(A + "rPr");
-                    p.Elements().Where(e => e.Name == A + "r" || e.Name == A + "br" || e.Name == A + "fld").Remove();
-                    var nodes = new List<XElement>();
-                    var parts = text.Replace("\r", "").Split('\n');
-                    for (int k = 0; k < parts.Length; k++)
-                    {
-                        if (k > 0) nodes.Add(new XElement(A + "br", style == null ? null : new XElement(style)));
-                        nodes.Add(new XElement(A + "r", style == null ? null : new XElement(style),
-                            new XElement(A + "t", new string(parts[k].Where(System.Xml.XmlConvert.IsXmlChar).ToArray()))));
-                    }
-                    if (p.Element(A + "endParaRPr") is { } end) end.AddBeforeSelf(nodes);
-                    else p.Add(nodes);
+                    RunRewriter.Apply(ps[i], text);
                 }
                 z.GetEntry(part)!.Delete();
                 using var s = z.CreateEntry(part).Open();

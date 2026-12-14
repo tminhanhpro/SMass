@@ -19,7 +19,7 @@ public static class DeckText
 
     public static Result Extract(string path)
     {
-        if (!path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)) return new Result("ppt", "");
+        if (!DeckKind.IsOpenXml(path)) return new Result("ppt", "");
         try
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -62,7 +62,7 @@ public static class DeckText
     }
 
     /// <summary>Font chữ mặc định của chủ đề (theme1.xml, mục minorFont): chữ không ghi font riêng dùng font này.</summary>
-    static LegacyKind ThemeKind(ZipArchive zip)
+    internal static LegacyKind ThemeKind(ZipArchive zip)
     {
         try
         {
@@ -75,7 +75,7 @@ public static class DeckText
         catch { return LegacyKind.None; }
     }
 
-    static string SlideText(ZipArchiveEntry entry, LegacyKind themeKind)
+    internal static string SlideText(ZipArchiveEntry entry, LegacyKind themeKind)
     {
         XNamespace a = NsA;
         var doc = Load(entry);

@@ -45,6 +45,8 @@ public partial class ShowView : UserControl
     public ShowView()
     {
         InitializeComponent();
+        WorkCopy.AutoCommitted += OnAutoCommitted;   // 13.3
+        InitInline();
         var sunday = LiturgyCalendar.NextSunday(DateOnly.FromDateTime(DateTime.Today));
         LeTitle.Text = LiturgyCalendar.Describe(sunday).Label;
         BuildOrder();
@@ -59,6 +61,7 @@ public partial class ShowView : UserControl
         CheckPowerPoint(false);
         UpdateRefrainLabel();
         RefrainKeys.Changed += UpdateRefrainLabel;
+        HookSelfLive();   // 9.3c
         AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         t.Tick += (_, _) => UpdateClock();
@@ -73,6 +76,33 @@ public partial class ShowView : UserControl
         string live = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
         Clock.Text = $"{DateTime.Now:HH:mm} · {(_liveTimer.IsRunning ? "● " : "")}Live {live}";
         CheckOutputScreen();
+        RefreshDay();
+    }
+
+    DateOnly _dayShown;
+
+    /// <summary>13.6d: chấm màu áo lễ và tên ngày phụng vụ của hôm nay trên thanh trên; bấm mở màn Lịch phụng vụ. Chỉ tính lại khi sang ngày mới.</summary>
+    void RefreshDay()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (today == _dayShown) return;
+        _dayShown = today;
+        try
+        {
+            var d = LiturgyDay.Get(today);
+            DayDot.Background = new SolidColorBrush(CalendarDialog.VestmentColor(d.Color));
+            DayText.Text = d.Title;
+            string tip = $"Hôm nay: {d.Title}, áo lễ màu {d.Color}, {d.Rank}. Bấm để mở Lịch phụng vụ.";
+            ToolTip.SetTip(DayChip, tip);
+            Avalonia.Automation.AutomationProperties.SetName(DayChip, tip);
+        }
+        catch (Exception ex) { Logger.Error("Tính ngày phụng vụ hôm nay lỗi", ex); DayChip.IsVisible = false; }
+    }
+
+    void OnDayChip(object? s, RoutedEventArgs e)
+    {
+        try { if (TopLevel.GetTopLevel(this) is Window top) CalendarDialog.Open(top); }
+        catch (Exception ex) { Logger.Error("Mở lịch phụng vụ lỗi", ex); MainWindow.Current?.Toast("Không mở được lịch: " + ex.Message); }
     }
 
     // 5.9: thời lượng livestream, bấm tay vào đồng hồ (tới Giai đoạn 8 sẽ tự chạy theo OBS). Chỉ hiện trên màn điều khiển.
@@ -116,7 +146,9 @@ public partial class ShowView : UserControl
     /// <summary>4.3: đưa lễ đã soạn lên màn chiếu, nạp lần lượt từng bài. Xong thì ở EDIT, bấm GO để chiếu.</summary>
     public async Task LoadOrderAsync(ServiceOrder o)
     {
-        if (_loadingOrder || o.Slots.Count == 0) return;
+        o = OrderStore.Active(o);   // 12.1: bỏ các phần đang tắt
+        if (_loadingOrder) return;
+        if (o.Slots.Count == 0) { MainWindow.Current?.Toast("Phần nào cũng đang tắt, chưa có gì để chiếu"); return; }
         _loadingOrder = true;
         try
         {
@@ -125,6 +157,7 @@ public partial class ShowView : UserControl
             _deckStamp.Clear(); _refrain.Clear(); _refrainAuto.Clear(); _edited.Clear();
             _parts = o.Slots.Select(x => x.Part).ToArray();
             _order = null; _waiting = false;
+            UseCountdown(o);
             _firstExtra = int.MaxValue; _returnTo = null;
             var missing = new List<string>();
             for (int i = 0; i < o.Slots.Count; i++)
@@ -139,6 +172,7 @@ public partial class ShowView : UserControl
             LoadItem(0, 0);
             BuildOrder();
             _order = o;
+            LoadItem(0, 0);   // 12.15: dựng dải trang cả lễ
             SaveResume();
             MainWindow.Current?.Toast(missing.Count == 0 ? "Đã nạp lễ. Bấm GO để chiếu"
                 : "CHƯA NẠP ĐƯỢC: " + string.Join(", ", missing), 10);
@@ -157,7 +191,7 @@ public partial class ShowView : UserControl
             var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = "Chọn bài đột xuất",
-                FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt" } } }
+                FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.ppsx", "*.pps" } } }
             });
             if (picked.Count == 0) return;
             SetMode(false);
@@ -194,29 +228,6 @@ public partial class ShowView : UserControl
         RefreshAll();
     }
 
-    void BuildThumbs()
-    {
-        ThumbList.Children.Clear();
-        _thumbs.Clear();
-        _thumbBadges.Clear();
-        for (int i = 0; i < _slides.Length; i++)
-        {
-            int idx = i;
-            var b = new Button { Width = 132, Height = 80 };
-            b.Classes.Add("thumb");
-            var badge = new Border { IsVisible = IsRefrain(_item, i), Child = new TextBlock { Text = "ĐK" } };
-            badge.Classes.Add("dk");
-            _thumbBadges.Add(badge);
-            var g = new Grid();
-            g.Children.Add(new SlidePreview { Text = _slides[i].Label, ImagePath = _slides[i].Image, TextSize = 110, IsHitTestVisible = false });
-            g.Children.Add(badge);
-            b.Content = g;
-            b.Click += (_, _) => Select(idx);
-            _thumbs.Add(b);
-            ThumbList.Children.Add(b);
-        }
-    }
-
     void Select(int i)
     {
         _sel = i;
@@ -224,11 +235,26 @@ public partial class ShowView : UserControl
         RefreshAll();
     }
 
+    /// <summary>13.3: PowerPoint vừa lưu bản làm việc và app đã tự chép về file gốc (hoặc báo lỗi). Gọi từ luồng nền.</summary>
+    void OnAutoCommitted(string original, WorkCopy.CommitResult r)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var items = _deckPath.Where(kv => string.Equals(kv.Value, original, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList();
+            if (items.Count == 0) return;
+            foreach (int i in items) _edited.Add(i);
+            MainWindow.Current?.Toast(r.Ok ? "Đã tự lưu vào file gốc (bản cũ được giữ lại). Bấm GO để chiếu bản mới" : r.Message, r.Ok ? 5 : 15);
+        });
+    }
+
     void RefreshAll()
     {
+        RefreshToolbar();
+        RefreshStripPath();
         string name = _deckName.TryGetValue(_item, out var fn) ? fn : _parts[_item];
         string head = _go ? "XEM TRƯỚC" : "ĐANG SOẠN";
-        PreviewTitle.Text = $"{head} · {name.ToUpperInvariant()} · SLIDE {_sel + 1}/{_slides.Length}" + (IsRefrain(_item, _sel) ? " · ĐK" : "");
+        PreviewTitle.Text = $"{head} · {name.ToUpperInvariant()} · SLIDE {_sel + 1}/{_slides.Length}" + (IsRefrain(_item, _sel) ? " · ĐK" : "")
+            + (_order != null ? $" · {_parts[_item].ToUpperInvariant()} · TRANG {_pageBefore + _sel + 1}/{_pageTotal}" : "");
         for (int i = 0; i < _thumbBadges.Count; i++) _thumbBadges[i].IsVisible = IsRefrain(_item, i);
         Preview.Text = _slides[_sel].Text;
         Preview.ImagePath = _slides[_sel].Image;
@@ -379,6 +405,18 @@ public partial class ShowView : UserControl
                 MainWindow.Current?.Toast("Không sao lưu được nên chưa lưu: " + ex.Message);
                 return;
             }
+            // 13.3: đang sửa trên bản làm việc thì bảo PowerPoint lưu bản đó rồi chép đè file gốc
+            string? work = WorkCopy.WorkPathFor(path);
+            if (work != null)
+            {
+                var sv = await PowerPointService.Instance.SaveIfOpenAsync(work);
+                if (!sv.Ok) { MainWindow.Current?.Toast(sv.Message); return; }
+                var cm = await Task.Run(() => WorkCopy.Commit(path));
+                if (!cm.Ok) { MainWindow.Current?.Toast(cm.Message, 15); return; }
+                _edited.Add(_item);
+                MainWindow.Current?.Toast(cm.Changed ? "Đã lưu đè file gốc, bản cũ được giữ lại (tối đa 3 bản)" : "Chưa có thay đổi nào để lưu");
+                return;
+            }
             var r = await PowerPointService.Instance.SaveAsync(path);
             if (r.Ok) _edited.Add(_item);
             MainWindow.Current?.Toast(r.Ok ? "Đã lưu, bản cũ được giữ lại (tối đa 3 bản)" : r.Message);
@@ -415,12 +453,13 @@ public partial class ShowView : UserControl
     {
         try
         {
+            WorkCopy.Discard(path);   // 13.3: khôi phục đè file gốc thì bỏ phiên sửa đang mở (PowerPoint nếu còn mở bản làm việc thì bản đó không còn chép về nữa)
             await Task.Run(() => BackupService.Restore(path, backupFile));
         }
         catch (IOException ex)
         {
             Logger.Error("Khôi phục lỗi (file đang bị khoá?)", ex);
-            MainWindow.Current?.Toast("Không ghi đè được. Hãy đóng file trong PowerPoint rồi thử lại");
+            MainWindow.Current?.Toast("Không ghi đè được." + FileLockInfo.Describe(path) + " Hãy đóng file trong chương trình đó rồi thử lại", 12);
             return;
         }
         catch (Exception ex)
@@ -434,28 +473,6 @@ public partial class ShowView : UserControl
     }
 
     /// <summary>2.3 + sao lưu của 2.4: sao lưu file gốc, mở trong PowerPoint để sửa, chuyển sang EDIT (màn chiếu đứng hình).</summary>
-    async void OnTypeText(object? s, RoutedEventArgs e)
-    {
-        if (!_deckPath.TryGetValue(_item, out var path) || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)
-            || !_deckIds.TryGetValue(_item, out var ids) || _sel < 0 || _sel >= ids.Length || MainWindow.Current is not { } win)
-        {
-            MainWindow.Current?.Toast("Hãy mở một file .pptx và chọn slide cần sửa");
-            return;
-        }
-        try
-        {
-            SetMode(false);   // EDIT: màn chiếu đứng hình trong khi sửa
-            if (!await SlideEditDialog.EditAsync(win, path, ids[_sel])) return;
-            await LoadDeckAsync(path, _sel);
-            win.Toast("Đã lưu chữ. Bấm GO để chiếu bản mới");
-        }
-        catch (Exception ex)
-        {
-            Logger.Error("Gõ chữ trong app lỗi", ex);
-            win.Toast("Không sửa được: " + ex.Message);
-        }
-    }
-
     async void OnEditPpt(object? s, RoutedEventArgs e)
     {
         if (!_deckPath.TryGetValue(_item, out var path))
@@ -480,11 +497,20 @@ public partial class ShowView : UserControl
                 MainWindow.Current?.Toast("Không sao lưu được nên chưa mở để sửa: " + ex.Message);
                 return;   // không sao lưu được thì không cho sửa đè
             }
-            var r = await ppt.OpenForEditAsync(path);
+            // 13.3: mở BẢN LÀM VIỆC, PowerPoint không giữ file gốc nên lưu đè không bị vướng
+            string target;
+            try { target = await Task.Run(() => WorkCopy.Prepare(path)); }
+            catch (Exception ex)
+            {
+                Logger.Error("Tạo bản làm việc lỗi", ex);
+                MainWindow.Current?.Toast("Không tạo được bản làm việc để sửa: " + ex.Message + FileLockInfo.Describe(path), 12);
+                return;
+            }
+            var r = await ppt.OpenForEditAsync(target);
             if (!r.Ok) { MainWindow.Current?.Toast(r.Message); return; }
             _edited.Add(_item);
             SetMode(false);
-            MainWindow.Current?.Toast("Đã sao lưu và mở PowerPoint. Sửa xong bấm Ctrl+S để lưu");
+            MainWindow.Current?.Toast("Đã sao lưu và mở PowerPoint. Sửa xong bấm Ctrl+S trong PowerPoint, rồi bấm Lưu hoặc GO trong SMass để lưu đè file gốc", 10);
         }
         finally { if (s is Button b2) b2.IsEnabled = true; }
     }
@@ -503,8 +529,14 @@ public partial class ShowView : UserControl
     }
 
     /// <summary>2.5: ở EDIT, phím chỉ tác động khung soạn (xem trước), không đụng màn chiếu. Phím khi GO làm ở 2.7.</summary>
+    /// <summary>12.11c: phím bấm trên cửa sổ màn chiếu, xử lý như bấm ở màn điều khiển.</summary>
+    void HandleForwardedKey(KeyEventArgs e) => OnKeys(this, e);
+
     void OnKeys(object? s, KeyEventArgs e)
     {
+        if (_inline != null) return;   // đang gõ chữ: phím thuộc về ô chữ
+        if (e.Key == Key.F1 && !_confirmEnd && MainWindow.Current is { } owner) { e.Handled = true; new KeysDialog().ShowDialog(owner); return; }
+        if (e.Key == Key.F5 && !_go && !_confirmEnd) { e.Handled = true; OnGo(this, new RoutedEventArgs()); return; }
         if (_confirmEnd)
         {
             // Hộp xác nhận đang mở: Esc = chiếu tiếp (tránh bấm đúp Esc lỡ tay là tắt); Enter/Space/Tab/←/→ để nút trong hộp tự xử lý; phím khác chặn
@@ -541,6 +573,7 @@ public partial class ShowView : UserControl
             var res = await SyncEditedAsync();
             if (!res.Ok) return;
             SetMode(true);
+            GuideDialog.Mark(GuideDialog.StepStart);
             MainWindow.Current?.Toast(res.Note);
         }
         finally { GoBtn.IsEnabled = true; }
@@ -583,8 +616,10 @@ public partial class ShowView : UserControl
                 MainWindow.Current?.Toast("Không sao lưu được nên chưa GO: " + ex.Message);
                 return (false, "");
             }
-            var sv = await ppt.SaveIfOpenAsync(path);
+            var sv = await ppt.SaveIfOpenAsync(WorkCopy.WorkPathFor(path) ?? path);
             if (!sv.Ok) { MainWindow.Current?.Toast(sv.Message); return (false, ""); }
+            var cm = await Task.Run(() => WorkCopy.Commit(path));   // 13.3: chép bản làm việc đè file gốc (nếu có phiên sửa)
+            if (!cm.Ok) { MainWindow.Current?.Toast(cm.Message, 15); return (false, ""); }
 
             // 2. File không đổi từ lần nạp trước thì khỏi nạp lại
             var now = StampOf(path);
@@ -649,8 +684,18 @@ public partial class ShowView : UserControl
 
     void UpdateOutput()
     {
-        _out?.Update(_liveSlide?.Image, LiveCover.IsVisible ? LiveCover.Background : null, LiveCoverText.Text);
+        _out?.Update(_liveSlide?.Image, LiveCover.IsVisible ? LiveCover.Background : null, LiveCoverText.Text,
+            _counting && BlackBtn.IsChecked != true && WhiteBtn.IsChecked != true && ParishBtn.IsChecked != true);
         if (!_rehearsing) ObsSlides.Show(LiveCover.IsVisible ? null : _liveSlide?.Image);   // tập dượt thì không đưa lên livestream
+        if (!_rehearsing) SelfLive.Show(LiveCover.IsVisible ? null : _liveSlide?.Image);    // 9.3c: bộ phát tự động của app, cũng không phát lúc tập dượt
+    }
+
+    /// <summary>13.1: nút màn chiếu sáng lên (kiểu "active") khi đang bật, chú thích đổi theo trạng thái.</summary>
+    void SetOutputBtn(bool on)
+    {
+        OutputBtn.Classes.Set("active", on);
+        ToolTip.SetTip(OutputBtn, on ? "Màn chiếu đang BẬT. Bấm để tắt màn chiếu trên màn hình thứ hai"
+                                     : "Màn chiếu đang TẮT. Bấm để bật màn chiếu trên màn hình thứ hai");
     }
 
     /// <summary>5.1: mở hoặc đóng màn chiếu trên màn hình thứ hai.</summary>
@@ -666,12 +711,13 @@ public partial class ShowView : UserControl
             win.Toast("CHƯA THẤY MÀN HÌNH THỨ HAI. Cắm HDMI, bấm Windows + P, chọn Extend (Mở rộng) rồi bấm lại", 10);
             return;
         }
-        var w = new OutputWindow(other.Bounds.Position);
+        var w = new OutputWindow(other.Bounds.Position) { KeyForward = HandleForwardedKey, FocusBack = () => MainWindow.Current?.Activate() };   // 12.11c
         EventHandler closeWithApp = (_, _) => w.Close();
         win.Closed += closeWithApp;
-        w.Closed += (_, _) => { win.Closed -= closeWithApp; _out = null; KeepAwake.Set(false); };
+        w.Closed += (_, _) => { win.Closed -= closeWithApp; _out = null; KeepAwake.Set(false); SetOutputBtn(false); };
         _out = w;
         w.Show();
+        SetOutputBtn(true);
         KeepAwake.Set(true);
         win.Toast("Đã bật màn chiếu. Nhớ bật \"Không làm phiền\" và tạm hoãn Windows Update trước giờ lễ", 8);
         UpdateOutput();
@@ -749,19 +795,27 @@ public partial class ShowView : UserControl
     string ApplyCover()
     {
         bool black = BlackBtn.IsChecked == true, white = WhiteBtn.IsChecked == true, parish = ParishBtn.IsChecked == true;
-        LiveCover.IsVisible = black || white || parish;
+        bool counting = _counting && !(black || white || parish);
+        LiveCover.IsVisible = black || white || parish || counting;
         IBrush fill = Brushes.Black;
         if (white) fill = Brushes.White;
         else if (parish) fill = ParishImage.Brush ?? new SolidColorBrush(Color.Parse("#1B1B2B"));
         LiveCover.Background = fill;
         LiveCoverText.Text = parish && ParishImage.Brush == null ? "Hình giáo xứ" : "";
+        if (counting)
+        {
+            LiveCover.Background = new SolidColorBrush(Color.Parse("#0B1020"));
+            LiveCoverText.Text = _countNote + "\n" + CountText;
+            return " · ĐẾM NGƯỢC";
+        }
         return black ? " · MÀN ĐEN" : white ? " · MÀN TRẮNG" : parish ? " · HÌNH GIÁO XỨ" : "";
     }
 
-    bool Covered => BlackBtn.IsChecked == true || WhiteBtn.IsChecked == true || ParishBtn.IsChecked == true;
+    bool Covered => _counting || BlackBtn.IsChecked == true || WhiteBtn.IsChecked == true || ParishBtn.IsChecked == true;
 
     void ClearCover()
     {
+        StopCountdown();
         BlackBtn.IsChecked = WhiteBtn.IsChecked = ParishBtn.IsChecked = false;
         RefreshAll();
     }
@@ -770,6 +824,7 @@ public partial class ShowView : UserControl
     void ToggleCover(ToggleButton tb)
     {
         bool on = tb.IsChecked != true;
+        StopCountdown();
         BlackBtn.IsChecked = WhiteBtn.IsChecked = ParishBtn.IsChecked = false;
         tb.IsChecked = on;
         RefreshAll();
@@ -783,9 +838,26 @@ public partial class ShowView : UserControl
     }
 
     /// <summary>2.7: phím tắt khi GO, theo bảng trong kế hoạch. Phím đã xử lý thì đánh dấu Handled để nút đang chọn không bị bấm nhầm bởi Space/Enter.</summary>
+    void JumpSong(int step) => JumpToItem(_item + step);
+
+    /// <summary>13.4: nhảy thẳng tới một bài trong thứ tự lễ (điện thoại chọn từ danh sách).</summary>
+    void JumpToItem(int to)
+    {
+        if (to < 0 || to >= _parts.Length) return;
+        if (_waiting) { _waiting = false; ClearCover(); }
+        LoadItem(to, 0); BuildOrder();
+    }
+
     void OnGoKeys(KeyEventArgs e)
     {
         var mod = e.KeyModifiers;
+        // 12.11: Ctrl hoặc Shift + ←/→ nhảy cả bài
+        if (mod is KeyModifiers.Control or KeyModifiers.Shift && e.Key is Key.Left or Key.Right)
+        {
+            e.Handled = true;
+            JumpSong(e.Key == Key.Right ? 1 : -1);
+            return;
+        }
         if (mod == KeyModifiers.Control)
         {
             string? pen = e.Key switch { Key.P => "Bút (Ctrl+P)", Key.A => "Mũi tên (Ctrl+A)", Key.L => "Con trỏ laser (Ctrl+L)", _ => null };
@@ -849,6 +921,7 @@ public partial class ShowView : UserControl
             }
             if (t < 0) { MainWindow.Current?.Toast("Đang ở slide đầu của bài"); return; }
             GoTo(t);
+            GuideDialog.Mark(GuideDialog.StepTurn);
             return;
         }
 
@@ -888,6 +961,8 @@ public partial class ShowView : UserControl
     void OnEndShow(object? s, RoutedEventArgs e)
     {
         HideEndConfirm();
+        StopCountdown();
+        GuideDialog.Mark(GuideDialog.StepStop);
         BlackBtn.IsChecked = WhiteBtn.IsChecked = false;
         ParishBtn.IsChecked = true;
         RefreshAll();
@@ -969,6 +1044,7 @@ public partial class ShowView : UserControl
         if (s is not ToggleButton tb || tb.Parent is not Panel p) return;
         if (tb.IsChecked == true)
             foreach (var other in p.Children.OfType<ToggleButton>()) if (other != tb) other.IsChecked = false;
+        StopCountdown();
         RefreshAll();   // 2.7: cập nhật màn đen/trắng trên màn chiếu
     }
 

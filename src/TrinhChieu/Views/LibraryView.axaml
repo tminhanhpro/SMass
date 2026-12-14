@@ -10,14 +10,21 @@
                 <Button x:Name="ImportBtn" Classes="chip" Content="Nhập file / thư mục" Click="OnImportMenu"/>
         <Button Classes="chip" Content="Gợi ý mùa / phần lễ" Click="OnTagOpen"/>
         <Button Classes="chip" Content="File trùng" Click="OnDupOpen"/>
+        <Button Classes="chip" Content="Tạo bản Unicode" Click="OnUnicodeCopy" ToolTip.Tip="Chọn một bài font cũ VNI hoặc TCVN3 để tạo bản chữ Unicode, file gốc giữ nguyên"/>
         <Button Classes="chip" Content="Kiểm tra font" Click="OnFontOpen"/>
         <Button Classes="chip" Content="Kiểm tra chữ" Click="OnTextCheckOpen"/>
         <Button Classes="chip" Content="Dán lời → tạo slide" Click="OnPasteOpen"/>
+        <Button Classes="chip" Content="Sách hát" Click="OnSongBooks" ToolTip.Tip="Gom bài hát thành sách, tìm và xuất theo sách"/>
+        <Button Classes="chip" Content="Hướng dẫn nhanh" Click="OnGuide" ToolTip.Tip="10 bước soạn và chiếu một lễ"/>
+        <Button x:Name="StyleBtn" Classes="chip" Content="Giao diện chiếu" Click="OnSlideStyle" ToolTip.Tip="Màu, font và kiểu chữ cho slide do app tạo"/>
+        <Button Classes="chip" Content="Thư viện Kinh" Click="OnPrayers" ToolTip.Tip="Lưu, tìm và sửa các kinh, tách khỏi bài hát"/>
         <Button Classes="chip" Content="Nhân bản lễ trước" Click="OnCloneOrder"/>
+        <Button Classes="chip" Content="Xuất bài hát ra thư mục" Click="OnExportSongs"/>
         <Button Classes="chip" Content="Xuất / mở gói lễ" Click="OnPackageMenu"/>
         <Button Classes="chip" Content="Đồng bộ từng phần" Tag="pick" Click="OnSync"/>
         <Button Classes="chip" Content="Đồng bộ tất cả" Click="OnSync"/>
         <Button Classes="chip" Content="Đăng lên thư viện chung" Click="OnUpload"/>
+        <Button Classes="chip" Content="⋯" MinWidth="40" Click="OnMoreMenu" ToolTip.Tip="Menu gom: kiểm tra buổi lễ, hướng dẫn nhanh, xuất và mở gói lễ, sao lưu và nhập thư viện"/>
       </WrapPanel>
     </Grid>
     <!-- 3.2: kết quả nhập file -->
@@ -50,9 +57,12 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="caps" Text="SOẠN LỄ"/>
             <TextBox x:Name="OrderName" Watermark="Tên lễ"/>
+            <CalendarDatePicker x:Name="MassDay" Watermark="Chọn ngày lễ" HorizontalAlignment="Stretch" SelectedDateChanged="OnMassDate"/>
+            <TextBlock x:Name="DayLabel" IsVisible="False" TextWrapping="Wrap"/>
             <WrapPanel>
-              <Button Classes="chip active" Content="Lưu lễ" Click="OnSaveOrder"/>
+              <Button x:Name="SaveOrderBtn" Classes="chip active" Content="Lưu lễ" Click="OnSaveOrder"/>
               <Button Classes="chip" Content="Lễ mới" Click="OnNewOrder"/>
+              <Button Classes="chip" Content="Lưu và lễ mới" Click="OnSaveAndNew" ToolTip.Tip="Lưu lễ đang soạn rồi bắt đầu một lễ mới cùng mẫu"/>
               <Button Classes="chip active" Content="▶ Đưa lên màn chiếu" Click="OnShowOrder"/>
               <Button Classes="chip" Content="Nhập pptx và tự xếp lễ" Click="OnAutoOrder"/>
             </WrapPanel>
@@ -63,10 +73,13 @@
             </WrapPanel>
             <TextBlock Classes="caps" Text="MẪU"/>
             <WrapPanel x:Name="OrderTemplates"/>
+            <Button Classes="chip" Content="Tạo / sửa cấu trúc…" Click="OnEditStructure" ToolTip.Tip="Thêm, bớt, đổi tên, đổi thứ tự các phần của lễ rồi lưu thành mẫu"/>
+            <Button x:Name="CountdownBtn" Classes="chip" Content="Đếm ngược: tắt" Click="OnCountdownSetup" ToolTip.Tip="Giờ lễ và lời nhắc hiện trên tivi trước lễ"/>
             <StackPanel x:Name="Slots" Spacing="8"/>
             <WrapPanel>
               <ComboBox x:Name="AddPartBox" Width="160" Margin="0,0,8,8"/>
               <Button Classes="chip" Content="+ Thêm ô" Click="OnAddSlot"/>
+              <Button Classes="chip" Content="+ Màn hình chính" Click="OnAddScreen" ToolTip.Tip="Thêm trang mở đầu (tên lễ, giáo xứ, ngày) vào đầu thứ tự lễ"/>
             </WrapPanel>
             <TextBox x:Name="TemplateName" Watermark="Tên mẫu mới"/>
             <WrapPanel>

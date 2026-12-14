@@ -30,7 +30,7 @@ public sealed record SongRow(long Id, string Title, bool Favorite, string[] Seas
 /// Mọi hàm là đồng bộ; khi gọi từ giao diện thì bọc trong Task.Run. Xoá bài thì file, mùa, phần lễ, ngày hát của bài tự xoá theo.</summary>
 public sealed class LibraryDb
 {
-    const int SchemaVersion = 3;
+    const int SchemaVersion = 4;
     /// <summary>Phiên bản cấu trúc cơ sở dữ liệu của bản app này (gói sao lưu từ bản mới hơn sẽ bị từ chối khi khôi phục).</summary>
     public const int CurrentSchema = SchemaVersion;
     readonly string _connStr;
@@ -156,8 +156,82 @@ public sealed class LibraryDb
                     body TEXT NOT NULL,
                     plain TEXT NOT NULL)", tx).ExecuteNonQuery();
         }
+        if (ver < 4)
+        {
+            // 13.6h: bài đọc tải về từ một nguồn (IReadingSource). Bài người dùng nhập tay nằm riêng ở orders\bai-doc nên không bao giờ bị đè.
+            Cmd(c, @"CREATE TABLE readings(
+                    day TEXT NOT NULL,
+                    part TEXT NOT NULL,
+                    ref TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    fetched TEXT NOT NULL,
+                    PRIMARY KEY(day, part))", tx).ExecuteNonQuery();
+        }
         Cmd(c, $"PRAGMA user_version = {SchemaVersion}", tx).ExecuteNonQuery();
         tx.Commit();
+    }
+
+    // ---------- 13.6h: bài đọc tải về ----------
+
+    /// <summary>Thay toàn bộ bài đọc tải về của một ngày bằng <paramref name="parts"/> (một giao dịch: lỗi giữa chừng thì ngày đó giữ bản cũ).
+    /// Chỉ nhận đúng 5 phần chuẩn; phần có cả tham chiếu lẫn chữ đều trống thì bỏ. Danh sách rỗng thì xoá bản tải về của ngày đó.</summary>
+    public void SaveFetchedDay(DateOnly day, IReadOnlyList<Reading> parts, string source, DateTime fetchedUtc)
+    {
+        if (string.IsNullOrWhiteSpace(source)) throw new ArgumentException("Thiếu tên nguồn bài đọc.");
+        foreach (var r in parts)
+            if (!ReadingStore.Parts.Contains(r.Part)) throw new ArgumentException("Phần bài đọc không hợp lệ: " + r.Part);
+        string d = day.ToString("yyyy-MM-dd");
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        Cmd(c, "DELETE FROM readings WHERE day=$d", tx, ("$d", d)).ExecuteNonQuery();
+        foreach (var r in parts.GroupBy(x => x.Part).Select(g => g.Last()))
+        {
+            string rf = (r.Ref ?? "").Trim(), tx2 = (r.Text ?? "").Trim();
+            if (rf.Length == 0 && tx2.Length == 0) continue;
+            Cmd(c, "INSERT INTO readings(day, part, ref, body, source, fetched) VALUES($d,$p,$r,$b,$s,$f)", tx,
+                ("$d", d), ("$p", r.Part), ("$r", rf), ("$b", tx2), ("$s", source.Trim()), ("$f", fetchedUtc.ToUniversalTime().ToString("o"))).ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    /// <summary>Bài đọc tải về của một ngày, theo thứ tự cố định các phần; mỗi dòng mang tên nguồn.</summary>
+    public IReadOnlyList<Reading> GetFetchedDay(DateOnly day)
+    {
+        using var c = Open();
+        using var cmd = Cmd(c, "SELECT part, ref, body, source FROM readings WHERE day=$d", null, ("$d", day.ToString("yyyy-MM-dd")));
+        using var rd = cmd.ExecuteReader();
+        var list = new List<Reading>();
+        while (rd.Read()) list.Add(new Reading(day.ToString("yyyy-MM-dd"), rd.GetString(0), rd.GetString(1), rd.GetString(2), rd.GetString(3)));
+        return list.OrderBy(r => Array.IndexOf(ReadingStore.Parts, r.Part)).ToList();
+    }
+
+    /// <summary>Giờ (UTC) tải gần nhất của một ngày; null nếu ngày đó chưa tải (để lần tải nền sau không tải lại trong cùng một ngày).</summary>
+    public DateTime? FetchedStamp(DateOnly day)
+    {
+        using var c = Open();
+        var v = Cmd(c, "SELECT MAX(fetched) FROM readings WHERE day=$d", null, ("$d", day.ToString("yyyy-MM-dd"))).ExecuteScalar();
+        return v is string s && DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
+    }
+
+    /// <summary>Các ngày đã có bài đọc tải về (từ ngày <paramref name="since"/> trở đi nếu có).</summary>
+    public IReadOnlyList<DateOnly> FetchedDays(DateOnly? since = null)
+    {
+        using var c = Open();
+        using var cmd = since is { } f
+            ? Cmd(c, "SELECT DISTINCT day FROM readings WHERE day>=$f ORDER BY day", null, ("$f", f.ToString("yyyy-MM-dd")))
+            : Cmd(c, "SELECT DISTINCT day FROM readings ORDER BY day");
+        using var rd = cmd.ExecuteReader();
+        var list = new List<DateOnly>();
+        while (rd.Read()) if (DateOnly.TryParse(rd.GetString(0), out var d)) list.Add(d);
+        return list;
+    }
+
+    /// <summary>Xoá bài đọc tải về của các ngày trước <paramref name="before"/> (dọn bớt; không đụng bài nhập tay). Trả số dòng đã xoá.</summary>
+    public int PruneFetchedBefore(DateOnly before)
+    {
+        using var c = Open();
+        return Cmd(c, "DELETE FROM readings WHERE day<$b", null, ("$b", before.ToString("yyyy-MM-dd"))).ExecuteNonQuery();
     }
 
     // ---------- 3.9: sao lưu ----------
@@ -810,12 +884,59 @@ public sealed class LibraryDb
                     && LiturgyCalendar.LibrarySeason(LiturgyCalendar.Describe(new DateOnly(2027, 6, 6)).Season) == "Thường Niên");
                 Check("tên mùa của lịch đều có trong danh sách mùa thư viện", new[] { "Vong", "GiangSinh", "Chay", "PhucSinh", "ThuongNien" }
                     .All(k => SampleData.Seasons.Contains(LiturgyCalendar.LibrarySeason(k))));
+                // 13.6a: ngày phụng vụ (tên, màu áo lễ, bậc lễ, dời lễ, năm A/B/C)
+                Check("ngày phụng vụ: Tro, Lá, Thánh Tâm 2027 đúng tên và màu", LiturgyDay.Get(new DateOnly(2027, 2, 10)).Title == "Thứ Tư lễ Tro"
+                    && LiturgyDay.Get(new DateOnly(2027, 3, 21)).Color == "Đỏ" && LiturgyDay.Get(new DateOnly(2027, 6, 4)).Title == "Lễ Thánh Tâm Chúa Giêsu"
+                    && LiturgyDay.Get(new DateOnly(2026, 12, 13)).Color == "Hồng");
+                Check("ngày phụng vụ: lễ dời (Vô nhiễm 2030, Truyền Tin 2024, Giuse 2028, Gioan Tẩy Giả 2022)", LiturgyDay.Get(new DateOnly(2030, 12, 9)).Title.Contains("Vô nhiễm")
+                    && LiturgyDay.Get(new DateOnly(2024, 4, 8)).Title == "Lễ Truyền Tin" && LiturgyDay.Get(new DateOnly(2028, 3, 20)).Title.Contains("Giuse")
+                    && LiturgyDay.Get(new DateOnly(2022, 6, 23)).Title.Contains("Gioan Tẩy Giả"));
+                Check("ngày phụng vụ: lễ Chúa chịu phép rửa dời sang thứ Hai khi Hiển Linh 7/1 (2024), tuần Thường Niên đúng",
+                    LiturgyDay.Get(new DateOnly(2024, 1, 8)).Title == "Lễ Chúa Giêsu chịu phép rửa" && LiturgyDay.Get(new DateOnly(2024, 1, 14)).Title == "Chúa nhật II Thường Niên"
+                    && LiturgyDay.Get(new DateOnly(2027, 5, 18)).Title == "Thứ Ba tuần VII Thường Niên");
+                Check("ngày phụng vụ: năm B từ Chúa nhật I Mùa Vọng 2026", LiturgyDay.SundayCycle(new DateOnly(2026, 11, 29)) == "B" && LiturgyDay.SundayCycle(new DateOnly(2026, 11, 22)) == "A");
+                bool allDays = true;
+                for (var dd = new DateOnly(2026, 1, 1); dd.Year <= 2040; dd = dd.AddDays(1))
+                {
+                    var x = LiturgyDay.Get(dd);
+                    if (x.Title.Length == 0 || x.Color.Length == 0 || x.Rank.Length == 0) { allDays = false; break; }
+                }
+                Check("ngày phụng vụ: mọi ngày 2026 đến 2040 đều có tên, màu, bậc lễ", allDays);
+                // 13.6e: lễ riêng của giáo xứ: kiểm hợp lệ và áp vào lịch (chạy trên bản sao, trả lại danh sách cũ)
+                {
+                    var oldCustom = LiturgyDay.CustomDays;
+                    try
+                    {
+                        bool okV = LiturgyDay.ValidateCustom(new LiturgyDay.Custom(7, 14, "Lễ bổn mạng", "Lễ kính", "Đỏ")) == null
+                            && LiturgyDay.ValidateCustom(new LiturgyDay.Custom(2, 30, "x", "Lễ kính", "Đỏ")) != null
+                            && LiturgyDay.ValidateCustom(new LiturgyDay.Custom(13, 1, "x", "Lễ kính", "Đỏ")) != null
+                            && LiturgyDay.ValidateCustom(new LiturgyDay.Custom(5, 5, " ", "Lễ kính", "Đỏ")) != null
+                            && LiturgyDay.ValidateCustom(new LiturgyDay.Custom(5, 5, "x", "Lạ", "Đỏ")) != null
+                            && LiturgyDay.ValidateCustom(new LiturgyDay.Custom(2, 29, "x", "Lễ nhớ", "Xanh")) == null;
+                        LiturgyDay.CustomDays = new[] { new LiturgyDay.Custom(8, 22, "Lễ bổn mạng giáo xứ", "Lễ trọng", "Trắng") };
+                        var cd = LiturgyDay.Get(new DateOnly(2027, 8, 22));   // Chúa nhật 22/8/2027: lễ trọng riêng được nhường; 21/8 không có lễ riêng
+                        var other = LiturgyDay.Get(new DateOnly(2027, 8, 21));
+                        Check("lễ riêng của giáo xứ: kiểm hợp lệ và hiện đúng trong lịch", okV && cd.Title.Contains("bổn mạng") && cd.Note == "Lễ riêng của giáo xứ" && !other.Title.Contains("bổn mạng"));
+                    }
+                    finally { LiturgyDay.CustomDays = oldCustom; }
+                }
+                // 13.6b: số hàng lịch tháng (tuần bắt đầu Chúa nhật): 2/2026 bắt đầu Chúa nhật, 28 ngày = 4 hàng; 3/2026 bắt đầu Chúa nhật, 31 ngày = 5 hàng; 8/2026 bắt đầu thứ Bảy, 31 ngày = 6 hàng; 5/2026 bắt đầu thứ Sáu, 31 ngày = 6 hàng
+                Check("lịch tháng: số hàng 2/2026=4, 3/2026=5, 8/2026=6, 5/2026=6; mọi tháng 2026 đến 2040 từ 4 đến 6",
+                    LiturgyDay.MonthRows(2026, 2) == 4 && LiturgyDay.MonthRows(2026, 3) == 5 && LiturgyDay.MonthRows(2026, 8) == 6 && LiturgyDay.MonthRows(2026, 5) == 6
+                    && Enumerable.Range(2026, 15).All(yy => Enumerable.Range(1, 12).All(mm => LiturgyDay.MonthRows(yy, mm) is >= 4 and <= 6)));
             }
             finally { try { Directory.Delete(root, true); } catch { /* thư mục tạm */ } }
             SlideTextCheck.SelfTest(Check);   // 3.10
             PinService.SelfTest(Check);       // 3.11
             OrderStore.SelfTest(Check);       // 4.1
+            SlideStyle.SelfTest(Check);       // 12.12c
             LibraryBackup.SelfTest(Check);   // 3.9: sao lưu ra USB giả, khôi phục sang máy giả
+            WorkCopy.SelfTest(Check);        // 13.3: bản làm việc khi sửa trong PowerPoint
+            ReadingStore.SelfTest(Check);    // 13.6: bài đọc nhập tay
+            ReadingFill.SelfTest(Check);     // 13.6g: điền bài đọc vào lễ
+            ReadingFetcher.SelfTest(Check);  // 13.6h: bảng readings, gộp với bài nhập tay, tải một ngày từ nguồn
+            ReadingImport.SelfTest(Check);   // 13.6i: nhập bài đọc hàng loạt từ file
+            BugReport.SelfTest(Check);       // 10.6: gói báo lỗi
         }
         catch (Exception ex)
         {

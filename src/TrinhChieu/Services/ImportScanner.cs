@@ -11,7 +11,8 @@ public static class ImportScanner
         string name = Path.GetFileName(path);
         if (name.StartsWith("~$", StringComparison.Ordinal)) return false;
         string ext = Path.GetExtension(name);
-        return ext.Equals(".pptx", StringComparison.OrdinalIgnoreCase) || ext.Equals(".ppt", StringComparison.OrdinalIgnoreCase);
+        return ext.Equals(".pptx", StringComparison.OrdinalIgnoreCase) || ext.Equals(".ppt", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".pps", StringComparison.OrdinalIgnoreCase) || ext.Equals(".ppsx", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>SkippedOther: số file được chọn thẳng mà không phải .ppt/.pptx. Missing: đường dẫn không còn tồn tại.</summary>

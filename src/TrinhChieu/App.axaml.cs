@@ -38,6 +38,12 @@ public partial class App : Application
                 var st = LibraryDb.SelfTest();
                 Logger.Info("Smoke: cơ sở dữ liệu\n" + st);
                 if (st.Contains("LỖI")) Program.SmokeError ??= "Kiểm tra cơ sở dữ liệu có lỗi";
+                var ft = AppFonts.SelfTest();   // 13.5a
+                Logger.Info("Smoke: font đóng gói " + (ft.Length == 0 ? "đạt" : "LỖI " + ft));
+                if (ft.Length > 0) Program.SmokeError ??= "Font đóng gói: " + ft;
+                var sc = SmokeChecks.Run();     // 10.4b, 10.6, 12.4c, 13.5d
+                Logger.Info("Smoke: các phép thử bước mới " + (sc.Length == 0 ? "đạt" : "LỖI " + sc));
+                if (sc.Length > 0) Program.SmokeError ??= "Phép thử: " + sc;
             }
             catch (Exception ex) { Program.SmokeError ??= "Smoke: " + ex; Logger.Error("Smoke lỗi", ex); }
             Logger.Info(Program.SmokeError == null ? "Smoke: ĐẠT" : "Smoke: LỖI " + Program.SmokeError);

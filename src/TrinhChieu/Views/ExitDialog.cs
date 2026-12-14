@@ -27,6 +27,7 @@ public sealed class ExitDialog : Window
         var panel = new StackPanel { Margin = new Thickness(24), Spacing = 18 };
         panel.Children.Add(Text("⚠ BẠN MUỐN TẮT APP?", 30));
         panel.Children.Add(Text("Nếu đang trong giờ lễ, hãy bấm TIẾP TỤC SỬ DỤNG.", 18));
+        if (TrinhChieu.Services.SelfLive.IsRunning) panel.Children.Add(Text("App đang PHÁT TRỰC TIẾP. Thoát app là ngắt livestream.", 18));
         panel.Children.Add(stay);
         panel.Children.Add(exit);
         Content = panel;

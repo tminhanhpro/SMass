@@ -32,7 +32,7 @@ public static class SlideTextCheck
     public static Result Check(string path)
     {
         var none = new Result(false, Array.Empty<Issue>());
-        if (!path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)) return none;
+        if (!DeckKind.IsOpenXml(path)) return none;
         try
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -11,7 +13,7 @@ namespace TrinhChieu.Views;
 public sealed class OutputWindow : Window
 {
     readonly SlidePreview _slide = new();
-    readonly TextBlock _coverText = new() { Foreground = Brushes.White, FontSize = 48,
+    readonly TextBlock _coverText = new() { Foreground = Brushes.White, FontSize = 48, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     readonly Border _cover = new() { Background = Brushes.Black };
 
@@ -20,6 +22,12 @@ public sealed class OutputWindow : Window
         Background = new SolidColorBrush(Color.Parse("#CC000000")), VerticalAlignment = VerticalAlignment.Bottom };
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(30) };
     double _x = double.MaxValue;
+
+    /// <summary>12.11c: phím bấm khi cửa sổ này đang được chọn (lỡ bấm chuột lên tivi) được chuyển cho màn điều khiển xử lý như thường.</summary>
+    public Action<KeyEventArgs>? KeyForward { get; set; }
+
+    /// <summary>12.11c: đưa bàn phím về cửa sổ điều khiển (sau khi bấm chuột hoặc bấm phím trên màn chiếu).</summary>
+    public Action? FocusBack { get; set; }
 
     /// <summary>5.5: chữ chạy từ phải sang trái ở đáy màn hình.</summary>
     public void ApplyTicker()
@@ -58,16 +66,31 @@ public sealed class OutputWindow : Window
         grid.Children.Add(_strip);
         Content = grid;
         _timer.Tick += (_, _) => Step();
+        KeyDown += (_, e) =>
+        {
+            try { KeyForward?.Invoke(e); }
+            catch (Exception ex) { Services.Logger.Error("Chuyển phím từ màn chiếu lỗi", ex); }
+            e.Handled = true;
+            FocusBack?.Invoke();
+        };
+        PointerPressed += (_, _) => FocusBack?.Invoke();
         Closed += (_, _) => _timer.Stop();
         ApplyTicker();
         Opened += (_, _) => WindowState = WindowState.FullScreen;
     }
 
-    public void Update(string? image, IBrush? cover, string? coverText)
+    public void Update(string? image, IBrush? cover, string? coverText, bool countdown = false)
     {
         _slide.ImagePath = image;
         _cover.IsVisible = cover != null || image == null;   // chưa có ảnh thì để màn đen
         _cover.Background = cover ?? Brushes.Black;
-        _coverText.Text = cover != null ? coverText : "";
+        _coverText.Inlines ??= new InlineCollection();
+        var text = cover != null ? coverText ?? "" : "";
+        // 12.8: dòng cuối là đồng hồ đếm ngược thì viết thật to
+        int cut = countdown ? text.LastIndexOf('\n') : -1;
+        _coverText.Inlines.Clear();
+        if (cut < 0) { _coverText.Inlines.Add(new Run(text)); return; }
+        _coverText.Inlines.Add(new Run(text[..(cut + 1)]));
+        _coverText.Inlines.Add(new Run(text[(cut + 1)..]) { FontSize = 200, FontWeight = FontWeight.Bold });
     }
 }

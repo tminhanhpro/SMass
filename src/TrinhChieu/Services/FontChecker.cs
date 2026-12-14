@@ -16,9 +16,15 @@ public static class FontChecker
     static readonly HashSet<string> Ignore = new(StringComparer.OrdinalIgnoreCase)
         { "Symbol", "Wingdings", "Wingdings 2", "Wingdings 3", "Webdings", "Marlett" };
 
+    /// <summary>13.5d: trong danh sách font cần có, lọc ra font chưa cài trên máy (bỏ font ký hiệu của Windows/Office).</summary>
+    public static List<string> MissingAmong(IEnumerable<string> needed, ISet<string> installed) =>
+        needed.Where(f => !string.IsNullOrWhiteSpace(f) && !Ignore.Contains(f.Trim()) && !installed.Contains(f.Trim()))
+            .Select(f => f.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+
     public static Result Check(string path, ISet<string> installed)
     {
-        if (!path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase))
+        if (!DeckKind.IsOpenXml(path))
             return new Result(false, Array.Empty<string>(), Array.Empty<string>(), "File .ppt cũ chưa kiểm tra font được (cần mở bằng PowerPoint)");
         try
         {

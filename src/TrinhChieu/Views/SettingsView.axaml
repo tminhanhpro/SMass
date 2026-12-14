@@ -38,6 +38,17 @@
           </Border>
           <Border Classes="panel">
             <StackPanel Spacing="8">
+              <TextBlock Classes="caps" Text="BỘ FONT CỦA SMASS (CHO POWERPOINT)"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="PowerPoint chỉ thấy font đã cài vào Windows. Bấm Cài để dùng font Be Vietnam Pro trong PowerPoint; cài riêng cho tài khoản Windows hiện tại, không cần quyền quản trị. App tự dùng font đóng gói nên không cần cài để xem trong app."/>
+              <TextBlock x:Name="FontInstallState" TextWrapping="Wrap"/>
+              <WrapPanel>
+                <Button x:Name="FontInstallBtn" Classes="chip" Content="Cài bộ font của SMass" Click="OnFontInstall"/>
+                <Button x:Name="FontRemoveBtn" Classes="chip" Content="Gỡ bộ font" Click="OnFontRemove"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Classes="panel">
+            <StackPanel Spacing="8">
               <TextBlock Classes="caps" Text="PHÍM VỀ ĐIỆP KHÚC"/>
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="Chỉ hiện các phím chữ chưa có tác dụng khác (không trùng phím chiếu của PowerPoint và phím của app). Có hiệu lực khi đang GO."/>
               <WrapPanel x:Name="RefrainKeyChips"/>
@@ -141,7 +152,8 @@
             <TextBlock Classes="caps" Text="ỨNG DỤNG PHI LỢI NHUẬN PHỤC VỤ GIÁO XỨ"/>
             <Border Classes="panel" Padding="12,9"><StackPanel Spacing="4"><TextBlock x:Name="VersionText"/><TextBlock x:Name="PptText" Classes="muted"/><TextBlock x:Name="DbText" Classes="muted" TextWrapping="Wrap"/></StackPanel></Border>
             <WrapPanel>
-              <Button Classes="chip" Content="Gửi báo lỗi" Tag="Giai đoạn 10.6" Click="OnStub"/>
+              <Button x:Name="GuideBtn" Classes="chip" Content="Hướng dẫn một trang" Click="OnOnePageGuide"/>
+              <Button x:Name="BugBtn" Classes="chip" Content="Gửi báo lỗi" Click="OnBugReport"/>
               <Button x:Name="DbTestBtn" Classes="chip" Content="Kiểm tra cơ sở dữ liệu" Click="OnDbTest"/>
             </WrapPanel>
             <TextBlock x:Name="DbTestResult" IsVisible="False" TextWrapping="Wrap"/>
