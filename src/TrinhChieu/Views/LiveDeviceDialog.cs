@@ -21,7 +21,7 @@ public sealed class LiveDeviceDialog : Window
     readonly TextBlock _ffmpeg = new() { TextWrapping = TextWrapping.Wrap };
     readonly ComboBox _video = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly ComboBox _audio = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
-    readonly TextBox _url = new() { PlaceholderText = "rtsp://192.168.1.20:8554/live hoặc http://192.168.1.20:8080/video", HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly TextBox _url = new() { Watermark = "rtsp://192.168.1.20:8554/live hoặc http://192.168.1.20:8080/video", HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly CheckBox _netAudio = new() { Content = "Lấy cả tiếng từ điện thoại (khi không chọn micro ở trên)" };
     readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
     readonly TextBlock _result = new() { TextWrapping = TextWrapping.Wrap };

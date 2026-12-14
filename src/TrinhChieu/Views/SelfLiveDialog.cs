@@ -13,8 +13,8 @@ namespace TrinhChieu.Views;
 public sealed class SelfLiveDialog : Window
 {
     readonly StackPanel _panel = new() { Margin = new Thickness(20), Spacing = 10 };
-    readonly TextBox _url = new() { PlaceholderText = "rtmps://a.rtmps.youtube.com:443/live2", HorizontalAlignment = HorizontalAlignment.Stretch };
-    readonly TextBox _key = new() { PasswordChar = '●', PlaceholderText = "Khoá luồng (Stream key)", HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly TextBox _url = new() { Watermark = "rtmps://a.rtmps.youtube.com:443/live2", HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly TextBox _key = new() { PasswordChar = '●', Watermark = "Khoá luồng (Stream key)", HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly CheckBox _showKey = new() { Content = "Hiện khoá luồng" };
     readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
     readonly ComboBox _quality = new() { ItemsSource = new[] { "1080p (khi máy có card mã hoá)", "720p (máy yếu hoặc mạng yếu)" }, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };

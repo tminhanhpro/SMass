@@ -48,7 +48,7 @@ public sealed class PhoneDialog : Window
         if (phones.Count == 0) Text("Chưa có điện thoại nào nối (hoặc đã quá 2 phút không thấy).");
         foreach (var ph in phones)
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
             string mode = ph.ByViewCode ? "Chỉ xem (mã QR chỉ xem)" : ph.ViewOnly ? "Chỉ xem" : "Điều khiển";
             row.Children.Add(new TextBlock
             {
@@ -56,7 +56,7 @@ public sealed class PhoneDialog : Window
                 TextWrapping = TextWrapping.Wrap, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             });
             string id = ph.Id;
-            var perm = new Button { Content = ph.ViewOnly ? "Cho điều khiển" : "Chỉ xem" };
+            var perm = new Button { Content = ph.ViewOnly ? "Cho điều khiển" : "Chỉ xem", Margin = new Thickness(6, 0, 0, 0) };
             if (ph.ByViewCode)
             {
                 perm.IsEnabled = false;
@@ -69,7 +69,7 @@ public sealed class PhoneDialog : Window
             }
             Grid.SetColumn(perm, 1);
             row.Children.Add(perm);
-            var one = new Button { Content = "Ngắt" };
+            var one = new Button { Content = "Ngắt", Margin = new Thickness(6, 0, 0, 0) };
             Grid.SetColumn(one, 2);
             one.Click += (_, _) => { RemoteServer.Disconnect(id); Build(); };
             row.Children.Add(one);
