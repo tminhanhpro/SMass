@@ -110,6 +110,40 @@ public static class WorkCopy
 
     public static bool IsActive(string original) => WorkPathFor(original) != null;
 
+    /// <summary>File còn đang bị chương trình nào giữ không (mở độc quyền không được).</summary>
+    public static bool IsLocked(string path)
+    {
+        try { using var f = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None); return false; }
+        catch (FileNotFoundException) { return false; }
+        catch (IOException) { return true; }
+        catch (UnauthorizedAccessException) { return true; }
+    }
+
+    /// <summary>Người dùng đã đóng file trong PowerPoint: chép nốt chỗ đã lưu về file gốc rồi kết thúc phiên sửa.
+    /// Chỉ gọi khi biết chắc file không còn mở. Ok = false và không có SavedAs thì phiên được giữ lại để không mất chỗ sửa.</summary>
+    public static CommitResult Release(string original)
+    {
+        Session? s;
+        lock (Gate) Sessions.TryGetValue(Key(original), out s);
+        if (s == null) return new(true, false, "");
+        try
+        {
+            if (File.Exists(s.Work) && Stamp(s.Work) != s.WorkStamp && !s.BackedUp)
+            {
+                BackupService.Backup(original);
+                s.BackedUp = true;
+            }
+            var r = Commit(original);
+            if (r.Ok || r.SavedAs != null) Discard(original);
+            return r;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Kết thúc phiên sửa lỗi: " + original, ex);
+            return new(false, false, "Chưa lưu được chỗ sửa trong PowerPoint: " + ex.Message);
+        }
+    }
+
     /// <summary>Tạo (hoặc dùng lại) bản làm việc và trả đường dẫn để mở trong PowerPoint.
     /// Dùng lại khi bản làm việc còn chưa chép về (có thay đổi chưa lưu vào file gốc) hoặc file gốc chưa đổi.</summary>
     public static string Prepare(string original)
@@ -381,6 +415,14 @@ public static class WorkCopy
             check("tự lưu: bấm Ctrl+S thì file gốc tự được cập nhật", fired && seen != null && File.ReadAllText(orig) == "ctrl s");
             Discard(orig);
             AutoCommit = false;
+
+            // đóng file trong PowerPoint: phiên sửa phải kết thúc, không chặn việc sửa trong app
+            File.WriteAllText(orig, "goc 4");
+            string w5 = Prepare(orig);
+            File.WriteAllText(w5, "sua roi dong");
+            File.SetLastWriteTimeUtc(w5, DateTime.UtcNow.AddSeconds(120));
+            var rel = Release(orig);
+            check("đóng PowerPoint: chép chỗ đã lưu về file gốc và kết thúc phiên sửa", rel is { Ok: true, Changed: true } && !IsActive(orig) && File.ReadAllText(orig) == "sua roi dong");
 
             // lần thứ hai: bỏ đi
             string w3 = Prepare(orig);

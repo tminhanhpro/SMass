@@ -169,6 +169,21 @@
     <Setter Property="Background" Value="{DynamicResource PanelAltBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
   </Style>
+  <!-- Ô gõ đè trên slide: trong suốt, chỉ viền mảnh để biết đang sửa -->
+  <Style Selector="TextBox.onslide /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="#60FFC400"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="TextBox.onslide:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="#FFFFC400"/>
+  </Style>
+  <Style Selector="TextBox.onslide:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="#FFFFC400"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
   <Style Selector="Button.back">
     <Setter Property="FontSize" Value="18"/>
     <Setter Property="FontWeight" Value="Bold"/>

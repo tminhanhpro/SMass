@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -47,67 +48,66 @@ public partial class ShowView
         CloseInline();
     }
 
-    void OpenInline(Point at)
+    bool _opening;                       // đang chuẩn bị ô sửa hoặc đang xuất ảnh mới
+    Control? _ghost;                     // ô chữ giữ lại trong lúc chờ ảnh mới, để không bị nháy
+    (int Item, int Slide) _spot;
+    bool _inlineStale;                   // file đã đổi từ nơi khác trước khi sửa: phải nạp lại cả bài
+
+    /// <summary>PowerPoint đã đóng file thì kết thúc phiên sửa; còn mở thì báo và trả false.</summary>
+    async Task<bool> ReleaseEditSessionAsync(string path)
     {
-        if (_inline != null || !_deckPath.TryGetValue(_item, out var path) || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)
-            || !_deckIds.TryGetValue(_item, out var ids) || _sel < 0 || _sel >= ids.Length) return;
-        if (WorkCopy.IsActive(path))
+        if (WorkCopy.WorkPathFor(path) is not { } work) return true;
+        if (await PowerPointService.Instance.IsOpenAsync(work) || WorkCopy.IsLocked(work))
         {
             MainWindow.Current?.Toast("File đang mở trong PowerPoint. Hãy lưu và đóng file trong PowerPoint trước", 10);
-            return;
+            return false;
         }
+        var r = await Task.Run(() => WorkCopy.Release(path));
+        if (!r.Ok) MainWindow.Current?.Toast(r.Message, 15);
+        return r.Ok;
+    }
+
+    async void OpenInline(Point at)
+    {
+        if (_inline != null || _opening || !_deckPath.TryGetValue(_item, out var path)
+            || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase) || !_deckIds.ContainsKey(_item)) return;
+        _opening = true;
         try
         {
-            var lines = SlideEditor.Read(path, ids[_sel]);
-            var boxes = SlideEditor.Boxes(path, ids[_sel]);
+            int item = _item, sel = _sel;
+            if (!await ReleaseEditSessionAsync(path)) return;
+            if (_deckStamp.TryGetValue(item, out var loaded) && loaded != StampOf(path))
+                await LoadDeckAsync(path, sel);   // vừa sửa trong PowerPoint xong: nạp bản mới rồi mới sửa tiếp
+            if (item != _item || !_deckIds.TryGetValue(item, out var ids) || _sel < 0 || _sel >= ids.Length) return;
+            sel = _sel;
+            int id = ids[sel];
+
             double aspect = SlideEditor.Aspect(path), W = _overlay.Bounds.Width, H = _overlay.Bounds.Height;
             // slide nằm giữa khung 16:9, khung này lại nằm giữa vùng xem trước
             double scale = Math.Min(W / 960, H / 540);
             double sw = Math.Min(960, 540 * aspect) * scale, sh = Math.Min(540, 960 / aspect) * scale;
             double ox = (W - sw) / 2, oy = (H - sh) / 2;
             double fx = (at.X - ox) / sw, fy = (at.Y - oy) / sh;
+            if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
 
-            var hit = boxes.Where(b => b != null && b.Contains(fx, fy)).OrderBy(b => b!.W * b.H).FirstOrDefault();
-            var pick = lines.Where((_, i) => hit != null && boxes[i] == hit).ToList();
-            if (hit == null)
-            {
-                if (!boxes.Contains(null)) return;   // chỗ không có chữ
-                pick = lines;
-                hit = new TextBox01(0, 0, 1, 1);
-            }
+            Show("Đang mở ô sửa…");
+            var png = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SMass", "edit", Guid.NewGuid().ToString("N") + ".png");
+            var view = await PowerPointService.Instance.ExportForEditAsync(path, id, fx, fy, png);
+            _saveState.IsVisible = false;
+            if (item != _item || sel != _sel) return;
 
-            var list = new StackPanel { Spacing = 2 };
+            _inlinePath = path; _inlineSlide = id; _inlineWrote = false; _spot = (item, sel);
+            _inlineStale = _deckStamp.TryGetValue(item, out var st) && st != StampOf(path);
             _fields.Clear();
-            foreach (var line in pick)
-            {
-                var box = new TextBox { Text = line.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 16, IsReadOnly = line.OldFont };
-                if (line.OldFont) ToolTip.SetTip(box, "Font cũ (VNI/TCVN3): hãy sửa trong PowerPoint");
-                var f = new Field { Index = line.Index, Start = line.Text, Saved = line.Text, Box = box };
-                box.TextChanged += (_, _) =>
-                {
-                    if (Clean(f) == f.Saved) return;
-                    Show("Đang lưu…");
-                    _saveTimer.Stop(); _saveTimer.Start();
-                };
-                box.LostFocus += (_, _) => SaveInline();
-                box.AddHandler(KeyDownEvent, (_, e) =>
-                {
-                    if (e.Key == Key.Escape) { e.Handled = true; box.Text = f.Start; CloseInline(); }
-                    else if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { e.Handled = true; CloseInline(); }
-                }, RoutingStrategies.Tunnel);
-                _fields.Add(f);
-                list.Children.Add(box);
-            }
-            if (_fields.Count == 0) return;
+            var panel = view == null ? null : BuildOnSlide(view, SlideEditor.Read(path, id), ox, oy, sw, sh, W, H);
+            bool onSlide = panel != null;
+            panel ??= BuildPanel(path, id, fx, fy, ox, oy, sw, sh);
+            if (panel == null) return;
 
             SetMode(false);   // màn chiếu đứng hình khi sửa
-            var panel = new ScrollViewer { Content = list, Width = Math.Max(hit.W * sw, 160), MaxHeight = Math.Max(hit.H * sh, 120) };
-            Canvas.SetLeft(panel, ox + hit.X * sw);
-            Canvas.SetTop(panel, oy + hit.Y * sh);
-            _inlinePath = path; _inlineSlide = ids[_sel]; _inlineWrote = false;
+            if (onSlide) Preview.ImagePath = view!.Background;
             _inline = panel;
             _overlay.Children.Add(panel);
-            _saveState.IsVisible = false;
             Dispatcher.UIThread.Post(() => _fields.FirstOrDefault()?.Box.Focus());
         }
         catch (Exception ex)
@@ -115,6 +115,99 @@ public partial class ShowView
             Logger.Error("Mở ô sửa chữ lỗi", ex);
             MainWindow.Current?.Toast("Không sửa được: " + ex.Message);
         }
+        finally { _opening = false; if (_inline == null) _saveState.IsVisible = false; }
+    }
+
+    /// <summary>Ô gõ trong suốt, cùng font, cỡ, màu, canh lề và đúng chỗ của chữ trên slide.
+    /// null = không ghép được với chữ trong file (hoặc font cũ) thì dùng khung sửa thường.</summary>
+    Control? BuildOnSlide(EditView view, List<SlideEditor.Line> lines, double ox, double oy, double sw, double sh, double W, double H)
+    {
+        var used = new HashSet<int>();
+        var pairs = new List<(SlideEditor.Line Line, ParaInfo Para)>();
+        foreach (var p in view.Paras)
+        {
+            var line = lines.FirstOrDefault(l => !used.Contains(l.Index) && l.Text.TrimEnd() == p.Text.TrimEnd());
+            if (line == null || line.OldFont) return null;
+            used.Add(line.Index);
+            pairs.Add((line, p));
+        }
+        var canvas = new Canvas { Width = W, Height = H };
+        foreach (var (line, p) in pairs)
+        {
+            var color = Color.FromRgb((byte)p.Rgb, (byte)(p.Rgb >> 8), (byte)(p.Rgb >> 16));   // PowerPoint trả màu kiểu BGR
+            var box = new TextBox
+            {
+                Text = line.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                FontFamily = new FontFamily(p.Font), FontSize = Math.Max(6, p.SizePt * sh / view.SlideHeightPt),
+                FontWeight = p.Bold ? FontWeight.Bold : FontWeight.Normal, FontStyle = p.Italic ? FontStyle.Italic : FontStyle.Normal,
+                TextAlignment = p.Align == 2 ? TextAlignment.Center : p.Align == 3 ? TextAlignment.Right : TextAlignment.Left,
+                Foreground = new SolidColorBrush(color), CaretBrush = new SolidColorBrush(color),
+                Width = p.W * sw, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
+            };
+            box.Classes.Add("onslide");
+            // Fluent đổi màu chữ khi rê chuột hoặc đang gõ: ghim lại đúng màu chữ của slide
+            box.Resources["TextControlForegroundPointerOver"] = box.Foreground;
+            box.Resources["TextControlForegroundFocused"] = box.Foreground;
+            Canvas.SetLeft(box, ox + p.X * sw);
+            Canvas.SetTop(box, oy + p.Y * sh);
+            Wire(line, box);
+            canvas.Children.Add(box);
+        }
+        return canvas;
+    }
+
+    /// <summary>Khung sửa thường: dùng khi hộp chữ xoay, là bảng, font cũ hoặc không hỏi được PowerPoint.</summary>
+    Control? BuildPanel(string path, int id, double fx, double fy, double ox, double oy, double sw, double sh)
+    {
+        var lines = SlideEditor.Read(path, id);
+        var boxes = SlideEditor.Boxes(path, id);
+        var hit = boxes.Where(b => b != null && b.Contains(fx, fy)).OrderBy(b => b!.W * b.H).FirstOrDefault();
+        var pick = lines.Where((_, i) => hit != null && boxes[i] == hit).ToList();
+        if (hit == null)
+        {
+            if (!boxes.Contains(null)) return null;   // chỗ không có chữ
+            pick = lines;
+            hit = new TextBox01(0, 0, 1, 1);
+        }
+        var list = new StackPanel { Spacing = 2 };
+        foreach (var line in pick)
+        {
+            var box = new TextBox { Text = line.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 16, IsReadOnly = line.OldFont };
+            if (line.OldFont) ToolTip.SetTip(box, "Font cũ (VNI/TCVN3): hãy sửa trong PowerPoint");
+            Wire(line, box);
+            list.Children.Add(box);
+        }
+        if (_fields.Count == 0) return null;
+        var panel = new ScrollViewer { Content = list, Width = Math.Max(hit.W * sw, 160), MaxHeight = Math.Max(hit.H * sh, 120) };
+        Canvas.SetLeft(panel, ox + hit.X * sw);
+        Canvas.SetTop(panel, oy + hit.Y * sh);
+        return panel;
+    }
+
+    void Wire(SlideEditor.Line line, TextBox box)
+    {
+        var f = new Field { Index = line.Index, Start = line.Text, Saved = line.Text, Box = box };
+        box.TextChanged += (_, _) =>
+        {
+            if (Clean(f) == f.Saved) return;
+            Show("Đang lưu…");
+            _saveTimer.Stop(); _saveTimer.Start();
+        };
+        box.LostFocus += (_, _) => SaveInline();
+        box.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; box.Text = f.Start; CloseInline(); }
+            else if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { e.Handled = true; CloseInline(); }
+        }, RoutingStrategies.Tunnel);
+        _fields.Add(f);
+    }
+
+    /// <summary>Đã chuyển sang trang khác trong lúc chờ ảnh mới thì bỏ ô chữ cũ ngay.</summary>
+    void DropGhost()
+    {
+        if (_ghost == null || _spot == (_item, _sel)) return;
+        _overlay.Children.Remove(_ghost);
+        _ghost = null;
     }
 
     static string Clean(Field f) => (f.Box.Text ?? "").Replace("\r", "");
@@ -150,10 +243,41 @@ public partial class ShowView
         if (_inline is not { } panel || !SaveInline()) return;   // lưu lỗi thì giữ ô, không mất chữ
         _inline = null;
         _fields.Clear();
-        _overlay.Children.Remove(panel);
         _saveState.IsVisible = false;
-        if (!_inlineWrote || !_deckPath.TryGetValue(_item, out var path) || path != _inlinePath) return;
-        try { await LoadDeckAsync(path, _sel); }
+        var (item, sel) = _spot;
+        if (!_inlineWrote || !_deckPath.TryGetValue(item, out var path) || path != _inlinePath)
+        {
+            _overlay.Children.Remove(panel);
+            if (_spot == (_item, _sel)) Preview.ImagePath = _slides[_sel].Image;
+            return;
+        }
+        _ghost = panel;
+        panel.IsHitTestVisible = false;
+        _opening = true;
+        try
+        {
+            bool done = false;
+            if (!_inlineStale && _deckDir.TryGetValue(item, out var dir) && _deck.TryGetValue(item, out var deck) && sel < deck.Length)
+            {
+                var stamp = StampOf(path);
+                var png = System.IO.Path.Combine(dir, $"slide-{sel + 1:000}-{Guid.NewGuid():N}.png");
+                if (await PowerPointService.Instance.ExportSlideAsync(path, _inlineSlide, png)
+                    && _deck.TryGetValue(item, out var now) && ReferenceEquals(now, deck))
+                {
+                    deck[sel] = deck[sel] with { Image = png };
+                    _deckStamp[item] = stamp;
+                    done = true;
+                    if (item == _item) { BuildThumbs(); RefreshAll(); }
+                }
+            }
+            if (!done && item == _item) await LoadDeckAsync(path, _sel);
+        }
         catch (Exception ex) { Logger.Error("Nạp lại slide sau khi sửa chữ lỗi", ex); }
+        finally
+        {
+            _opening = false;
+            if (_ghost != null) { _overlay.Children.Remove(_ghost); _ghost = null; }
+            if (item == _item && _sel < _slides.Length) Preview.ImagePath = _slides[_sel].Image;
+        }
     }
 }

@@ -249,6 +249,7 @@ public partial class ShowView : UserControl
 
     void RefreshAll()
     {
+        DropGhost();
         RefreshToolbar();
         RefreshStripPath();
         string name = _deckName.TryGetValue(_item, out var fn) ? fn : _parts[_item];

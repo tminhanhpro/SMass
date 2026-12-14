@@ -19,6 +19,12 @@ public sealed record DeckResult(bool Ok, string Message, string[] Images, int[]?
 
 public sealed record SimpleResult(bool Ok, string Message);
 
+/// <summary>Một đoạn chữ đúng như PowerPoint đang vẽ. X, Y, W tính theo tỉ lệ 0..1 của slide; Align: 1 trái, 2 giữa, 3 phải.</summary>
+public sealed record ParaInfo(string Text, string Font, double SizePt, int Rgb, bool Bold, bool Italic, int Align, double X, double Y, double W);
+
+/// <param name="Background">Ảnh slide đã bỏ chữ của hộp đang sửa, để ô gõ nằm đè lên không bị chữ chồng chữ.</param>
+public sealed record EditView(string Background, double SlideHeightPt, ParaInfo[] Paras);
+
 /// <param name="Ok">false = có lỗi thật (file chỉ đọc, PowerPoint đang bận...), không nên đưa lên màn chiếu.</param>
 /// <param name="WasOpen">true = file đang mở trong PowerPoint và đã được bấm Lưu.</param>
 public sealed record SaveState(bool Ok, bool WasOpen, string Message);
@@ -38,6 +44,15 @@ public interface IPowerPointService
 
     /// <summary>Như SaveAsync nhưng file chưa mở trong PowerPoint thì không coi là lỗi (WasOpen = false). Dùng cho nút GO (bước 2.6).</summary>
     Task<SaveState> SaveIfOpenAsync(string pptxPath);
+
+    /// <summary>File này có đang mở trong PowerPoint không (tiến trình PowerPoint còn chạy mà đã đóng file thì là không).</summary>
+    Task<bool> IsOpenAsync(string pptxPath);
+
+    /// <summary>Lấy kiểu chữ và ảnh nền của hộp chữ tại điểm (fx, fy) để sửa ngay trên hình. null = không làm được.</summary>
+    Task<EditView?> ExportForEditAsync(string pptxPath, int slideId, double fx, double fy, string outPng, int width = 1280);
+
+    /// <summary>Xuất lại ảnh của đúng một slide (nhanh hơn xuất cả bài).</summary>
+    Task<bool> ExportSlideAsync(string pptxPath, int slideId, string outPng, int width = 1280);
 }
 
 public sealed class PowerPointService : IPowerPointService
@@ -97,7 +112,7 @@ public sealed class PowerPointService : IPowerPointService
         }
         var th = new Thread(() =>
         {
-            try { tcs.SetResult(EditWindows(pptxPath)); }
+            try { var r = EditWindows(pptxPath); ReleaseCom(); tcs.SetResult(r); }
             catch (Exception ex)
             {
                 Logger.Error("Mở PowerPoint để sửa lỗi: " + pptxPath, ex);
@@ -107,6 +122,145 @@ public sealed class PowerPointService : IPowerPointService
         th.SetApartmentState(ApartmentState.STA);
         th.Start();
         return tcs.Task;
+    }
+
+    static Task<T> RunSta<T>(Func<T> work, T fallback, string what)
+    {
+        var tcs = new TaskCompletionSource<T>();
+        if (!OperatingSystem.IsWindows()) { tcs.SetResult(fallback); return tcs.Task; }
+        var th = new Thread(() =>
+        {
+            T result = fallback;
+            try { result = WithRetry(work); }
+            catch (Exception ex) { Logger.Error(what + " lỗi", ex); }
+            ReleaseCom();
+            tcs.SetResult(result);
+        }) { IsBackground = true, Name = "ppt-com-job" };
+        th.SetApartmentState(ApartmentState.STA);
+        th.Start();
+        return tcs.Task;
+    }
+
+    /// <summary>Nhả nốt các tham chiếu COM phụ, nếu không POWERPNT.exe còn treo sau khi người dùng đóng cửa sổ.</summary>
+    static void ReleaseCom() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }
+
+    public Task<bool> IsOpenAsync(string pptxPath) =>
+        RunSta(() => OperatingSystem.IsWindows() && IsOpenWindows(pptxPath), false, "Hỏi PowerPoint file còn mở không");
+
+    [SupportedOSPlatform("windows")]
+    static bool IsOpenWindows(string path)
+    {
+        string full = System.IO.Path.GetFullPath(path);
+        object? raw = GetRunningPowerPoint();
+        if (raw == null) return false;
+        dynamic app = raw;
+        try
+        {
+            int count = app.Presentations.Count;
+            for (int i = 1; i <= count; i++)
+                if (string.Equals((string)app.Presentations.Item(i).FullName, full, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+        finally { try { Marshal.FinalReleaseComObject(app); } catch { } }
+    }
+
+    public Task<bool> ExportSlideAsync(string pptxPath, int slideId, string outPng, int width = 1280) =>
+        RunSta(() => OperatingSystem.IsWindows() && WithCopy(pptxPath, pres =>
+        {
+            ExportOne(pres, pres.Slides.FindBySlideID(slideId), outPng, width);
+            return true;
+        }), false, "Xuất một slide");
+
+    public Task<EditView?> ExportForEditAsync(string pptxPath, int slideId, double fx, double fy, string outPng, int width = 1280) =>
+        RunSta<EditView?>(() => !OperatingSystem.IsWindows() ? null : WithCopy<EditView?>(pptxPath, pres =>
+        {
+            double sw = pres.PageSetup.SlideWidth, sh = pres.PageSetup.SlideHeight;
+            dynamic slide = pres.Slides.FindBySlideID(slideId);
+            var shapes = new List<object>();
+            Collect(slide.Shapes, shapes);
+
+            dynamic? hit = null;
+            double best = double.MaxValue;
+            foreach (dynamic s in shapes)
+            {
+                try
+                {
+                    if ((int)s.HasTextFrame == 0 || (int)s.TextFrame.HasText == 0) continue;
+                    double l = s.Left, t = s.Top, w = s.Width, h = s.Height, x = fx * sw, y = fy * sh;
+                    if (x < l || x > l + w || y < t || y > t + h || w * h >= best) continue;
+                    hit = s; best = w * h;
+                }
+                catch { /* hình không đọc được thì bỏ qua */ }
+            }
+            if (hit == null || (double)hit!.Rotation != 0) return null;
+
+            dynamic frame = hit!.TextFrame;
+            dynamic range = frame.TextRange;
+            double left = (double)hit.Left + (double)frame.MarginLeft;
+            double wide = (double)hit.Width - (double)frame.MarginLeft - (double)frame.MarginRight;
+            var paras = new List<ParaInfo>();
+            int count = range.Paragraphs().Count;
+            for (int i = 1; i <= count; i++)
+            {
+                dynamic p = range.Paragraphs(i, 1);
+                string text = ((string)p.Text).TrimEnd('\r', '\n').Replace('\v', '\n');
+                if (text.Length == 0) continue;
+                dynamic f = p.Characters(1, 1).Font;
+                paras.Add(new ParaInfo(text, (string)f.Name, (double)f.Size, (int)f.Color.RGB, (int)f.Bold != 0, (int)f.Italic != 0,
+                    (int)p.ParagraphFormat.Alignment, left / sw, (double)p.BoundTop / sh, wide / sw));
+            }
+            if (paras.Count == 0) return null;
+
+            try { frame.AutoSize = 0; } catch { }   // hộp tự co theo chữ thì giữ nguyên cỡ khi bỏ chữ
+            range.Text = "";
+            ExportOne(pres, slide, outPng, width);
+            return new EditView(outPng, sh, paras.ToArray());
+        }), null, "Chuẩn bị sửa chữ trên hình");
+
+    [SupportedOSPlatform("windows")]
+    static void Collect(dynamic shapes, List<object> into)
+    {
+        int n = shapes.Count;
+        for (int i = 1; i <= n; i++)
+        {
+            dynamic s = shapes.Item(i);
+            if ((int)s.Type == 6) Collect(s.GroupItems, into);   // msoGroup
+            else into.Add((object)s);
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    static void ExportOne(dynamic pres, dynamic slide, string outPng, int width)
+    {
+        double sw = pres.PageSetup.SlideWidth, sh = pres.PageSetup.SlideHeight;
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(outPng)!);
+        slide.Export(outPng, "PNG", width, Math.Max(1, (int)Math.Round(width * sh / sw)));
+    }
+
+    /// <summary>Mở BẢN SAO TẠM không cửa sổ, làm việc rồi đóng, không lưu. File gốc không bị giữ.</summary>
+    [SupportedOSPlatform("windows")]
+    static T WithCopy<T>(string path, Func<dynamic, T> work)
+    {
+        var type = Type.GetTypeFromProgID("PowerPoint.Application") ?? throw new InvalidOperationException("Chưa cài Microsoft PowerPoint");
+        bool weStarted = Process.GetProcessesByName("POWERPNT").Length == 0;
+        string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "smass-" + Guid.NewGuid().ToString("N") + System.IO.Path.GetExtension(path));
+        using (var src = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var dst = File.Create(copy)) src.CopyTo(dst);
+        dynamic? app = null, pres = null;
+        try
+        {
+            app = Activator.CreateInstance(type)!;
+            pres = app.Presentations.Open(copy, 0, -1, 0);   // sửa được trong bộ nhớ, không tên, không cửa sổ
+            return work((object)pres);
+        }
+        finally
+        {
+            try { if (pres != null) { pres.Saved = -1; pres.Close(); } } catch (Exception ex) { Logger.Error("Đóng file PowerPoint lỗi", ex); }
+            try { if (weStarted && app != null && app.Presentations.Count == 0) app.Quit(); } catch { }
+            try { if (pres != null) Marshal.FinalReleaseComObject(pres); } catch { }
+            try { if (app != null) Marshal.FinalReleaseComObject(app); } catch { }
+            try { File.Delete(copy); } catch { }
+        }
     }
 
     [SupportedOSPlatform("windows")]
@@ -158,7 +312,7 @@ public sealed class PowerPointService : IPowerPointService
         }
         var th = new Thread(() =>
         {
-            try { tcs.SetResult(SaveWindows(pptxPath)); }
+            try { var r = SaveWindows(pptxPath); ReleaseCom(); tcs.SetResult(r); }
             catch (Exception ex)
             {
                 Logger.Error("Lưu trong PowerPoint lỗi: " + pptxPath, ex);
@@ -223,7 +377,7 @@ public sealed class PowerPointService : IPowerPointService
         }
         var th = new Thread(() =>
         {
-            try { tcs.SetResult(WithRetry(() => SaveIfOpenWindows(pptxPath))); }
+            try { var r = WithRetry(() => SaveIfOpenWindows(pptxPath)); ReleaseCom(); tcs.SetResult(r); }
             catch (COMException ex) when (IsBusy(ex))
             {
                 Logger.Error("PowerPoint đang bận khi lưu: " + pptxPath, ex);
