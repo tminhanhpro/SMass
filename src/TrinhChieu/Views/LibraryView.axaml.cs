@@ -598,8 +598,8 @@ public partial class LibraryView : UserControl
         stack.Children.Add(pic);
         stack.Children.Add(title);
         stack.Children.Add(info);
-        stack.Children.Add(TagBox("Chọn mùa", SampleData.Seasons, song.Seasons, v => LibraryDb.Instance.SetSeasons(song.Id, v)));
-        stack.Children.Add(TagBox("Chọn phần lễ", SampleData.Parts, song.Parts, v => LibraryDb.Instance.SetParts(song.Id, v)));
+        stack.Children.Add(TagCombo("Chọn mùa", SampleData.Seasons, song.Seasons, v => LibraryDb.Instance.SetSeasons(song.Id, v)));
+        stack.Children.Add(TagCombo("Chọn phần lễ", SampleData.Parts, song.Parts, v => LibraryDb.Instance.SetParts(song.Id, v)));
         stack.Children.Add(buttons);
         stack.Children.Add(hover);
 
@@ -625,7 +625,7 @@ public partial class LibraryView : UserControl
         if (img != null) pic.ImagePath = img;
     }
 
-    ComboBox TagBox(string hint, string[] all, string[] current, Action<string[]> save)
+    ComboBox TagCombo(string hint, string[] all, string[] current, Action<string[]> save)
     {
         var box = new ComboBox { PlaceholderText = hint, ItemsSource = all, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
         box.SelectedItem = current.Length > 0 ? current[0] : null;
