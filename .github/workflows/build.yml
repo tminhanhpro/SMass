@@ -61,6 +61,64 @@ jobs:
           else { Write-Host "Không thấy thư mục nhật ký: $logs (exe có thể đã chết trước khi ghi được gì)" }
           if ($code -ne 0) { Write-Host "::error::exe không chạy đạt (mã $code). Xem nhật ký ở trên."; exit 1 }
 
+      # 10.1 Bộ cài Windows (Inno Setup). Lỗi ở bước này KHÔNG chặn việc đưa SMass.exe lên Releases.
+      - name: Dựng bộ cài (Inno Setup)
+        id: setup
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            Write-Host "Chưa có Inno Setup, cài bằng Chocolatey..."
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) { throw "Không tìm thấy ISCC.exe sau khi cài Inno Setup" }
+          $exe = Join-Path $PWD "publish/SMass.exe"
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" "/DSourceExe=$exe" "installer/SMass.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC lỗi, mã $LASTEXITCODE" }
+          if (-not (Test-Path "setup-out/SMass-Setup.exe")) { throw "Không thấy setup-out/SMass-Setup.exe" }
+          Get-Item "setup-out/SMass-Setup.exe" | Format-List Name, Length
+
+      # Cài thật bằng bộ cài vừa dựng (cài êm vào thư mục tạm), mở thử exe đã cài, gỡ êm, rồi kiểm dữ liệu người dùng còn nguyên.
+      - name: Chạy thử bộ cài (cài, mở thử, gỡ)
+        id: setuptest
+        if: steps.setup.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $setup = Join-Path $PWD "setup-out/SMass-Setup.exe"
+          $dir = Join-Path $env:RUNNER_TEMP "SMassInstalled"
+          $log = Join-Path $env:RUNNER_TEMP "setup-install.log"
+          # dữ liệu giả của người dùng: gỡ app xong file này phải còn
+          $data = Join-Path $env:APPDATA "TrinhChieu"
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          Set-Content -Path (Join-Path $data "gia-lap-du-lieu.txt") -Value "dữ liệu người dùng" -Encoding utf8
+
+          $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/DIR=`"$dir`"","/LOG=`"$log`"" -Wait -PassThru
+          Write-Host "Cài: mã thoát $($p.ExitCode)"
+          if (Test-Path $log) { Get-Content $log -Tail 25 }
+          if ($p.ExitCode -ne 0) { throw "Bộ cài thoát mã $($p.ExitCode)" }
+          $inst = Join-Path $dir "SMass.exe"
+          if (-not (Test-Path $inst)) { throw "Không thấy $inst sau khi cài" }
+          if (-not (Test-Path (Join-Path $dir "unins000.exe"))) { throw "Không thấy unins000.exe (gỡ cài đặt)" }
+
+          $a = Start-Process -FilePath $inst -ArgumentList "--smoke" -PassThru
+          $done = $a.WaitForExit(90000)
+          $code = if ($done) { $a.ExitCode } else { -1 }
+          if (-not $done) { try { $a.Kill() } catch {} }
+          Write-Host "Mở thử bản đã cài: mã thoát $code"
+          if ($code -ne 0) { throw "SMass.exe đã cài không chạy đạt (mã $code)" }
+
+          $u = Start-Process -FilePath (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          Write-Host "Gỡ: mã thoát $($u.ExitCode)"
+          # trình gỡ chạy bản sao tạm của chính nó nên xoá file hơi trễ
+          $gone = $false
+          for ($i = 0; $i -lt 30; $i++) { if (-not (Test-Path $inst)) { $gone = $true; break }; Start-Sleep -Seconds 1 }
+          if (-not $gone) { throw "Gỡ xong mà SMass.exe vẫn còn trong $dir" }
+          if (-not (Test-Path (Join-Path $data "gia-lap-du-lieu.txt"))) { throw "Gỡ app đã xoá dữ liệu người dùng ở $data" }
+          Remove-Item (Join-Path $data "gia-lap-du-lieu.txt") -Force
+          Write-Host "Bộ cài đạt: cài được, mở được, gỡ được, dữ liệu người dùng còn nguyên."
+
       - name: Nén zip
         shell: pwsh
         run: Compress-Archive -Path publish/SMass.exe -DestinationPath SMass-win-x64.zip
@@ -71,8 +129,10 @@ jobs:
           path: |
             SMass-win-x64.zip
             publish/SMass.exe
+            setup-out/SMass-Setup.exe
+          if-no-files-found: warn
 
-      # Mỗi lần build xong trên nhánh chính: tự tạo bản phát hành mới vX.Y.Z (Z tăng dần), đính SMass.exe và zip
+      # Mỗi lần build xong trên nhánh chính: tự tạo bản phát hành mới vX.Y.Z (Z tăng dần), đính SMass-Setup.exe (bộ cài), SMass.exe và zip
       - name: Đưa lên Releases
         if: github.event_name != 'pull_request'
         shell: pwsh
@@ -82,16 +142,29 @@ jobs:
           $ver = "${{ steps.ver.outputs.version }}"
           $sha = (Get-FileHash publish/SMass.exe -Algorithm SHA256).Hash.ToLower()
           $smoke = if ("${{ steps.smoke.outcome }}" -eq "success") { "Đạt (exe đã được mở thử trên Windows sạch)" } else { "KHÔNG đạt, xem nhật ký ở bước 'Chạy thử exe' trong Actions" }
+          $hasSetup = Test-Path "setup-out/SMass-Setup.exe"
+          $setupLine = if ($hasSetup) {
+            $ssha = (Get-FileHash setup-out/SMass-Setup.exe -Algorithm SHA256).Hash.ToLower()
+            $st = if ("${{ steps.setuptest.outcome }}" -eq "success") { "Đạt (cài êm, mở thử, gỡ, dữ liệu người dùng còn nguyên)" } else { "KHÔNG đạt, xem bước 'Chạy thử bộ cài' trong Actions" }
+            "Bộ cài **SMass-Setup.exe** (khuyên dùng, cài riêng cho người dùng hiện tại, không cần quyền quản trị). Chạy thử bộ cài: $st`nSHA-256 SMass-Setup.exe: $ssha"
+          } else {
+            "Bản này KHÔNG có bộ cài (bước dựng bộ cài lỗi, xem nhật ký trong Actions). Dùng SMass.exe chạy thẳng."
+          }
           $notes = @"
           Bản $ver (build số ${{ github.run_number }}, commit ${{ github.sha }}).
 
-          Tải **SMass.exe** về và chạy trực tiếp (không cần cài .NET). Không mở file trong khi vẫn nằm trong zip.
-          Chạy thử tự động: $smoke
+          $setupLine
+
+          Hoặc tải **SMass.exe** về và chạy trực tiếp (không cần cài .NET). Không mở file trong khi vẫn nằm trong zip.
+          Chạy thử tự động SMass.exe: $smoke
           SHA-256 SMass.exe: $sha
 
-          Exe chưa ký số nên Windows SmartScreen có thể cảnh báo: bấm "Thông tin thêm" rồi "Vẫn chạy".
+          Cài bản mới lên bản cũ không mất thư viện, lễ đã soạn hay cài đặt (nằm ở %AppData%\TrinhChieu). Gỡ app cũng không xoá chúng.
+          Chưa ký số nên Windows SmartScreen có thể cảnh báo: bấm "Thông tin thêm" rồi "Vẫn chạy".
           Nếu app không mở được: vào %AppData%\TrinhChieu\logs, gửi file .log mới nhất.
           "@
           $notes | Set-Content notes.md -Encoding utf8
           Copy-Item publish/SMass.exe SMass.exe
-          gh release create "v$ver" SMass.exe SMass-win-x64.zip --title "SMass $ver" --notes-file notes.md --target "${{ github.sha }}" --latest
+          $files = @("SMass.exe", "SMass-win-x64.zip")
+          if ($hasSetup) { Copy-Item setup-out/SMass-Setup.exe SMass-Setup.exe; $files = @("SMass-Setup.exe") + $files }
+          gh release create "v$ver" @files --title "SMass $ver" --notes-file notes.md --target "${{ github.sha }}" --latest

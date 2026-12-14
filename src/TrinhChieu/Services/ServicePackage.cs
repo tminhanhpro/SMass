@@ -14,6 +14,29 @@ public static class ServicePackage
     static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     static string Parish => Path.Combine(AppData, "TrinhChieu", "parish.img");
 
+    public const long BigBytes = 700L * 1024 * 1024, Fat32Bytes = 3500L * 1024 * 1024;
+
+    /// <summary>12.7c: tổng dung lượng các file bài còn trên máy (gần đúng dung lượng gói, vì file .pptx đã nén sẵn).</summary>
+    public static long EstimateBytes(ServiceOrder order)
+    {
+        long total = 0;
+        foreach (var s in order.Slots)
+        {
+            if (s.Empty || s.Path.Length == 0) continue;
+            try { var f = new FileInfo(s.Path); if (f.Exists) total += f.Length; } catch { /* đường dẫn hỏng thì bỏ qua */ }
+        }
+        return total;
+    }
+
+    /// <summary>12.7c: lời nhắc trước khi xuất gói lớn (thường do video). Rỗng = ổn. USB định dạng FAT32 không chứa nổi file trên 4 GB.</summary>
+    public static string SizeAdvice(long bytes)
+    {
+        long mb = bytes / 1024 / 1024;
+        if (bytes > Fat32Bytes) return $"Gói lễ khoảng {mb} MB, gần hoặc quá 4 GB: USB định dạng FAT32 sẽ không chứa nổi. Hãy bỏ bớt hoặc nén video, hoặc dùng USB định dạng exFAT/NTFS.";
+        if (bytes > BigBytes) return $"Gói lễ khoảng {mb} MB (thường do video): xuất và chép ra USB sẽ lâu. Nén video nhỏ lại nếu được.";
+        return "";
+    }
+
     /// <summary>Trả về tên các bài không còn file nên không vào gói.</summary>
     public static List<string> Export(ServiceOrder order, string target)
     {
@@ -30,7 +53,9 @@ public static class ServicePackage
                 if (s.Empty) continue;
                 if (!File.Exists(s.Path)) { missing.Add(s.Title); continue; }
                 string name = Path.GetFileName(s.Path), entry = $"files/{i}/{name}";
-                zip.CreateEntryFromFile(s.Path, entry);
+                // 12.7c: file lớn (thường có video đã nén sẵn) thì không nén lại cho nhanh
+                bool big = new FileInfo(s.Path).Length > 50L * 1024 * 1024;
+                zip.CreateEntryFromFile(s.Path, entry, big ? CompressionLevel.NoCompression : CompressionLevel.Optimal);
                 files.Add(new Item(i, entry, name));
                 // font cần có = font bài dùng mà file không tự nhúng (gói cũ ghi tất cả font bài dùng; khi mở gói vẫn lọc lại)
                 fonts.UnionWith(FontChecker.Check(s.Path, new HashSet<string>()).Missing);
@@ -134,5 +159,19 @@ public static class ServicePackage
         for (int n = 1; store.Exists(m.Order.Name); n++) m.Order.Name = $"{baseName} (từ gói {n})";
         store.Save(m.Order);
         return m.Order;
+    }
+
+    /// <summary>Phép thử cho nhắc dung lượng gói. Rỗng = đạt.</summary>
+    public static string SelfTest()
+    {
+        var bad = new List<string>();
+        if (SizeAdvice(100L * 1024 * 1024).Length != 0) bad.Add("100 MB không cần nhắc");
+        if (SizeAdvice(BigBytes + 1).Length == 0) bad.Add("trên 700 MB phải nhắc");
+        if (!SizeAdvice(Fat32Bytes + 1).Contains("FAT32")) bad.Add("gần 4 GB phải nhắc FAT32");
+        if (EstimateBytes(new ServiceOrder()) != 0) bad.Add("lễ trống phải là 0");
+        var o = new ServiceOrder();
+        o.Slots.Add(new OrderSlot { Title = "x", Path = Path.Combine(Path.GetTempPath(), "smass-khong-co-" + Guid.NewGuid().ToString("N") + ".pptx") });
+        if (EstimateBytes(o) != 0) bad.Add("file không còn phải tính 0");
+        return string.Join("; ", bad);
     }
 }

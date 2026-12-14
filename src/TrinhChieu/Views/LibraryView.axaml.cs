@@ -870,6 +870,8 @@ public partial class LibraryView : UserControl
             });
             if (f == null) return;
             var order = _order;
+            string size = ServicePackage.SizeAdvice(ServicePackage.EstimateBytes(order));   // 12.7c
+            if (size.Length > 0) MainWindow.Current?.Toast(size, 14);
             var missing = await Task.Run(() => ServicePackage.Export(order, f.Path.LocalPath));
             MainWindow.Current?.Toast(missing.Count == 0 ? "Đã xuất gói lễ" : "Đã xuất, nhưng THIẾU FILE: " + string.Join(", ", missing), 10);
         }
@@ -1185,6 +1187,7 @@ public partial class LibraryView : UserControl
         buttons.Children.Add(SlotButton(slot.Off ? "Bật" : "Tắt", slot.Off ? "Bật lại phần này để đưa lên màn chiếu" : "Tắt phần này: vẫn giữ bài nhưng không đưa lên màn chiếu",
             () => { slot.Off = !slot.Off; OrderChanged(); }));
         buttons.Children.Add(SlotButton("Soạn chữ", "Gõ hoặc dán chữ thẳng vào phần này, không cần lưu vào thư viện", () => TypeIntoSlot(slot)));
+        buttons.Children.Add(SlotButton("Video", "Chèn một video (.mp4) vào phần này; video được nhúng vào một slide và phát bằng PowerPoint", () => VideoIntoSlot(slot)));
         buttons.Children.Add(SlotButton("Kinh", "Chọn một kinh trong thư viện Kinh để đưa vào phần này", () => PrayerIntoSlot(slot)));
         buttons.Children.Add(SlotButton("Sách", "Chọn một bài trong sách hát cho phần này", () => BookIntoSlot(slot)));
         buttons.Children.Add(SlotButton("Chọn câu", "Tìm bài, chọn từng câu muốn chiếu và lặp điệp khúc", () => PickIntoSlot(slot)));
@@ -1216,6 +1219,33 @@ public partial class LibraryView : UserControl
             OrderChanged();
         }
         catch (Exception ex) { Logger.Error("Soạn chữ vào lễ lỗi", ex); MainWindow.Current?.Toast("Không soạn được: " + ex.Message); }
+    }
+
+    /// <summary>12.7a: chèn video vào một phần lễ bằng cách nhúng vào file .pptx một slide (không thêm thư viện phát).</summary>
+    async void VideoIntoSlot(OrderSlot slot)
+    {
+        try
+        {
+            if (TopOf() is not Window top) return;
+            var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Chọn video để chèn vào " + slot.Part + " (nên dùng .mp4)",
+                FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Video") { Patterns = new[] { "*.mp4", "*.m4v", "*.mov", "*.wmv", "*.avi" } } }
+            });
+            if (picked.Count == 0) return;
+            string video = picked[0].Path.LocalPath;
+            var info = new FileInfo(video);
+            string advice = VideoSlide.Advice(info.Name, info.Exists ? info.Length : 0);
+            MainWindow.Current?.Toast("Đang đưa video vào file lễ…" + (advice.Length > 0 ? " " + advice : ""), advice.Length > 0 ? 12 : 6);
+            string name = VideoSlide.NameOf(video);
+            bool playOnNext = SettingsStore.Load().VideoPlayOnNext;   // 12.7d
+            string path = await Task.Run(() => VideoSlide.Create(OrderStore.Instance.TextDir, video, name, playOnNext));
+            if (!_order.Slots.Contains(slot)) return;
+            OrderStore.Assign(slot, 0, name, path);
+            OrderChanged();
+            MainWindow.Current?.Toast("Đã chèn video. Hãy chiếu thử cả đoạn trên máy nhà thờ trước giờ lễ.", 10);
+        }
+        catch (Exception ex) { Logger.Error("Chèn video vào lễ lỗi", ex); MainWindow.Current?.Toast("Không chèn được video: " + ex.Message, 10); }
     }
 
     /// <summary>12.2b: chọn kinh từ thư viện Kinh cho một phần lễ.</summary>

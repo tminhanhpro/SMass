@@ -2,7 +2,7 @@ using Avalonia.Platform;
 
 namespace TrinhChieu.Services;
 
-/// <summary>Phép thử nhỏ cho chế độ --smoke (các bước 9.1b, 9.1c, 9.2, 9.3a, 9.3b, 9.3c, 10.4b, 10.6, 12.4c, 13.5d). Trả về chuỗi rỗng nếu đạt, ngược lại liệt kê từng lỗi.</summary>
+/// <summary>Phép thử nhỏ cho chế độ --smoke (các bước 9.1b, 9.1c, 9.2, 9.3a, 9.3b, 9.3c, 10.3, 10.4b, 10.6, 12.4c, 12.7a, 12.7c, 13.5d). Trả về chuỗi rỗng nếu đạt, ngược lại liệt kê từng lỗi.</summary>
 public static class SmokeChecks
 {
     public static string Run()
@@ -24,6 +24,18 @@ public static class SmokeChecks
             if (!t.Contains("<html", StringComparison.OrdinalIgnoreCase)) return "không phải trang HTML";
             return "";
         });
+
+        // 10.2: so phiên bản, đọc bản phát hành, quy tắc không báo trong giờ lễ (không cần mạng)
+        Check("Kiểm tra bản mới", UpdateCheck.SelfTest);
+
+        // 10.3: kiểm ảnh QR đóng góp (tên, dung lượng, tỉ lệ), không đụng ảnh thật
+        Check("QR đóng góp", DonateQr.SelfTest);
+
+        // 12.7a: ghi thử file .pptx có video nhúng (video giả), mở lại và đọc XML
+        Check("Chèn video vào slide", VideoSlide.SelfTest);
+
+        // 12.7c: nhắc dung lượng gói lễ
+        Check("Dung lượng gói lễ", ServicePackage.SelfTest);
 
         // 12.4c: phân loại đuôi file bài
         Check("Đuôi file bài", () =>

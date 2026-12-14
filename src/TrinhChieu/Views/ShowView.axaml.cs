@@ -693,6 +693,7 @@ public partial class ShowView : UserControl
     /// <summary>13.1: nút màn chiếu sáng lên (kiểu "active") khi đang bật, chú thích đổi theo trạng thái.</summary>
     void SetOutputBtn(bool on)
     {
+        ServiceState.OutputOn = on;   // 10.2: màn chiếu bật = đang trong giờ lễ, không báo bản mới
         OutputBtn.Classes.Set("active", on);
         ToolTip.SetTip(OutputBtn, on ? "Màn chiếu đang BẬT. Bấm để tắt màn chiếu trên màn hình thứ hai"
                                      : "Màn chiếu đang TẮT. Bấm để bật màn chiếu trên màn hình thứ hai");

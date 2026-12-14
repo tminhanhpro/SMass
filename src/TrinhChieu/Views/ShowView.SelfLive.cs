@@ -17,6 +17,7 @@ public partial class ShowView
         SelfLive.LoadWarned += msg => Dispatcher.UIThread.Post(() => MainWindow.Current?.Toast(msg, 12));
         SelfLive.StateChanged += (st, msg) => Dispatcher.UIThread.Post(() =>
         {
+            ServiceState.LiveOn = st is LiveStreamer.State.Starting or LiveStreamer.State.Live or LiveStreamer.State.Reconnecting;   // 10.2
             try
             {
                 if (st == LiveStreamer.State.Reconnecting)

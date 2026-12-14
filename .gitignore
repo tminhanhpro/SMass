@@ -3,3 +3,5 @@ obj/
 .vs/
 *.user
 ket-qua*/
+setup-out/
+publish/

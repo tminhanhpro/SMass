@@ -164,7 +164,7 @@
 **Nghiệm thu:** phát thử riêng tư 60 phút.
 
 ## Giai đoạn 9: App tự phát
-- [ ] 9.1 Chọn máy quay chuyên nghiệp (qua thiết bị thu HDMI), điện thoại, micro. (9.1a dò FFmpeg và thiết bị, 9.1b hộp chọn, 9.1c điện thoại qua Wi-Fi: xong)
+- [x] 9.1 Chọn máy quay chuyên nghiệp (qua thiết bị thu HDMI), điện thoại, micro. (9.1a dò FFmpeg và thiết bị, 9.1b hộp chọn, 9.1c điện thoại qua Wi-Fi: xong)
 - [x] 9.2 Bố cục: toàn máy quay, toàn slide, slide ở đáy. (xong: lõi `LiveLayout`, ô chọn và xem thử trong hộp 9.1b; đổi lúc đang phát làm ở 9.3)
 - [x] 9.3 FFmpeg mã hóa bằng phần cứng nếu có; phát RTMPS bằng khóa luồng. (9.3a dựng lệnh phát, khoá luồng cất mã hoá: xong; 9.3b bộ phát chạy nền, đổi bố cục lúc phát, dừng êm, tự chuyển sang CPU: xong; 9.3c hộp thoại và nối vào màn chiếu: xong, hộp thoại chưa biên dịch ở máy thử)
 - [x] 9.4 Đo độ lệch tiếng/hình, tự kết nối lại, ghi file dự phòng. (9.4a tự kết nối lại, 9.4b ghi file dự phòng, 9.4c đo lệch tiếng/hình: xong)
@@ -173,13 +173,13 @@
 **Nghiệm thu:** phát 90 phút, màn chiếu không giật.
 
 ## Giai đoạn 10: Đóng gói Windows
-- [ ] 10.1 GitHub Actions build exe và bộ cài; đưa lên Releases.
-- [ ] 10.2 Kiểm tra bản mới, không tự cập nhật trong giờ lễ.
-- [ ] 10.3 Màn Giới thiệu và QR đóng góp (ảnh 08).
-- [ ] 10.4 Hướng dẫn một trang cho người chiếu.
+- [x] 10.1 GitHub Actions build exe và bộ cài; đưa lên Releases. (xong: `installer/SMass.iss` Inno Setup, cài riêng cho người dùng không cần quyền quản trị, workflow tự cài thử, mở thử, gỡ thử; chưa chạy trên GitHub lần nào)
+- [x] 10.2 Kiểm tra bản mới, không tự cập nhật trong giờ lễ. (xong: chỉ báo và mở trang tải, app không tự tải hay cài; không kiểm và không báo khi màn chiếu đang bật hoặc đang livestream)
+- [x] 10.3 Màn Giới thiệu và QR đóng góp (ảnh 08). (xong: ô QR chọn ảnh do chủ dự án cung cấp, dòng chữ dưới mã, hỏi PIN khi đổi, không có trên màn chiếu/livestream/điện thoại; khung giấy phép và nút mở trang dự án; chưa biên dịch trên Windows, chờ chủ dự án chọn ảnh QR thật)
+- [x] 10.4 Hướng dẫn một trang cho người chiếu. (xong phần phần mềm: `docs/huong-dan-1-trang.html`, nút mở trong app, phép thử; chủ dự án đọc lại cột phím và mục sự cố)
 - [ ] 10.5 Chạy thử song song ít nhất 2 Chúa nhật, giữ cách chiếu cũ để dự phòng.
 
-- [ ] 10.6 "Gửi báo lỗi": gom nhật ký, phiên bản, thông tin máy thành một file; không kèm mật khẩu hay khóa luồng.
+- [x] 10.6 "Gửi báo lỗi": gom nhật ký, phiên bản, thông tin máy thành một file; không kèm mật khẩu hay khóa luồng.
 
 Lưu ý: exe chưa ký số sẽ bị Windows cảnh báo.
 
@@ -215,7 +215,7 @@ Nguồn: 21 ảnh chụp một app trình chiếu khác do chủ dự án gửi 
 - [ ] 12.4 Xuất tất cả bài hát ra thư mục: mỗi bài một file, mỗi sách một thư mục con (M03). Nhập thêm .pps/.ppsx (M02). **(hỏi)** App mẫu có định dạng bài riêng `.mass`; nếu chủ dự án gửi vài file mẫu thì làm bộ nhập, không có thì bỏ.
 - [ ] 12.5 Hộp "Nhập lễ" khi thêm bài vào một phần (M07): ô tìm, nút lọc theo phần lễ; lọc "Đã chuẩn nhận" (thêm dấu chuẩn nhận cho bài, tự đánh dấu tay; **(hỏi)** có danh sách chuẩn nhận có sẵn không); tích chọn từng câu/slide muốn chiếu (ĐK tô màu); công tắc "Lặp ĐK sau mỗi câu" cho bất kỳ bài nào; số trang sẽ thêm; số lần đã dùng (lấy từ bảng ngày hát); nút "Sửa cho lễ này" (làm bản sao riêng của lễ, không đổi thư viện) và "Xoá khỏi thư viện".
 - [ ] 12.6 Soạn chữ trực tiếp vào phần lễ (M07 tab "Soạn chữ", M06 "+ Thêm đoạn"): gõ hoặc dán chữ, tự chia trang như 3.8, thêm thẳng vào phần mà không bắt lưu vào thư viện.
-- [ ] 12.7 Chèn video (M01, M06, M07, M09, M15, M20). **Thử trước:** phát video 1080p ra 3 màn trên máy yếu, đo độ giật, tiếng đi đâu (tivi hay loa máy), có đưa được sang OBS không. Rồi làm: nút "Chèn video" ở hộp Nhập lễ và "+ Video" trong phần; video là một trang trong lễ, có hình thu nhỏ; phím Space phát/dừng khi đang ở trang video; gói lễ (4.7) kèm file video, cảnh báo khi gói quá lớn.
+- [ ] 12.7 (12.7a cách A xong: nút "Video" nhúng video vào slide .pptx; còn 12.7b cách B app tự phát, phím Space phát/dừng, hình thu nhỏ, cảnh báo gói lớn, chờ thử trên máy thật) Chèn video (M01, M06, M07, M09, M15, M20). **Thử trước:** phát video 1080p ra 3 màn trên máy yếu, đo độ giật, tiếng đi đâu (tivi hay loa máy), có đưa được sang OBS không. Rồi làm: nút "Chèn video" ở hộp Nhập lễ và "+ Video" trong phần; video là một trang trong lễ, có hình thu nhỏ; phím Space phát/dừng khi đang ở trang video; gói lễ (4.7) kèm file video, cảnh báo khi gói quá lớn.
 - [ ] 12.8 Đếm ngược trước lễ (M01, M08): công tắc ở đầu lễ; hộp chọn giờ bắt đầu và lời nhắc (mỗi dòng một dòng trên màn hình, ví dụ nhắc tắt chuông điện thoại); tivi hiện thời gian còn lại, đếm lùi từng giây. **(hỏi)** hết giờ thì đứng ở 0:00 hay tự sang phần kế.
 - [ ] 12.9 Màn hình chính (M01, M15): trang mở đầu của lễ có tên lễ (ví dụ "Thánh lễ", "Chầu Thánh Thể"), có thể thêm nhiều màn hình (tên giáo xứ, ngày, hình). Phím H về Màn hình chính. **(hỏi)** H hiện đang để dành cho PowerPoint (xem 2.10b), cần đối chiếu ở 2.8.
 - [ ] 12.10 Ngày lễ (M01, M15): ô "Chọn ngày lễ" kèm lịch; chọn ngày thì hiện tên ngày phụng vụ và tự chọn mùa (dùng 3.7); ngày chọn là ngày ghi "đã hát". Phím L chọn ngày lễ để lấy Đáp ca, Alleluia của ngày đó. **(hỏi)** nguồn bài đọc (Lectionary), tự tải về dùng offline: xem 13.6; chưa có nguồn thì làm ô nhập tay. Nút hình quyển sách cạnh ô ngày: ảnh không cho thấy mở ra gì, chủ dự án cho biết. Phần lịch và bài đọc gộp vào 13.6.
@@ -224,10 +224,10 @@ Nguồn: 21 ảnh chụp một app trình chiếu khác do chủ dự án gửi 
 - [ ] 12.13 Giao diện app ở thanh trên (M17): bảng nhỏ chọn Theo máy/Sáng/Tối và màu nhấn ngay trên thanh trên; thêm màu nhấn Cam, Xanh ngọc, Xám.
 - [ ] 12.14 Thanh trên và lễ như một tài liệu (M01, M06, M20): tên lễ sửa ngay trên thanh; nút Mới, Mở, Lưu lễ; chấm cam ở nút Lưu khi có thay đổi chưa lưu; menu "..." gom Kiểm tra buổi lễ, Hướng dẫn nhanh, Xuất gói chiếu, Sao lưu thư viện, Nhập thư viện từ bản sao lưu. **(hỏi)** chấm xanh cạnh tên lễ nghĩa là gì.
 - [ ] 12.15 Dải trang của cả lễ ở dưới (M01, M06, M09): các thẻ gom theo phần ("MÀN HÌNH CHÍNH", "KINH TRƯỚC LỄ"), số trang đánh liên tục toàn lễ; tiêu đề cột giữa ghi số trang (ví dụ "THÁNH LỄ 3 trang"); dòng đường dẫn dưới xem trước ("Kinh trước lễ › Kinh Lạy Cha › Trang 1 · 2/3") kèm mũi tên tới/lui và ô "Kế tiếp". Góc dưới phải có thanh trượt phóng to/thu nhỏ hình thu nhỏ (M21). Phụ thuộc 4.3.
-- [ ] 12.16 "Kiểm tra buổi lễ" về nội dung (M20): phần đang bật mà chưa có bài hoặc trang, bài mất file, video mất file, chữ quá nhỏ (3.10). Gộp vào hộp Kiểm tra trước lễ (5.8). **(hỏi)** app mẫu kiểm những gì (ảnh chỉ thấy tên mục).
+- [x] 12.16 (xong: phần chưa có bài, file bài và video nhúng mất file, chữ quá nhỏ hoặc tràn, trong Kiểm tra trước lễ) "Kiểm tra buổi lễ" về nội dung (M20): phần đang bật mà chưa có bài hoặc trang, bài mất file, video mất file, chữ quá nhỏ (3.10). Gộp vào hộp Kiểm tra trước lễ (5.8). **(hỏi)** app mẫu kiểm những gì (ảnh chỉ thấy tên mục).
 - [ ] 12.17 (tuỳ chọn) Khi nhập bài font cũ VNI/TCVN3 (M02), tạo thêm bản .pptx chữ Unicode để chiếu, giữ nguyên file gốc. Hiện 3.5 chỉ đổi để tìm kiếm.
 - [ ] 12.18 Hướng dẫn nhanh 11 bước (M01, M06, M20, M21): thẻ "Bắt đầu nhanh 6/11" ở góc dưới phải có thanh tiến độ, thu gọn và đóng được; mở lại từ menu "...". Mở rộng ra là danh sách bước, bước hiện tại có mô tả và nút "Chỉ chỗ" (sáng lên đúng nút cần bấm trên màn hình); bước xong thì gạch và có dấu tích xanh, tự tích khi người dùng làm đúng. Các bước thấy được: 1 Chọn loại buổi (hướng dẫn dùng mục Tạo mới và bánh răng), 2 Chọn ngày lễ, 3 Mở thư viện Bài hát, 4 Thêm bài hát vào Nhập lễ, 5 Thêm kinh vào Kinh trước lễ, 6 Sửa chữ ngay trên trang, 7 Đổi giao diện chiếu, 8 Bắt đầu chiếu, 9 Chuyển trang khi chiếu, 10 Dừng chiếu; bước 11 bị che trong ảnh **(hỏi)**. Có thư mục "Hướng dẫn" với bài tập mẫu ("Hát Lên Mừng Chúa") để tập. Thay cho mục 10.4 dạng giấy (vẫn làm bản một trang).
-- [ ] 12.20 Sửa chữ ngay trên trang xem trước (M21, bước 6 của hướng dẫn): bấm vào chữ của trang đang chọn để sửa tại chỗ, không mở PowerPoint. Với trang app tự tạo thì sửa thẳng; với bài PowerPoint nhập vào, dùng cách sửa tại chỗ ở 13.2 (nút "Gõ chữ trong app" sẽ bị bỏ, `SlideEditor` giữ lại làm lõi ghi file).
+- [x] 12.20 (xong cùng 13.2c: nhấn đúp trên xem trước, tự lưu) Sửa chữ ngay trên trang xem trước (M21, bước 6 của hướng dẫn): bấm vào chữ của trang đang chọn để sửa tại chỗ, không mở PowerPoint. Với trang app tự tạo thì sửa thẳng; với bài PowerPoint nhập vào, dùng cách sửa tại chỗ ở 13.2 (nút "Gõ chữ trong app" sẽ bị bỏ, `SlideEditor` giữ lại làm lõi ghi file).
 - [ ] 12.19 Chú thích khi rê chuột cho mọi nút biểu tượng, viết đủ ý một câu (M02 đến M05, M10, M16, M17). Hàng nút trên khung xem trước làm trước ở 13.1.
 
 **Nghiệm thu:** soạn trọn một lễ Chúa nhật và một buổi Chầu bằng cấu trúc có sẵn, không mở PowerPoint, người chưa quen làm xong theo hướng dẫn nhanh; chiếu một video 1 phút ra 3 màn không giật.

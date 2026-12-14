@@ -24,9 +24,129 @@ public partial class SettingsView : UserControl
         VersionText.Text = $"SMass · Trình chiếu nhà thờ · phiên bản {v?.Major}.{v?.Minor}.{v?.Build}";
         PptText.Text = PowerPointService.Instance.Check().Summary;
         DbText.Text = LibraryDb.Describe();
+        UpdAuto.IsChecked = SettingsStore.Load().AutoCheckUpdate;   // 10.2
+        DonateNote.Text = SettingsStore.Load().DonateNote;          // 10.3
+        VideoNextChk.IsChecked = SettingsStore.Load().VideoPlayOnNext;   // 12.7d
+        RefreshDonate();
         ObsUrl.Text = ObsClient.Load().Url;
         RefreshFontState();
         Refresh();
+    }
+
+    UpdateCheck.Release? _updRelease;
+
+    /// <summary>10.2: hỏi GitHub bản mới nhất. Chạy được bất cứ lúc nào (người dùng tự bấm), nhưng nếu đang chiếu thì nhắc để sau lễ hãy cài.</summary>
+    async void OnCheckUpdate(object? s, RoutedEventArgs e)
+    {
+        UpdBtn.IsEnabled = false; UpdOpenBtn.IsVisible = false; UpdSkipBtn.IsVisible = false;
+        UpdText.Text = "Đang hỏi GitHub...";
+        try
+        {
+            var r = await UpdateCheck.CheckAsync();
+            if (r.Kind != UpdateCheck.Kind.Error) { var st = SettingsStore.Load(); st.LastUpdateCheck = DateTime.UtcNow.ToString("o"); SettingsStore.Save(st); }
+            _updRelease = r.Release;
+            string msg = r.Message;
+            if (r.Kind == UpdateCheck.Kind.Newer && r.Release != null)
+            {
+                msg += r.Release.SetupUrl.Length > 0 ? " Trang tải có bộ cài SMass-Setup.exe (khuyên dùng)." : " Trang tải có file SMass.exe.";
+                msg += " App không tự cài: tải về và cài khi rảnh, không cài trong giờ lễ. Cài lên bản cũ không làm mất thư viện và lễ đã soạn.";
+                if (ServiceState.Active) msg += " ĐANG CHIẾU hoặc LIVESTREAM: để xong lễ hãy cài.";
+                UpdOpenBtn.IsVisible = true; UpdSkipBtn.IsVisible = true;
+            }
+            UpdText.Text = msg;
+        }
+        catch (Exception ex) { Logger.Error("Kiểm tra bản mới lỗi", ex); UpdText.Text = "Không kiểm tra được: " + ex.Message; }
+        finally { UpdBtn.IsEnabled = true; }
+    }
+
+    // ---- 10.3: mã QR đóng góp (chỉ ở màn này) ----
+
+    void RefreshDonate()
+    {
+        var old = DonateImg.Source as IDisposable;
+        var bmp = DonateQr.Load();
+        DonateImg.Source = bmp;
+        old?.Dispose();
+        DonateImg.IsVisible = bmp != null;
+        DonateEmpty.IsVisible = bmp == null;
+        DonateClearBtn.IsEnabled = DonateQr.HasCustom;
+    }
+
+    async void OnDonatePick(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (MainWindow.Current is { } w && !await PinDialog.AllowAsync(w, "đổi mã QR đóng góp")) return;
+            if (TopLevel.GetTopLevel(this) is not { } top) return;
+            var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Chọn ảnh mã QR đóng góp (ảnh chụp mã từ ứng dụng ngân hàng, nên cắt vuông sát mã)",
+                FileTypeFilter = new[] { new FilePickerFileType("Hình ảnh") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" } } }
+            });
+            if (picked.Count == 0) return;
+            string hint = DonateQr.Set(picked[0].Path.LocalPath);
+            RefreshDonate();
+            MainWindow.Current?.Toast("Đã đổi mã QR đóng góp. Hãy quét thử bằng điện thoại cho chắc." + (hint.Length > 0 ? " " + hint : ""), hint.Length > 0 ? 12 : 8);
+        }
+        catch (Exception ex) { Logger.Error("Chọn ảnh QR đóng góp lỗi", ex); MainWindow.Current?.Toast("Không dùng được ảnh này: " + ex.Message, 10); }
+    }
+
+    async void OnDonateClear(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (MainWindow.Current is { } w && !await PinDialog.AllowAsync(w, "bỏ mã QR đóng góp")) return;
+            DonateQr.Remove();
+            RefreshDonate();
+            MainWindow.Current?.Toast("Đã bỏ ảnh QR đóng góp.");
+        }
+        catch (Exception ex) { Logger.Error("Bỏ ảnh QR đóng góp lỗi", ex); MainWindow.Current?.Toast("Không bỏ được ảnh QR: " + ex.Message, 10); }
+    }
+
+    void OnDonateNoteLost(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            string t = (DonateNote.Text ?? "").Trim();
+            var st = SettingsStore.Load();
+            if (st.DonateNote == t) return;
+            st.DonateNote = t;
+            SettingsStore.Save(st);
+        }
+        catch (Exception ex) { Logger.Error("Lưu dòng chữ QR đóng góp lỗi", ex); }
+    }
+
+    void OnVideoNextChanged(object? s, RoutedEventArgs e)
+    {
+        try { var st = SettingsStore.Load(); st.VideoPlayOnNext = VideoNextChk.IsChecked == true; SettingsStore.Save(st); }
+        catch (Exception ex) { Logger.Error("Lưu cài đặt video lỗi", ex); }
+    }
+
+    void OnOpenProject(object? s, RoutedEventArgs e)
+    {
+        string url = $"https://github.com/{UpdateCheck.Repo}";
+        if (!UpdateCheck.OpenPage(url)) MainWindow.Current?.Toast("Không mở được trình duyệt. Trang dự án: " + url, 14);
+    }
+
+    void OnOpenUpdate(object? s, RoutedEventArgs e)
+    {
+        if (_updRelease == null) return;
+        if (!UpdateCheck.OpenPage(_updRelease.PageUrl))
+            MainWindow.Current?.Toast("Không mở được trình duyệt. Trang tải: " + _updRelease.PageUrl, 14);
+    }
+
+    void OnSkipUpdate(object? s, RoutedEventArgs e)
+    {
+        if (_updRelease == null) return;
+        var st = SettingsStore.Load(); st.SkippedVersion = _updRelease.Tag; SettingsStore.Save(st);
+        UpdSkipBtn.IsVisible = false;
+        MainWindow.Current?.Toast($"Sẽ không nhắc bản {_updRelease.Tag} nữa. Bản mới hơn vẫn được nhắc.", 8);
+    }
+
+    void OnUpdAutoChanged(object? s, RoutedEventArgs e)
+    {
+        var st = SettingsStore.Load(); st.AutoCheckUpdate = UpdAuto.IsChecked == true; SettingsStore.Save(st);
+        MainWindow.Current?.Toast(st.AutoCheckUpdate ? "Sẽ tự kiểm tra bản mới khi mở app (mỗi ngày một lần)" : "Đã tắt tự kiểm tra bản mới", 4);
     }
 
     /// <summary>10.4b: mở hướng dẫn một trang cho người chiếu bằng trình duyệt.</summary>

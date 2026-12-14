@@ -25,6 +25,23 @@ public partial class MainWindow : Window
         if (Program.StartupNotice is { } notice)   // 3.9: vừa khôi phục thư viện ở lần mở này
             DispatcherTimer.RunOnce(() => Toast(notice, 14), TimeSpan.FromSeconds(1));
         DispatcherTimer.RunOnce(() => _ = OfferRecoverAsync(), TimeSpan.FromSeconds(2));   // 13.3
+        if (!Program.SmokeMode) DispatcherTimer.RunOnce(() => _ = AutoUpdateCheckAsync(), TimeSpan.FromSeconds(20));   // 10.2
+    }
+
+    /// <summary>10.2: tự kiểm tra bản mới sau khi mở app 20 giây (tối đa mỗi 20 giờ). Chỉ báo; không tải, không cài. Đang chiếu hoặc livestream thì không kiểm và không báo.</summary>
+    async Task AutoUpdateCheckAsync()
+    {
+        try
+        {
+            var st = SettingsStore.Load();
+            if (!UpdateCheck.ShouldAutoCheck(st.AutoCheckUpdate, st.LastUpdateCheck, DateTime.UtcNow, ServiceState.Active)) return;
+            var r = await UpdateCheck.CheckAsync();
+            st = SettingsStore.Load();   // người dùng có thể đã đổi cài đặt trong lúc chờ mạng
+            if (r.Kind != UpdateCheck.Kind.Error) { st.LastUpdateCheck = DateTime.UtcNow.ToString("o"); SettingsStore.Save(st); }
+            if (UpdateCheck.ShouldNotify(r, st.SkippedVersion, ServiceState.Active))
+                Toast($"Có bản mới {r.Release!.Tag} (đang dùng {UpdateCheck.Current}). Xem ở Cài đặt > Giới thiệu > Kiểm tra bản mới. App không tự cài, hãy cài ngoài giờ lễ.", 14);
+        }
+        catch (Exception ex) { Logger.Error("Tự kiểm tra bản mới lỗi", ex); }
     }
 
     /// <summary>13.3: còn bản làm việc chưa chép về file gốc (app tắt đột ngột lần trước) thì hỏi khôi phục.</summary>

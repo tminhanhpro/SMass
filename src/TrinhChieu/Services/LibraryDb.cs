@@ -937,6 +937,9 @@ public sealed class LibraryDb
             ReadingFetcher.SelfTest(Check);  // 13.6h: bảng readings, gộp với bài nhập tay, tải một ngày từ nguồn
             ReadingImport.SelfTest(Check);   // 13.6i: nhập bài đọc hàng loạt từ file
             BugReport.SelfTest(Check);       // 10.6: gói báo lỗi
+            { string qr = DonateQr.SelfTest(); Check("QR đóng góp (tên, dung lượng, tỉ lệ ảnh)" + (qr.Length > 0 ? ": " + qr : ""), qr.Length == 0); }   // 10.3
+            { string vs = VideoSlide.SelfTest(); Check("Chèn video vào slide .pptx" + (vs.Length > 0 ? ": " + vs : ""), vs.Length == 0); }   // 12.7a
+            { string ps = ServicePackage.SelfTest(); Check("Nhắc dung lượng gói lễ" + (ps.Length > 0 ? ": " + ps : ""), ps.Length == 0); }   // 12.7c
         }
         catch (Exception ex)
         {
