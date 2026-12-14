@@ -71,20 +71,25 @@
               <Button Classes="chip" Content="Mở" Click="OnOpenOrder"/>
               <Button Classes="chip" Content="Xoá" Click="OnDeleteOrder"/>
             </WrapPanel>
-            <TextBlock Classes="caps" Text="MẪU"/>
+            <TextBlock Classes="caps" Text="BỘ LỄ"/>
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Chọn một bộ lễ là có ngay thứ tự lễ của bộ đó. Soạn xong thứ tự mới thì lưu lại thành bộ lễ ở phía dưới."/>
             <WrapPanel x:Name="OrderTemplates"/>
-            <Button Classes="chip" Content="Tạo / sửa cấu trúc…" Click="OnEditStructure" ToolTip.Tip="Thêm, bớt, đổi tên, đổi thứ tự các phần của lễ rồi lưu thành mẫu"/>
+            <Button Classes="chip" Content="Tạo / sửa cấu trúc…" Click="OnEditStructure" ToolTip.Tip="Thêm, bớt, đổi tên, đổi thứ tự các phần của lễ rồi lưu thành bộ lễ"/>
             <Button x:Name="CountdownBtn" Classes="chip" Content="Đếm ngược: tắt" Click="OnCountdownSetup" ToolTip.Tip="Giờ lễ và lời nhắc hiện trên tivi trước lễ"/>
             <StackPanel x:Name="Slots" Spacing="8"/>
             <WrapPanel>
               <ComboBox x:Name="AddPartBox" Width="160" Margin="0,0,8,8"/>
-              <Button Classes="chip" Content="+ Thêm ô" Click="OnAddSlot"/>
+              <Button Classes="chip" Content="+ Thêm ô" Click="OnAddSlot" ToolTip.Tip="Thêm ô của phần đang chọn vào cuối thứ tự lễ"/>
+              <Border x:Name="NewPartDrag" Classes="panel" Padding="10,8" Margin="0,0,8,8" Cursor="Hand"
+                      ToolTip.Tip="Giữ chuột rồi kéo thả vào vị trí muốn chèn trong thứ tự lễ. Các số đầu dòng tự đổi theo cho đúng">
+                <TextBlock Text="⠿ Kéo ô mới vào vị trí"/>
+              </Border>
               <Button Classes="chip" Content="+ Màn hình chính" Click="OnAddScreen" ToolTip.Tip="Thêm trang mở đầu (tên lễ, giáo xứ, ngày) vào đầu thứ tự lễ"/>
             </WrapPanel>
-            <TextBox x:Name="TemplateName" Watermark="Tên mẫu mới"/>
+            <TextBox x:Name="TemplateName" Watermark="Tên bộ lễ mới"/>
             <WrapPanel>
-              <Button Classes="chip" Content="Lưu các ô thành mẫu" Click="OnSaveTemplate"/>
-              <Button x:Name="DeleteTemplateBtn" Classes="chip" Content="Xoá mẫu đang chọn" IsVisible="False" Click="OnDeleteTemplate"/>
+              <Button Classes="chip" Content="Lưu thành bộ lễ" Click="OnSaveTemplate" ToolTip.Tip="Lưu thứ tự các ô hiện tại thành một bộ lễ. Lần sau chỉ cần chọn bộ lễ là có thứ tự lễ này"/>
+              <Button x:Name="DeleteTemplateBtn" Classes="chip" Content="Xoá bộ lễ đang chọn" IsVisible="False" Click="OnDeleteTemplate"/>
             </WrapPanel>
             <Button Classes="chip active" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                     Content="Ghép thành một lần chiếu" Tag="Giai đoạn 4.3" Click="OnStub"/>

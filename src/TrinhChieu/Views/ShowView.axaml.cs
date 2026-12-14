@@ -266,7 +266,7 @@ public partial class ShowView : UserControl
         Preview.Text = _slides[_sel].Text;
         // đang chờ xuất lại ảnh sau khi sửa chữ: không chồng ảnh cũ lên chữ mới
         if (_ghost != null && _spot != (_item, _sel)) { _overlay.Children.Remove(_ghost); _ghost = null; }
-        if (_ghost == null) Preview.ImagePath = _slides[_sel].Image;
+        if (_ghost == null) Preview.ImagePath = _inline != null && _inlineBg != null && _spot == (_item, _sel) ? _inlineBg : _slides[_sel].Image;
         // GO: màn chiếu theo slide đang chọn. EDIT: giữ nguyên slide cuối cùng đã chiếu, dù đổi slide, đổi bài hay nạp lại file.
         if (_go || _liveSlide == null)
         {
@@ -320,9 +320,10 @@ public partial class ShowView : UserControl
     void SetMode(bool go)
     {
         _go = go;
-        if (!go && _inline == null) _autoSpot = (-1, -1);   // vào EDIT thì trang đang xem tự mở ô sửa
+        if (_inline == null) _autoSpot = (-1, -1);   // đổi chế độ thì trang đang xem tự mở lại ô sửa (GO cũng có con trỏ chờ sẵn)
         if (go) _live = _sel;
-        GoBtn.Classes.Set("goon", go);
+        GoBtn.Classes.Set("goon", go);      // đang chiếu: đỏ
+        GoBtn.Classes.Set("gooff", !go);    // đang EDIT: xanh lá
         EditBtn.Classes.Set("editon", !go);
         GoLabel.Text = go ? "GO · đang chiếu" : "GO · đưa bản mới lên";
         RefreshAll();
@@ -363,6 +364,9 @@ public partial class ShowView : UserControl
         await LoadDeckAsync(path, 0);
     }
 
+    /// <summary>File .ppt/.pps/.ppsx không sửa chữ được: chuyển một lần sang .pptx cạnh file gốc (xem DeckConvert).</summary>
+    static Task<string> EnsurePptxAsync(string path) => DeckConvert.EnsurePptxAsync(path, (m, sec) => MainWindow.Current?.Toast(m, sec));
+
     /// <summary>Đọc lại file pptx (xuất ảnh từng slide) và thay vào bài đang chọn, giữ nguyên vị trí slide nếu còn.</summary>
     async Task LoadDeckAsync(string path, int slide)
     {
@@ -371,6 +375,7 @@ public partial class ShowView : UserControl
         MainWindow.Current?.Toast("Đang đọc file, vài giây...");
         try
         {
+            path = await EnsurePptxAsync(path);   // .ppt/.pps cũ: chuyển thành .pptx cạnh file gốc để sửa chữ được
             string dir = Path.Combine(Path.GetTempPath(), "SMass", "slides", Guid.NewGuid().ToString("N"));
             var stamp = StampOf(path);
             var r = await ppt.ExportSlidesAsync(path, dir);
@@ -545,7 +550,12 @@ public partial class ShowView : UserControl
 
     void OnKeys(object? s, KeyEventArgs e)
     {
-        if (_inline != null) return;   // đang gõ chữ: phím thuộc về ô chữ
+        if (_inline != null)
+        {
+            // GO + ô sửa mới chỉ chờ (chưa gõ gì): phím chiếu vẫn điều khiển slide. Gõ chữ khác hoặc bấm chuột vào chữ thì thành sửa.
+            if (_go && _inlineArmed && !_confirmEnd && IsGoShortcut(e)) { OnGoKeys(e); e.Handled = true; }
+            return;   // còn lại: phím thuộc về ô chữ
+        }
         if (e.Key == Key.F1 && !_confirmEnd && MainWindow.Current is { } owner) { e.Handled = true; new KeysDialog().ShowDialog(owner); return; }
         if (e.Key == Key.F5 && !_go && !_confirmEnd) { e.Handled = true; OnGo(this, new RoutedEventArgs()); return; }
         if (_confirmEnd)

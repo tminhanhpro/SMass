@@ -53,7 +53,12 @@
       <!-- Thứ tự lễ -->
       <Border Classes="panel" Grid.Column="0" Margin="0,0,10,0">
         <Grid RowDefinitions="Auto,*,Auto">
-          <TextBlock Classes="caps" Text="THỨ TỰ LỄ" Margin="0,0,0,8"/>
+          <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+            <TextBlock Classes="caps" Text="THỨ TỰ LỄ" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="chip" Content="Bộ lễ ▾" Padding="8,3" FontSize="12" Click="OnOrderSets"
+                    ToolTip.Tip="Chọn một bộ lễ đã lưu là có ngay thứ tự lễ. Thêm ô mới và kéo vào vị trí ở màn Thư viện, rồi lưu thành bộ lễ"
+                    AutomationProperties.Name="Chọn bộ lễ"/>
+          </Grid>
           <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="8">
               <StackPanel x:Name="OrderList" Spacing="8"/>

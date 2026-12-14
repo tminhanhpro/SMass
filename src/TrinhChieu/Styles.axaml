@@ -141,15 +141,31 @@
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
   </Style>
-  <!-- EDIT / GO đang bật: nền trắng khi giao diện tối, xanh đậm khi giao diện sáng (BigBtnBrush đặt ở ThemeService), giữ nguyên khi bấm/rê chuột -->
-  <Style Selector="Button.goon /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.editon /template/ ContentPresenter#PART_ContentPresenter, Button.editon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.editon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <!-- EDIT: tắt = nền chip (tối ở giao diện tối, trắng ở giao diện sáng); bật = trắng (tối) hoặc xanh đậm tối (sáng). BigBtnBrush đặt ở ThemeService. Giữ nguyên khi bấm/rê chuột -->
+  <Style Selector="Button.editon /template/ ContentPresenter#PART_ContentPresenter, Button.editon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.editon:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource BigBtnBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource BigBtnTextBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BigBtnBrush}"/>
     <Setter Property="BorderThickness" Value="3"/>
   </Style>
-  <Style Selector="Button.goon, Button.editon">
+  <Style Selector="Button.editon">
     <Setter Property="Foreground" Value="{DynamicResource BigBtnTextBrush}"/>
+  </Style>
+  <!-- GO: xanh lá khi tắt (đang EDIT, bấm để đưa bản mới lên), đỏ khi bật (đang chiếu), cả hai giao diện -->
+  <Style Selector="Button.gooff /template/ ContentPresenter#PART_ContentPresenter, Button.gooff:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.gooff:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GoOffBrush}"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource GoOffBrush}"/>
+    <Setter Property="BorderThickness" Value="3"/>
+  </Style>
+  <Style Selector="Button.goon /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.goon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GoOnBrush}"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource GoOnBrush}"/>
+    <Setter Property="BorderThickness" Value="3"/>
+  </Style>
+  <Style Selector="Button.gooff, Button.goon">
+    <Setter Property="Foreground" Value="White"/>
   </Style>
 
   <Style Selector="WrapPanel > Button.chip, WrapPanel > ToggleButton.chip">

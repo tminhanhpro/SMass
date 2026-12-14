@@ -53,6 +53,15 @@ public static class SlideEditor
         return Paragraphs(Load(z, SlidePart(z, slideId))).Select((p, i) => new Line(i, TextOf(p), IsOldFont(p))).ToList();
     }
 
+    /// <summary>Mã SlideID các slide theo thứ tự trong file (không cần PowerPoint).</summary>
+    public static List<int> SlideIds(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var z = new ZipArchive(fs, ZipArchiveMode.Read);
+        return Load(z, "ppt/presentation.xml").Descendants(P + "sldId")
+            .Select(x => int.TryParse((string?)x.Attribute("id"), out var v) ? v : -1).Where(v => v >= 0).ToList();
+    }
+
     public static double Aspect(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);

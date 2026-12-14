@@ -186,6 +186,15 @@ public sealed class OrderStore
         return i;
     }
 
+    /// <summary>Ô mà "+ Vào lễ" sẽ tự chọn (cùng thứ tự ưu tiên như Add); -1 nếu không còn ô trống phù hợp. Dùng để đánh dấu gợi ý khi hỏi người dùng chọn ô.</summary>
+    public static int SuggestSlot(ServiceOrder o, string filterPart, IReadOnlyList<string> songParts)
+    {
+        int i = o.Slots.FindIndex(s => s.Empty && !s.Off && s.Part == filterPart);
+        if (i < 0) i = o.Slots.FindIndex(s => s.Empty && !s.Off && songParts.Contains(s.Part));
+        if (i < 0) i = o.Slots.FindIndex(s => s.Empty && !s.Off);
+        return i;
+    }
+
     public static void Assign(OrderSlot slot, long songId, string title, string path) { slot.SongId = songId; slot.Title = title; slot.Path = path; if (title.Length > 0) slot.Off = false; }
 
     /// <summary>12.1: thứ tự lễ đưa lên màn chiếu, bỏ các phần đang tắt. Không đổi bản đang soạn.</summary>

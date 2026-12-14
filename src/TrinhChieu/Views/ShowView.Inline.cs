@@ -29,6 +29,9 @@ public partial class ShowView
     string _inlinePath = "";
     int _inlineSlide;
     bool _inlineWrote;
+    bool _armNext;                       // lần mở ô sửa kế tiếp là tự mở (chưa ai bấm vào chữ)
+    bool _inlineArmed;                   // ô sửa đang chờ ở chế độ GO: phím chiếu (mũi tên, Space, B, W...) vẫn điều khiển slide, tới khi gõ chữ thật hoặc bấm chuột vào chữ
+    string? _inlineBg;                   // ảnh nền đã bỏ chữ của slide đang sửa (null = khung sửa thường)
 
     void InitInline()
     {
@@ -48,7 +51,9 @@ public partial class ShowView
     /// <summary>Gọi sau mỗi lần đổi trang: đang EDIT và trang chưa mở ô sửa thì hẹn mở ô sửa.</summary>
     void ScheduleAutoInline()
     {
-        if (_go || _inline != null || _autoSpot == (_item, _sel)) return;
+        // đổi trang bằng điện thoại hoặc phím chiếu trong lúc ô sửa còn chờ: bỏ ô của trang cũ rồi mở ô cho trang mới
+        if (_inline != null && _spot != (_item, _sel)) CloseInline();
+        if (_inline != null || _autoSpot == (_item, _sel)) return;
         _autoTimer.Stop();
         _autoTimer.Start();
     }
@@ -57,7 +62,7 @@ public partial class ShowView
     void AutoOpenInline()
     {
         _autoTimer.Stop();
-        if (_go || _inline != null || !IsEffectivelyVisible || _sel < 0) return;
+        if (_inline != null || _confirmEnd || _rehearsing || !IsEffectivelyVisible || _sel < 0) return;   // tập dượt: không mở ô sửa (tránh lỡ tay ghi vào file thật)
         if (_opening) { _autoTimer.Start(); return; }   // còn đang nạp ảnh sau lần sửa trước: chờ xong rồi mở
         if (_autoSpot == (_item, _sel)) return;
         if (!_deckPath.TryGetValue(_item, out var path) || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)
@@ -72,6 +77,7 @@ public partial class ShowView
         }
         catch (Exception ex) { Logger.Error("Tìm khối chữ để tự mở ô sửa lỗi", ex); }
         _autoSpot = (_item, _sel);
+        _armNext = true;
         OpenInline(default, (fx, fy));
     }
 
@@ -114,6 +120,8 @@ public partial class ShowView
 
     async void OpenInline(Point at, (double X, double Y)? frac = null)
     {
+        bool armed = _armNext;   // tự mở (chưa bấm chuột vào chữ) thì ở GO vẫn giữ phím chiếu
+        _armNext = false;
         if (_inline != null || _opening || !_deckPath.TryGetValue(_item, out var path)
             || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase) || !_deckIds.ContainsKey(_item)) return;
         _opening = true;
@@ -150,8 +158,10 @@ public partial class ShowView
             panel ??= BuildPanel(path, id, fx, fy, ox, oy, sw, sh);
             if (panel == null) return;
 
-            if (_go) SetMode(false);   // màn chiếu đứng hình khi sửa
-            if (onSlide) Preview.ImagePath = view!.Background;
+            // GO: ô sửa chỉ chờ sẵn, màn chiếu vẫn chạy. Chữ đầu tiên gõ vào mới chuyển sang EDIT (đứng hình), xem Wire.
+            _inlineBg = onSlide ? view!.Background : null;
+            if (onSlide) Preview.ImagePath = _inlineBg;
+            _inlineArmed = armed;
             _inline = panel;
             _autoSpot = (_item, _sel);
             _overlay.Children.Add(panel);
@@ -242,9 +252,11 @@ public partial class ShowView
         box.TextChanged += (_, _) =>
         {
             if (Clean(f) == f.Saved) return;
+            if (_go) EnterEditByTyping();   // vừa gõ chữ: nút EDIT bật, màn chiếu đứng hình
             Show("Đang lưu…");
             _saveTimer.Stop(); _saveTimer.Start();
         };
+        box.AddHandler(PointerPressedEvent, (_, _) => _inlineArmed = false, RoutingStrategies.Tunnel);   // bấm chuột vào chữ = muốn sửa: mọi phím là gõ chữ
         box.LostFocus += (_, _) => SaveInline();
         box.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -254,6 +266,24 @@ public partial class ShowView
             else if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { e.Handled = true; CloseInline(); }
         }, RoutingStrategies.Tunnel);
         _fields.Add(f);
+    }
+
+    /// <summary>Đang GO mà gõ chữ vào ô sửa: chuyển sang EDIT, màn chiếu giữ nguyên slide đang chiếu (đứng hình).</summary>
+    void EnterEditByTyping()
+    {
+        _inlineArmed = false;
+        SetMode(false);
+        MainWindow.Current?.Toast("EDIT: màn chiếu đứng hình. Sửa xong bấm GO để đưa bản mới lên", 6);
+    }
+
+    /// <summary>Phím chiếu còn có tác dụng khi ô sửa chỉ đang chờ ở GO (chưa gõ chữ, chưa bấm chuột vào chữ).</summary>
+    static bool IsGoShortcut(KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None) return false;
+        if (e.Key == RefrainKeys.Refrain) return true;
+        bool digit = (e.Key >= Key.D0 && e.Key <= Key.D9) || (e.Key >= Key.NumPad0 && e.Key <= Key.NumPad9);
+        return digit || e.Key is Key.Right or Key.Left or Key.Up or Key.Down or Key.PageDown or Key.PageUp or Key.Home or Key.End
+            or Key.Space or Key.Enter or Key.Back or Key.N or Key.P or Key.B or Key.W or Key.E or Key.OemPeriod or Key.OemComma or Key.Escape;
     }
 
     /// <summary>Đã chuyển sang trang khác trong lúc chờ ảnh mới thì bỏ ô chữ cũ ngay.</summary>
@@ -296,6 +326,8 @@ public partial class ShowView
     {
         if (_inline is not { } panel || !SaveInline()) return;   // lưu lỗi thì giữ ô, không mất chữ
         _inline = null;
+        _inlineArmed = false;
+        _inlineBg = null;
         _fields.Clear();
         _saveState.IsVisible = false;
         var (item, sel) = _spot;

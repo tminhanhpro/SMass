@@ -105,6 +105,33 @@ public partial class ShowView
         catch (Exception ex) { Logger.Error("Hiện danh sách lễ lỗi", ex); }
     }
 
+    /// <summary>Nút "Bộ lễ ▾" ở cột Thứ tự lễ: chọn bộ lễ để lên thứ tự lễ ngay (bài đã chọn được giữ ở ô cùng tên).</summary>
+    void OnOrderSets(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (MainWindow.Current is not { } w || s is not Control anchor) return;
+            var menu = new MenuFlyout();
+            foreach (var t in OrderStore.Instance.Templates())
+            {
+                string name = t.Name;
+                var item = new MenuItem { Header = name + (t.BuiltIn ? "" : "  · bộ lễ của tôi") + $"  ({t.Parts.Length} phần)" };
+                item.Click += async (_, _) =>
+                {
+                    try { await w.UseOrderTemplateAsync(name); }
+                    catch (Exception ex) { Logger.Error("Chọn bộ lễ ở màn chiếu lỗi", ex); w.Toast("Không đổi được bộ lễ: " + ex.Message); }
+                };
+                menu.Items.Add(item);
+            }
+            menu.Items.Add(new Separator());
+            var lib = new MenuItem { Header = "Thêm ô, kéo vào vị trí, lưu bộ lễ mới… (mở Thư viện)" };
+            lib.Click += (_, _) => w.Navigate("lib");
+            menu.Items.Add(lib);
+            menu.ShowAt(anchor);
+        }
+        catch (Exception ex) { Logger.Error("Hiện danh sách bộ lễ lỗi", ex); }
+    }
+
     void OnOrderMore(object? s, RoutedEventArgs e)
     {
         try { if (s is Control c) MainWindow.Current?.ShowMoreMenu(c); }

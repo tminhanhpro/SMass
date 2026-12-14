@@ -44,6 +44,14 @@ public partial class LibraryView : UserControl
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
+        // kéo "ô mới" vào vị trí trong thứ tự lễ: thả lên ô nào thì chèn ngay trước ô đó, thả ở vạch cuối thì thêm cuối
+        NewPartDrag.PointerPressed += async (_, e) =>
+        {
+            if (!e.GetCurrentPoint(NewPartDrag).Properties.IsLeftButtonPressed) return;
+            var data = new DataObject();
+            data.Set(PartDrag, AddPartBox.SelectedItem as string ?? "Khác");
+            await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
+        };
     }
 
     // ---------- 3.2: nhập file / thư mục ----------
@@ -575,14 +583,14 @@ public partial class LibraryView : UserControl
         preview.Content = "Xem trước";
         preview.Click += async (_, _) =>
         {
-            try { if (TopOf() is Window top && await SongPreviewDialog.ShowAsync(top, song)) AddToOrder(song); }
+            try { if (TopOf() is Window top && await SongPreviewDialog.ShowAsync(top, song)) ChooseSlotFor(song, preview); }
             catch (Exception ex) { Logger.Error("Xem trước bài lỗi", ex); MainWindow.Current?.Toast("Không xem trước được: " + ex.Message); }
         };
         ToolTip.SetTip(preview, "Xem lời của bài (đọc từ file)");
         var add = new Button();
         add.Classes.Add("chip");
         add.Content = "+ Vào lễ";
-        add.Click += (_, _) => AddToOrder(song);
+        add.Click += (_, _) => ChooseSlotFor(song, add);
         var buttons = new WrapPanel();
         buttons.Children.Add(preview);
         buttons.Children.Add(add);
@@ -846,7 +854,7 @@ public partial class LibraryView : UserControl
 
     static string FileOf(SongRow s) => s.Files.Length > 0 ? s.Files[0].Path : "";
 
-    const string SongDrag = "smass-song", SlotDrag = "smass-slot";
+    const string SongDrag = "smass-song", SlotDrag = "smass-slot", PartDrag = "smass-part";
 
     string _lastAutoName = "";
 
@@ -1108,14 +1116,15 @@ public partial class LibraryView : UserControl
         DragDrop.SetAllowDrop(g, true);
         g.AddHandler(DragDrop.DragOverEvent, (object? _, DragEventArgs e) =>
         {
-            if (!e.Data.Contains(SongDrag) && !e.Data.Contains(SlotDrag)) return;
-            e.DragEffects = e.Data.Contains(SongDrag) ? DragDropEffects.Copy : DragDropEffects.Move;
+            if (!e.Data.Contains(SongDrag) && !e.Data.Contains(SlotDrag) && !e.Data.Contains(PartDrag)) return;
+            e.DragEffects = e.Data.Contains(SongDrag) || e.Data.Contains(PartDrag) ? DragDropEffects.Copy : DragDropEffects.Move;
             e.Handled = true;
         });
         g.AddHandler(DragDrop.DropEvent, (object? _, DragEventArgs e) =>
         {
             if (e.Data.Get(SongDrag) is SongRow song) { OrderStore.Assign(_order.Slots[i], song.Id, song.Title, FileOf(song)); GuideDialog.Mark(GuideDialog.StepAddSong); }
             else if (e.Data.Get(SlotDrag) is OrderSlot from) OrderStore.Move(_order, _order.Slots.IndexOf(from), i);
+            else if (e.Data.Get(PartDrag) is string part) _order.Slots.Insert(Math.Clamp(i, 0, _order.Slots.Count), new OrderSlot { Part = part });   // ô mới chèn trước ô này, số các ô sau tự dồn
             else return;
             e.Handled = true;
             OrderChanged();
@@ -1197,6 +1206,56 @@ public partial class LibraryView : UserControl
         if (MainWindow.Current is { } win) await win.ShowOrderAsync(_order);
     }
 
+    /// <summary>Thứ tự lễ đang soạn (để màn chiếu nạp lại sau khi đổi bộ lễ).</summary>
+    public ServiceOrder CurrentOrder => _order;
+
+    /// <summary>Chọn một bộ lễ (mẫu) cho lễ đang soạn: thứ tự các phần đổi theo bộ lễ, bài đã chọn được giữ ở ô cùng tên. false = không thấy bộ lễ.</summary>
+    public bool UseTemplate(string name)
+    {
+        var t = OrderStore.Instance.Templates().FirstOrDefault(x => x.Name == name);
+        if (t == null) return false;
+        _order = OrderStore.Apply(t, _order);
+        OrderChanged();
+        GuideDialog.Mark(GuideDialog.StepType);
+        return true;
+    }
+
+    /// <summary>"+ Vào lễ": hiện danh sách các phần của thứ tự lễ (có số thứ tự) để chọn cho bài vào phần nào. Ô gợi ý có dấu ★.</summary>
+    void ChooseSlotFor(SongRow song, Control anchor)
+    {
+        var menu = new MenuFlyout();
+        menu.Items.Add(new MenuItem { Header = $"Cho \"{song.Title}\" vào phần nào?", IsEnabled = false });
+        int suggest = OrderStore.SuggestSlot(_order, _part, song.Parts);
+        for (int i = 0; i < _order.Slots.Count; i++)
+        {
+            int idx = i;
+            var sl = _order.Slots[i];
+            string head = $"{i + 1}. {sl.Part}" + (sl.Off ? " (đang tắt)" : "")
+                + (sl.Empty ? "  · trống" : "  · đang có: " + sl.Title + " (sẽ thay)") + (i == suggest ? "  ★ gợi ý" : "");
+            var item = new MenuItem { Header = head };
+            item.Click += (_, _) => PutIntoSlot(song, idx);
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        var more = new MenuItem { Header = "+ Thêm phần mới ở cuối rồi cho vào" };
+        more.Click += (_, _) =>
+        {
+            _order.Slots.Add(new OrderSlot { Part = song.Parts.FirstOrDefault() ?? "Khác" });
+            PutIntoSlot(song, _order.Slots.Count - 1);
+        };
+        menu.Items.Add(more);
+        menu.ShowAt(anchor);
+    }
+
+    void PutIntoSlot(SongRow song, int idx)
+    {
+        if (idx < 0 || idx >= _order.Slots.Count) return;
+        OrderStore.Assign(_order.Slots[idx], song.Id, song.Title, FileOf(song));
+        OrderChanged();
+        GuideDialog.Mark(GuideDialog.StepAddSong);
+        MainWindow.Current?.Toast($"Đã cho \"{song.Title}\" vào phần {idx + 1}. {_order.Slots[idx].Part}");
+    }
+
     void AddToOrder(SongRow song)
     {
         OrderStore.Add(_order, song.Id, song.Title, FileOf(song), _part, song.Parts);
@@ -1223,6 +1282,31 @@ public partial class LibraryView : UserControl
         CountdownBtn.Content = _order.CountdownTime.Length > 0 ? "Đếm ngược: " + _order.CountdownTime : "Đếm ngược: tắt";
         Slots.Children.Clear();
         for (int i = 0; i < _order.Slots.Count; i++) Slots.Children.Add(MakeSlot(i));
+        Slots.Children.Add(MakeEndZone());
+    }
+
+    /// <summary>Vạch cuối danh sách ô: thả ô mới hoặc một ô đang có vào đây để đưa xuống cuối thứ tự lễ.</summary>
+    Border MakeEndZone()
+    {
+        var hint = new TextBlock { Text = "▼ Thả vào đây để đưa xuống cuối", FontSize = 12, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        hint.Classes.Add("muted");
+        var zone = new Border { Padding = new Thickness(6), Background = Brushes.Transparent, Child = hint };
+        DragDrop.SetAllowDrop(zone, true);
+        zone.AddHandler(DragDrop.DragOverEvent, (object? _, DragEventArgs e) =>
+        {
+            if (!e.Data.Contains(SlotDrag) && !e.Data.Contains(PartDrag)) return;
+            e.DragEffects = e.Data.Contains(PartDrag) ? DragDropEffects.Copy : DragDropEffects.Move;
+            e.Handled = true;
+        });
+        zone.AddHandler(DragDrop.DropEvent, (object? _, DragEventArgs e) =>
+        {
+            if (e.Data.Get(SlotDrag) is OrderSlot from) OrderStore.Move(_order, _order.Slots.IndexOf(from), _order.Slots.Count);
+            else if (e.Data.Get(PartDrag) is string part) _order.Slots.Add(new OrderSlot { Part = part });
+            else return;
+            e.Handled = true;
+            OrderChanged();
+        });
+        return zone;
     }
 
     void BuildOrderTemplates()
@@ -1253,7 +1337,7 @@ public partial class LibraryView : UserControl
     {
         var slot = _order.Slots[i];
         string kind = OrderStore.KindOf(slot.Part);   // 12.1b: ghi loại phần khi không phải bài hát
-        var name = new TextBlock { Text = slot.Part.ToUpperInvariant() + (kind == OrderStore.KindSong ? "" : " · " + kind.ToUpperInvariant()) + (slot.Off ? " · ĐANG TẮT" : "") };
+        var name = new TextBlock { Text = $"{i + 1}. " + slot.Part.ToUpperInvariant() + (kind == OrderStore.KindSong ? "" : " · " + kind.ToUpperInvariant()) + (slot.Off ? " · ĐANG TẮT" : "") };
         name.Classes.Add("caps");
         var content = new TextBlock { Text = slot.Empty ? "Ô trống" : slot.Title, TextWrapping = TextWrapping.Wrap };
         if (slot.Empty) content.Classes.Add("muted");
@@ -1565,13 +1649,14 @@ public partial class LibraryView : UserControl
         try
         {
             string name = (TemplateName.Text ?? "").Trim();
+            if (name.Length == 0) { MainWindow.Current?.Toast("Hãy gõ tên bộ lễ vào ô \"Tên bộ lễ mới\" rồi bấm Lưu thành bộ lễ"); return; }
             OrderStore.Instance.SaveTemplate(name, _order.Slots.Select(x => x.Part));
             _order.Template = name;
             TemplateName.Text = "";
             OrderChanged();
-            MainWindow.Current?.Toast("Đã lưu mẫu " + name);
+            MainWindow.Current?.Toast("Đã lưu bộ lễ " + name + ". Lần sau chỉ cần chọn bộ lễ này là có thứ tự lễ");
         }
-        catch (Exception ex) { MainWindow.Current?.Toast("Không lưu được mẫu: " + ex.Message); }
+        catch (Exception ex) { MainWindow.Current?.Toast("Không lưu được bộ lễ: " + ex.Message); }
     }
 
     /// <summary>12.1c: hộp tạo/sửa cấu trúc. Đang chọn mẫu tự tạo thì sửa chính nó; đang chọn mẫu có sẵn thì lấy các phần của nó làm điểm bắt đầu, phải đặt tên mới.

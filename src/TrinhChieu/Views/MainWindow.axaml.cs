@@ -139,6 +139,14 @@ public partial class MainWindow : Window
     public void NewOrder() => _lib.NewOrderFromBar();
     public void OpenOrder(string name) { _lib.OpenOrderByName(name); _show.RefreshOrderBar(); }
     public IReadOnlyList<string> SavedOrderNames() => _lib.SavedOrderNames();
+
+    /// <summary>Chọn bộ lễ ở màn chiếu: thứ tự lễ đổi theo bộ lễ rồi nạp lại lên màn chiếu (bài đã chọn được giữ).</summary>
+    public async Task UseOrderTemplateAsync(string name)
+    {
+        if (!_lib.UseTemplate(name)) { Toast("Không thấy bộ lễ này"); return; }
+        _show.RefreshOrderBar();
+        await _show.LoadOrderAsync(_lib.CurrentOrder);
+    }
     public void ShowMoreMenu(Control anchor) => _lib.ShowMoreMenu(anchor);
 
     readonly HashSet<Control> _flashing = new();

@@ -322,6 +322,15 @@ Nguồn: yêu cầu của chủ dự án ngày 14/12/2026 khi dùng bản bướ
   - Mọi thứ chạy offline; ngày giờ lấy từ đồng hồ máy, có ô sửa ngày thủ công nếu đồng hồ máy sai.
   - Nghiệm thu: chọn một Chúa nhật, một lễ trọng, một ngày thường, một lễ nhớ; so với lịch của giáo phận, đúng tên, màu, bậc lễ; "Soạn lễ cho ngày này" tạo đúng cấu trúc.
 
+- [ ] 13.7 Sửa lỗi theo phản hồi 15/12/2026 (bản `sua-loi`).
+  - Xem trước: chọn slide nào thì con trỏ nhấp nháy sẵn trong chữ slide đó, **cả khi đang GO**. Ở GO, ô sửa chỉ chờ: mũi tên, Space, Enter, B, W, N, P, D, E, dấu chấm, dấu phẩy, số và Esc vẫn là phím chiếu; gõ chữ khác (hoặc bấm chuột vào chữ, hoặc dán) thì nút EDIT bật, màn chiếu đứng hình ở slide đang chiếu. Tập dượt thì không tự mở ô sửa.
+  - File .ppt, .pps cũ và .ppsx: tự chuyển một lần sang .pptx cùng tên cạnh file gốc (file gốc giữ nguyên; cạnh file không ghi được thì vào `%AppData%\TrinhChieu\converted`) để sửa chữ được. Cần PowerPoint để chuyển.
+  - Màu nút lớn: giao diện tối: EDIT tối khi tắt, trắng khi bật; GO xanh lá khi tắt, đỏ khi bật. Giao diện sáng: EDIT trắng khi tắt, xanh đậm tối khi bật; GO xanh lá khi tắt, đỏ khi bật.
+  - Bộ lễ (mẫu lễ) ở Thư viện: mỗi ô có số thứ tự đầu dòng, tự đổi khi kéo thả, đổi vị trí hay xoá. Kéo ô mới ("Kéo ô mới vào vị trí") thả lên ô nào thì chèn trước ô đó, thả ở vạch cuối thì thêm cuối. "Lưu thành bộ lễ" lưu thứ tự các phần; lần sau chỉ chọn bộ lễ là lên thứ tự lễ (cả ở nút "Bộ lễ ▾" trên cột Thứ tự lễ của màn chiếu, bài đã chọn giữ ở ô cùng tên).
+  - Xem trước trong Thư viện: hiện từng slide (ảnh và chữ), sửa chữ trực tiếp, tự lưu sau 1 giây, sao lưu một lần trước khi sửa.
+  - Nút "+ Vào lễ": hiện danh sách các phần của thứ tự lễ (có số, ô trống, ô gợi ý ★) để chọn cho bài vào phần nào.
+  - Chưa làm (để Giai đoạn 3): kéo bài sang khung bên phải rồi "Ghép thành một lần chiếu".
+
 **Nghiệm thu Giai đoạn 13:** (1) sửa một lỗi chính tả bằng nhấn đúp trên xem trước, thấy đã lưu mà không mở PowerPoint, rồi GO ra tivi; (2) sửa trong PowerPoint, bấm Lưu và GO, file gốc đổi, còn đủ 3 bản cũ, không báo "file đang được dùng"; (3) hàng nút biểu tượng: Mở file .pptx ở đầu, rê chuột nào cũng ra chú thích đủ ý, không nút nào tràn ở màn 1366×768; (4) điện thoại điều khiển được các mục đã chọn ở 13.4; (5) bộ font hiện đúng dấu trên máy nhà thờ; (6) lịch phụng vụ đúng với lịch giáo phận.
 
 ## 4. Câu lệnh mở đầu cho Claude Code

@@ -53,6 +53,9 @@ public interface IPowerPointService
 
     /// <summary>Xuất lại ảnh của đúng một slide (nhanh hơn xuất cả bài).</summary>
     Task<bool> ExportSlideAsync(string pptxPath, int slideId, string outPng, int width = 1280);
+
+    /// <summary>Chuyển file .ppt/.pps cũ (hoặc .ppsx) thành .pptx để sửa chữ được. File gốc giữ nguyên; destPptx chưa có thì mới tạo.</summary>
+    Task<SimpleResult> ConvertToPptxAsync(string srcPath, string destPptx);
 }
 
 public sealed class PowerPointService : IPowerPointService
@@ -163,6 +166,20 @@ public sealed class PowerPointService : IPowerPointService
         }
         finally { try { Marshal.FinalReleaseComObject(app); } catch { } }
     }
+
+    public Task<SimpleResult> ConvertToPptxAsync(string srcPath, string destPptx) =>
+        RunSta(() => !OperatingSystem.IsWindows() ? new SimpleResult(false, "Chỉ chuyển được file PowerPoint trên Windows") : WithCopy(srcPath, pres =>
+        {
+            string tmp = destPptx + ".tmp-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".pptx";
+            try
+            {
+                pres.SaveCopyAs(tmp, 24);   // ppSaveAsOpenXMLPresentation
+                File.Move(tmp, destPptx, false);
+                Logger.Info($"Đã chuyển {srcPath} thành {destPptx}");
+                return new SimpleResult(true, "Đã chuyển");
+            }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
+        }), new SimpleResult(false, "Không chuyển được file sang .pptx"), "Chuyển .ppt sang .pptx");
 
     public Task<bool> ExportSlideAsync(string pptxPath, int slideId, string outPng, int width = 1280) =>
         RunSta(() => OperatingSystem.IsWindows() && WithCopy(pptxPath, pres =>
