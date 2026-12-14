@@ -24,7 +24,7 @@ public sealed class TickerDialog : Window
         var text = new TextBox { Text = Message, Watermark = "Nội dung thông báo", FontSize = 18 };
         var speed = new Slider { Minimum = 40, Maximum = 300, Value = Speed };
         var size = new Slider { Minimum = 20, Maximum = 90, Value = FontPx };
-        var on = new CheckBox { Content = "BẬT chữ chạy trên tivi", IsChecked = On, FontSize = 18 };
+        var on = new CheckBox { Content = "BẬT chữ chạy trên tivi", IsChecked = true, FontSize = 18 };
         var save = new Button { Content = "ÁP DỤNG", FontSize = 18, FontWeight = FontWeight.Bold, Padding = new Thickness(30, 12) };
         save.Click += (_, _) =>
         {

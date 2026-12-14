@@ -37,7 +37,28 @@ public sealed class SongPreviewDialog : Window
         Grid.SetRow(top, 0); Grid.SetRow(text, 1); Grid.SetRow(bar, 2);
         root.Children.Add(top); root.Children.Add(text); root.Children.Add(bar);
         Content = root;
+        _root = root; _box = text; _info = info;
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(false); };
+    }
+
+    Grid? _root; Control? _box; TextBlock? _info;
+
+    /// <summary>File .ppt cũ: hiện ảnh các trang thay cho ô chữ đen.</summary>
+    async Task LoadImagesAsync(string path)
+    {
+        try
+        {
+            _info!.Text = "Đang nhờ PowerPoint tạo ảnh các trang...";
+            var images = await Thumbs.SlidesAsync(path);
+            if (images.Length == 0) { _info.Text = "Không tạo được ảnh. Máy cần có PowerPoint."; return; }
+            var list = new StackPanel { Spacing = 8 };
+            foreach (var i in images) list.Children.Add(new Image { Source = new Avalonia.Media.Imaging.Bitmap(i) });
+            var scroll = new ScrollViewer { Content = list };
+            Grid.SetRow(scroll, 1);
+            _root!.Children.Remove(_box!); _root.Children.Add(scroll);
+            _info.Text = $"{images.Length} trang.";
+        }
+        catch (Exception ex) { Logger.Error("Xem trước bằng ảnh lỗi", ex); _info!.Text = "Không tạo được ảnh xem trước."; }
     }
 
     /// <summary>Đọc lời ở nền rồi mở hộp. Trả về true nếu người dùng bấm "+ Vào lễ".</summary>
@@ -58,6 +79,8 @@ public sealed class SongPreviewDialog : Window
                 _ => "Không đọc được file (hỏng hoặc không phải .pptx, .ppsx).",
             };
         }
-        return await new SongPreviewDialog(song, body, note).ShowDialog<bool>(owner);
+        var dlg = new SongPreviewDialog(song, body, note);
+        if (path.Length > 0 && File.Exists(path) && !DeckKind.IsOpenXml(path)) _ = dlg.LoadImagesAsync(path);
+        return await dlg.ShowDialog<bool>(owner);
     }
 }

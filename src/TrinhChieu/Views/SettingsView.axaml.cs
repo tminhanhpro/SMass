@@ -13,8 +13,8 @@ namespace TrinhChieu.Views;
 
 public partial class SettingsView : UserControl
 {
-    static readonly string[] TabNames = { "Giao diện", "Màn xuất", "Livestream", "Thư viện chung", "Giới thiệu" };
-    static readonly int[] TabPage = { 0, 1, 1, 2, 3 };   // Màn xuất và Livestream dùng chung một trang (ảnh 05)
+    static readonly string[] TabNames = { "Giao diện", "Màn xuất & Livestream", "Thư viện chung", "Giới thiệu" };
+    static readonly int[] TabPage = { 0, 1, 2, 3 };
     int _tab;
 
     public SettingsView()
@@ -122,12 +122,6 @@ public partial class SettingsView : UserControl
         catch (Exception ex) { Logger.Error("Lưu cài đặt video lỗi", ex); }
     }
 
-    void OnOpenProject(object? s, RoutedEventArgs e)
-    {
-        string url = $"https://github.com/{UpdateCheck.Repo}";
-        if (!UpdateCheck.OpenPage(url)) MainWindow.Current?.Toast("Không mở được trình duyệt. Trang dự án: " + url, 14);
-    }
-
     void OnOpenUpdate(object? s, RoutedEventArgs e)
     {
         if (_updRelease == null) return;
@@ -174,6 +168,8 @@ public partial class SettingsView : UserControl
             var (zip, logs) = await Task.Run(BugReport.Build);
             await using (var st = await file.OpenWriteAsync()) await st.WriteAsync(zip);
             MainWindow.Current?.Toast($"Đã lưu file báo lỗi ({logs} ngày nhật ký). Gửi file này cho người hỗ trợ; trong file không có mật khẩu hay khoá luồng", 12);
+            // mở nhóm Zalo để người dùng gửi file vừa lưu
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://zalo.me/g/jiikzmlezhbxzyqcndyg") { UseShellExecute = true });
         }
         catch (Exception ex) { Logger.Error("Tạo file báo lỗi lỗi", ex); MainWindow.Current?.Toast("Không tạo được file báo lỗi: " + ex.Message); }
         finally { BugBtn.IsEnabled = true; }

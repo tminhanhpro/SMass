@@ -192,7 +192,6 @@
                 <TextBlock Classes="caps" Text="DỰ ÁN VÀ GIẤY PHÉP"/>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="SMass là phần mềm phi lợi nhuận, chạy offline, dùng các thành phần mã nguồn mở: Avalonia (MIT), QRCoder (MIT), Microsoft.Data.Sqlite (MIT) và font Be Vietnam Pro (SIL Open Font License 1.1). Chi tiết font: thư mục Assets/Fonts trong mã nguồn. FFmpeg và PowerPoint không đi kèm app; người dùng tự cài theo giấy phép của họ."/>
                 <WrapPanel>
-                  <Button x:Name="ProjectBtn" Classes="chip" Content="Mở trang dự án (GitHub)" Click="OnOpenProject"/>
                 </WrapPanel>
               </StackPanel>
             </Border>

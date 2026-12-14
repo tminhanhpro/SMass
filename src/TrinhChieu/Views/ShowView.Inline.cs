@@ -267,7 +267,7 @@ public partial class ShowView
                     deck[sel] = deck[sel] with { Image = png };
                     _deckStamp[item] = stamp;
                     done = true;
-                    if (item == _item) { BuildThumbs(); RefreshAll(); }
+                    if (item == _item) { _overlay.Children.Remove(panel); _ghost = null; BuildThumbs(); RefreshAll(); }
                 }
             }
             if (!done && item == _item) await LoadDeckAsync(path, _sel);

@@ -593,9 +593,13 @@ public partial class LibraryView : UserControl
         info.Classes.Add("muted");
 
         var stack = new StackPanel { Spacing = 6 };
-        stack.Children.Add(new SlidePreview { Text = previewText, TextSize = previewSize });
+        var pic = new SlidePreview { Text = previewText, TextSize = previewSize };
+        if (song.Files.Length > 0) _ = LoadThumbAsync(pic, song.Files[0].Path);
+        stack.Children.Add(pic);
         stack.Children.Add(title);
         stack.Children.Add(info);
+        stack.Children.Add(TagBox("Chọn mùa", SampleData.Seasons, song.Seasons, v => LibraryDb.Instance.SetSeasons(song.Id, v)));
+        stack.Children.Add(TagBox("Chọn phần lễ", SampleData.Parts, song.Parts, v => LibraryDb.Instance.SetParts(song.Id, v)));
         stack.Children.Add(buttons);
         stack.Children.Add(hover);
 
@@ -613,6 +617,25 @@ public partial class LibraryView : UserControl
             await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
         };
         return card;
+    }
+
+    static async System.Threading.Tasks.Task LoadThumbAsync(SlidePreview pic, string path)
+    {
+        var img = await System.Threading.Tasks.Task.Run(() => Thumbs.FirstAsync(path));
+        if (img != null) pic.ImagePath = img;
+    }
+
+    ComboBox TagBox(string hint, string[] all, string[] current, Action<string[]> save)
+    {
+        var box = new ComboBox { PlaceholderText = hint, ItemsSource = all, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+        box.SelectedItem = current.Length > 0 ? current[0] : null;
+        box.SelectionChanged += async (_, _) =>
+        {
+            if (box.SelectedItem is not string v) return;
+            try { save(new[] { v }); await RefreshListAsync(); }
+            catch (Exception ex) { Logger.Error("Gán mùa/phần lễ lỗi", ex); MainWindow.Current?.Toast("Không lưu được: " + ex.Message); }
+        };
+        return box;
     }
 
     /// <summary>12.3d: xuất file của một bài ra thư mục người dùng chọn.</summary>

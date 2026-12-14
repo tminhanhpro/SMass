@@ -258,7 +258,9 @@ public partial class ShowView : UserControl
             + (_order != null ? $" · {_parts[_item].ToUpperInvariant()} · TRANG {_pageBefore + _sel + 1}/{_pageTotal}" : "");
         for (int i = 0; i < _thumbBadges.Count; i++) _thumbBadges[i].IsVisible = IsRefrain(_item, i);
         Preview.Text = _slides[_sel].Text;
-        Preview.ImagePath = _slides[_sel].Image;
+        // đang chờ xuất lại ảnh sau khi sửa chữ: không chồng ảnh cũ lên chữ mới
+        if (_ghost != null && _spot != (_item, _sel)) { _overlay.Children.Remove(_ghost); _ghost = null; }
+        if (_ghost == null) Preview.ImagePath = _slides[_sel].Image;
         // GO: màn chiếu theo slide đang chọn. EDIT: giữ nguyên slide cuối cùng đã chiếu, dù đổi slide, đổi bài hay nạp lại file.
         if (_go || _liveSlide == null)
         {
