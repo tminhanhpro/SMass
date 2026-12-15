@@ -117,7 +117,7 @@ public partial class MainWindow : Window
         if (page == "show" && _reloadOnShow)
         {
             _reloadOnShow = false;
-            _ = _show.LoadOrderAsync(_lib.CurrentOrder);
+            if (_show.NeedsReload(_lib.CurrentOrder)) _ = _show.LoadOrderAsync(_lib.CurrentOrder);   // không chọn gì thì không nạp gì
         }
         if (page == "set") { _ = OpenSettingsAsync(); return; }   // 3.11: Cài đặt có thể hỏi PIN
         Host.Content = page switch { "lib" => _lib, "paste" => _paste, _ => _show };

@@ -82,8 +82,8 @@ public partial class ShowView
                 if (shownIndex is { } i) { if (i < act.Count) OrderStore.Assign(act[i], 0, "", ""); }
                 else foreach (var x in o.Slots) OrderStore.Assign(x, 0, "", "");
             });
-            if (part.Length > 0) w.OpenLibraryFor(part);   // quay lại màn chiếu sẽ tự nạp lại lễ
-            else _ = w.ReloadOrderAsync();
+            ClearLoaded(shownIndex, w.CurrentOrder);   // trống ngay, không nạp lại gì
+            if (part.Length > 0) w.OpenLibraryFor(part);   // quay lại: chỉ nạp lại nếu có chọn bài mới
         });
     }
 

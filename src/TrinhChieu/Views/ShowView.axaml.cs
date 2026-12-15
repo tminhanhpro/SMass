@@ -199,6 +199,7 @@ public partial class ShowView : UserControl
             LoadItem(0, 0);
             BuildOrder();
             _order = o;
+            _loadedSig = SigOf(o);
             LoadItem(0, 0);   // 12.15: dựng dải trang cả lễ
             SaveResume();
             MainWindow.Current?.Toast(missing.Count == 0 ? "Đã nạp lễ. Bấm GO để chiếu"
@@ -243,6 +244,25 @@ public partial class ShowView : UserControl
         }
         catch (Exception ex) { Logger.Error("Chèn bài đột xuất lỗi", ex); MainWindow.Current?.Toast("Không chèn được: " + ex.Message); }
         finally { _loadingOrder = false; }
+    }
+
+    string _loadedSig = "";
+    static string SigOf(ServiceOrder o) => string.Join("|", OrderStore.Active(o).Slots.Select(x => x.Path ?? ""));
+
+    /// <summary>Lễ đang soạn có khác lễ đang nằm trên màn chiếu không (có bài mới được chọn).</summary>
+    public bool NeedsReload(ServiceOrder o) => SigOf(o) != _loadedSig;
+
+    /// <summary>Bỏ bài đã nạp của một phần (hoặc mọi phần) khỏi màn chiếu mà không nạp lại cả lễ.</summary>
+    public void ClearLoaded(int? item, ServiceOrder current)
+    {
+        foreach (int k in (item is { } i ? new List<int> { i } : _deckPath.Keys.Concat(_deck.Keys).Distinct().ToList()))
+        {
+            _deck.Remove(k); _deckName.Remove(k); _deckDir.Remove(k); _deckPath.Remove(k); _deckIds.Remove(k);
+            _deckStamp.Remove(k); _refrain.Remove(k); _refrainAuto.Remove(k); _edited.Remove(k);
+        }
+        _loadedSig = SigOf(current);
+        if (_parts.Length > 0) LoadItem(Math.Min(_item, _parts.Length - 1), 0);
+        BuildOrder();
     }
 
     /// <summary>Phần chưa có bài: trong lễ đã soạn thì để trống (một slide không chữ), không dùng slide mẫu giả.</summary>
