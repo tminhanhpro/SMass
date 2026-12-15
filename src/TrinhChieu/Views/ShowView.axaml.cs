@@ -77,6 +77,9 @@ public partial class ShowView : UserControl
         var now = DateTime.Now;
         string[] thu = { "CN", "T2", "T3", "T4", "T5", "T6", "T7" };
         Clock.Text = $"{thu[(int)now.DayOfWeek]} {now:dd/MM} · {now:HH:mm} · {(_liveTimer.IsRunning ? "● " : "")}Live {live}";
+        bool onAir = _liveTimer.IsRunning || SelfLive.IsRunning;   // đang phát: đỏ, không phát: xanh lá
+        LiveBtn.Classes.Set("danger", onAir);
+        LiveBtn.Classes.Set("golive", !onAir);
         CheckOutputScreen();
         RefreshDay();
     }

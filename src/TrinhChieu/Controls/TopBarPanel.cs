@@ -4,8 +4,9 @@ using Avalonia.Controls;
 
 namespace TrinhChieu.Controls;
 
-/// <summary>Thanh trên: hai nhóm nút nằm chung một hàng nếu đủ chỗ; không đủ thì nhóm phải xuống hàng hai.
-/// Không bao giờ để hai nhóm đè lên nhau, ở mọi cỡ cửa sổ và cỡ chữ.</summary>
+/// <summary>Thanh trên: nhóm trái, nhóm phải và (tuỳ chọn) khối chữ thứ ba là đồng hồ.
+/// Đủ chỗ thì cả ba chung một hàng (đồng hồ nằm trước nhóm phải). Không đủ thì nhóm phải xuống hàng hai,
+/// còn đồng hồ ở hàng một, sát lề phải. Không bao giờ để các khối đè lên nhau.</summary>
 public class TopBarPanel : Panel
 {
     const double Gap = 12, RowGap = 8;
@@ -15,33 +16,41 @@ public class TopBarPanel : Panel
     {
         if (Children.Count < 2) return base.MeasureOverride(available);
         Control left = Children[0], right = Children[1];
+        Control? clock = Children.Count > 2 ? Children[2] : null;
         var free = Size.Infinity;
         left.Measure(free);
         right.Measure(free);
-        double both = left.DesiredSize.Width + Gap + right.DesiredSize.Width;
+        clock?.Measure(free);
+        double cw = clock == null ? 0 : clock.DesiredSize.Width + Gap, ch = clock?.DesiredSize.Height ?? 0;
+        double both = left.DesiredSize.Width + cw + Gap + right.DesiredSize.Width;
         _twoRows = both > available.Width;
-        if (!_twoRows) return new Size(both, Math.Max(left.DesiredSize.Height, right.DesiredSize.Height));
-        var row = new Size(available.Width, double.PositiveInfinity);
-        left.Measure(row);    // cửa sổ quá hẹp thì WrapPanel bên trong tự xuống hàng tiếp
-        right.Measure(row);
-        return new Size(available.Width, left.DesiredSize.Height + RowGap + right.DesiredSize.Height);
+        if (!_twoRows) return new Size(both, Math.Max(Math.Max(left.DesiredSize.Height, right.DesiredSize.Height), ch));
+        left.Measure(new Size(Math.Max(0, available.Width - cw), double.PositiveInfinity));   // cửa sổ quá hẹp thì WrapPanel bên trong tự xuống hàng tiếp
+        right.Measure(new Size(available.Width, double.PositiveInfinity));
+        return new Size(available.Width, Math.Max(left.DesiredSize.Height, ch) + RowGap + right.DesiredSize.Height);
     }
 
     protected override Size ArrangeOverride(Size size)
     {
         if (Children.Count < 2) return base.ArrangeOverride(size);
         Control left = Children[0], right = Children[1];
+        Control? clock = Children.Count > 2 ? Children[2] : null;
         var l = left.DesiredSize;
         var r = right.DesiredSize;
+        var c = clock?.DesiredSize ?? default;
+        double cw = clock == null ? 0 : c.Width + Gap;
         double rx = Math.Max(0, size.Width - r.Width);
         if (_twoRows)
         {
-            left.Arrange(new Rect(0, 0, size.Width, l.Height));
-            right.Arrange(new Rect(rx, l.Height + RowGap, r.Width, r.Height));
+            double h1 = Math.Max(l.Height, c.Height);
+            left.Arrange(new Rect(0, 0, Math.Max(0, size.Width - cw), h1));
+            clock?.Arrange(new Rect(Math.Max(0, size.Width - c.Width), (h1 - c.Height) / 2, c.Width, c.Height));
+            right.Arrange(new Rect(rx, h1 + RowGap, r.Width, r.Height));
         }
         else
         {
             left.Arrange(new Rect(0, 0, l.Width, size.Height));
+            clock?.Arrange(new Rect(Math.Max(0, rx - Gap - c.Width), (size.Height - c.Height) / 2, c.Width, c.Height));
             right.Arrange(new Rect(rx, 0, r.Width, size.Height));
         }
         return size;

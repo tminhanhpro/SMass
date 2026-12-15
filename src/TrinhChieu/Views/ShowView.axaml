@@ -13,9 +13,6 @@
           <TextBlock x:Name="LeTitle" IsVisible="False" FontSize="20" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
           <TextBox x:Name="OrderNameBox" Watermark="Tên lễ" MinWidth="150" MaxWidth="640" MinHeight="40" VerticalAlignment="Center"
                    LostFocus="OnOrderNameCommit" KeyDown="OnOrderNameKey" ToolTip.Tip="Tên lễ đang soạn. Gõ xong bấm Enter" AutomationProperties.Name="Tên lễ đang soạn"/>
-          <Button x:Name="OrderSaveBtn" Classes="chip" Content="Lưu lễ" Click="OnOrderSave" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Lưu lễ đang soạn"/>
-          <Button Classes="chip" Content="Mở lễ" Click="OnOrderOpen" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Mở một lễ đã lưu để soạn"/>
-          <Button Classes="chip" Content="Lễ mới" Click="OnOrderNew" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Bắt đầu một lễ mới cùng mẫu. Lễ chưa lưu thì hỏi lại trước"/>
           <Button Classes="chip" Content="⋯" MinWidth="40" MinHeight="40" Click="OnOrderMore" VerticalAlignment="Center" ToolTip.Tip="Menu gom: kiểm tra buổi lễ, lịch phụng vụ, hướng dẫn nhanh, giao diện chiếu, gói lễ, sao lưu" AutomationProperties.Name="Menu thêm"/>
           <Button x:Name="DayChip" Classes="chip" Click="OnDayChip" MaxWidth="300" MinHeight="40" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -28,14 +25,17 @@
         </WrapPanel>
         <WrapPanel VerticalAlignment="Center">
           <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="8,0,0,0"/></Style></WrapPanel.Styles>
-          <TextBlock x:Name="Clock" FontSize="22" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+          <Button Classes="chip" Content="Mở lễ" Click="OnOrderOpen" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Mở một lễ đã lưu để soạn"/>
+          <Button Classes="chip" Content="Lễ mới" Click="OnOrderNew" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Bắt đầu một lễ mới cùng mẫu. Lễ chưa lưu thì hỏi lại trước"/>
+          <Button x:Name="OrderSaveBtn" Classes="chip" Content="Lưu lễ" Click="OnOrderSave" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Lưu lễ đang soạn"/>
           <Button Classes="chip icon" Click="OnLook" ToolTip.Tip="Đổi giao diện Sáng/Tối và màu nhấn" AutomationProperties.Name="Đổi giao diện Sáng/Tối và màu nhấn"><c:IconLabel Icon="palette" IconSize="20"/></Button>
           <Button Classes="chip" Click="OnRehearse"><c:IconLabel Icon="rehearse" Text="Tập dượt"/></Button>
           <Button Classes="chip" Click="OnPreCheck"><c:IconLabel Icon="check" Text="Kiểm tra trước lễ"/></Button>
           <Button Classes="chip" Click="OnSettings"><c:IconLabel Icon="sliders" Text="Cài đặt"/></Button>
           <Button Classes="chip" Click="OnPhone"><c:IconLabel Icon="phone" Text="Điện thoại (QR)"/></Button>
-          <Button Classes="danger" Click="OnLive"><c:IconLabel Icon="live" Text="Phát trực tiếp"/></Button>
+          <Button x:Name="LiveBtn" Classes="golive" Click="OnLive"><c:IconLabel Icon="live" Text="Phát trực tiếp"/></Button>
         </WrapPanel>
+        <TextBlock x:Name="Clock" FontSize="22" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
       </c:TopBarPanel>
     </Border>
 

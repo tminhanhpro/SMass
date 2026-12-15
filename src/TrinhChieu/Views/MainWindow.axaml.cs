@@ -114,6 +114,11 @@ public partial class MainWindow : Window
 
     public void Navigate(string page)
     {
+        if (page == "show" && _reloadOnShow)
+        {
+            _reloadOnShow = false;
+            _ = _show.LoadOrderAsync(_lib.CurrentOrder);
+        }
         if (page == "set") { _ = OpenSettingsAsync(); return; }   // 3.11: Cài đặt có thể hỏi PIN
         Host.Content = page switch { "lib" => _lib, "paste" => _paste, _ => _show };
         if (page == "show") _show.RefreshOrderBar();   // 12.14c
@@ -153,7 +158,8 @@ public partial class MainWindow : Window
         _show.RefreshOrderBar();
         await _show.LoadOrderAsync(_lib.CurrentOrder);
     }
-    public void OpenLibraryFor(string part) { Navigate("lib"); _lib.FilterFor(part); }
+    bool _reloadOnShow;   // vừa reset một phần: quay lại màn chiếu thì nạp lại lễ để có bài mới
+    public void OpenLibraryFor(string part) { _reloadOnShow = true; Navigate("lib"); _lib.FilterFor(part); }
     public ServiceOrder CurrentOrder => _lib.CurrentOrder;
     public void EditOrder(Action<ServiceOrder> change) => _lib.EditOrder(change);
     public Task ReloadOrderAsync() => _show.LoadOrderAsync(_lib.CurrentOrder);
