@@ -15,30 +15,33 @@ public sealed class ExitDialog : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.Parse("#B00020"));
+        this.Bind(BackgroundProperty, this.GetResourceObservable("BgBrush"));   // cùng màu nền với app ở từng chế độ
 
-        var stay = Make("TIẾP TỤC SỬ DỤNG", "#FFFFFF", "#111111");
+        var stay = Make("TIẾP TỤC SỬ DỤNG", "#2E7D32", "#FFFFFF");
         stay.IsDefault = true;
         stay.IsCancel = true;          // Enter hoặc Esc đều ở lại
         stay.Click += (_, _) => Close(false);
-        var exit = Make("THOÁT APP", "#111111", "#FFFFFF");
+        var exit = Make("THOÁT APP", "#C62828", "#FFFFFF");
         exit.Click += (_, _) => Close(true);
 
         var panel = new StackPanel { Margin = new Thickness(24), Spacing = 18 };
-        panel.Children.Add(Text("⚠ BẠN MUỐN TẮT APP?", 30));
+        panel.Children.Add(Text("⚠ BẠN MUỐN TẮT APP?", 30, true));
         panel.Children.Add(Text("Nếu đang trong giờ lễ, hãy bấm TIẾP TỤC SỬ DỤNG.", 18));
-        if (TrinhChieu.Services.SelfLive.IsRunning) panel.Children.Add(Text("App đang PHÁT TRỰC TIẾP. Thoát app là ngắt livestream.", 18));
-        panel.Children.Add(stay);
-        panel.Children.Add(exit);
+        if (TrinhChieu.Services.SelfLive.IsRunning) panel.Children.Add(Text("App đang PHÁT TRỰC TIẾP. Thoát app là ngắt livestream.", 18, true));
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 16 };
+        row.Children.Add(exit);            // trái: thoát (đỏ)
+        row.Children.Add(stay);            // phải: tiếp tục (xanh lá)
+        Grid.SetColumn(stay, 1);
+        panel.Children.Add(row);
         Content = panel;
         Opened += (_, _) => stay.Focus();
     }
 
-    static TextBlock Text(string t, double size) => new()
+    static TextBlock Text(string t, double size, bool warn = false) { var tb = new TextBlock
     {
-        Text = t, FontSize = size, FontWeight = FontWeight.Bold, Foreground = Brushes.White,
+        Text = t, FontSize = size, FontWeight = FontWeight.Bold, Foreground = warn ? new SolidColorBrush(Color.Parse("#E53935")) : null,
         TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center
-    };
+    }; if (!warn) tb.Bind(TextBlock.ForegroundProperty, tb.GetResourceObservable("TextBrush")); return tb; }
 
     static Button Make(string t, string bg, string fg) => new()
     {

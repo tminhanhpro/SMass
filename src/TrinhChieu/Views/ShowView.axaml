@@ -23,20 +23,18 @@
               <TextBlock x:Name="DayText" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
+          <Button x:Name="MassBtn" Content="Đang Lễ: TẮT" Click="OnMassToggle" MinHeight="40" VerticalAlignment="Center" FontWeight="Bold"
+                  Foreground="White" Background="#2E7D32" CornerRadius="10" ToolTip.Tip="Bật (đỏ) thì không thoát được app. Tắt (xanh) thì thoát bình thường"/>
         </WrapPanel>
         <WrapPanel VerticalAlignment="Center">
           <WrapPanel.Styles><Style Selector="WrapPanel > :is(Control)"><Setter Property="Margin" Value="8,0,0,0"/></Style></WrapPanel.Styles>
-          <TextBlock x:Name="Clock" FontSize="22" FontWeight="Bold" Foreground="#E53935" VerticalAlignment="Center"/>
+          <TextBlock x:Name="Clock" FontSize="22" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
           <Button Classes="chip icon" Click="OnLook" ToolTip.Tip="Đổi giao diện Sáng/Tối và màu nhấn" AutomationProperties.Name="Đổi giao diện Sáng/Tối và màu nhấn"><c:IconLabel Icon="palette" IconSize="20"/></Button>
           <Button Classes="chip" Click="OnRehearse"><c:IconLabel Icon="rehearse" Text="Tập dượt"/></Button>
           <Button Classes="chip" Click="OnPreCheck"><c:IconLabel Icon="check" Text="Kiểm tra trước lễ"/></Button>
           <Button Classes="chip" Click="OnSettings"><c:IconLabel Icon="sliders" Text="Cài đặt"/></Button>
           <Button Classes="chip" Click="OnPhone"><c:IconLabel Icon="phone" Text="Điện thoại (QR)"/></Button>
-          <StackPanel Spacing="4" VerticalAlignment="Center">
-            <Button x:Name="MassBtn" Content="Đang Lễ: TẮT" Click="OnMassToggle" MinHeight="32" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontWeight="Bold"
-                  Foreground="White" Background="#2E7D32" CornerRadius="10" ToolTip.Tip="Bật (đỏ) thì không thoát được app. Tắt (xanh) thì thoát bình thường"/>
-            <Button Classes="danger" Click="OnLive"><c:IconLabel Icon="live" Text="Phát trực tiếp"/></Button>
-          </StackPanel>
+          <Button Classes="danger" Click="OnLive"><c:IconLabel Icon="live" Text="Phát trực tiếp"/></Button>
         </WrapPanel>
       </c:TopBarPanel>
     </Border>
