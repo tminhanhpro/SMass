@@ -145,8 +145,7 @@ public partial class ShowView
             if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
 
             Show("Đang mở ô sửa…");
-            var png = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SMass", "edit", Guid.NewGuid().ToString("N") + ".png");
-            var view = await PowerPointService.Instance.ExportForEditAsync(path, id, fx, fy, png);
+            var view = await EditCache.GetAsync(path, id, fx, fy);
             _saveState.IsVisible = false;
             if (item != _item || sel != _sel) return;
 

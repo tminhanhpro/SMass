@@ -119,7 +119,12 @@ public sealed class OrderStore
         if (Directory.Exists(TemplateDir))
             foreach (var f in Directory.GetFiles(TemplateDir, "*.json").OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
                 if (Read<ServiceOrder>(f) is { Name.Length: > 0, Slots.Count: > 0 } t)
-                    l.Add(new OrderTemplate(t.Name, t.Slots.Select(s => s.Part).ToArray(), false));
+                    {
+                    var parts = t.Slots.Select(s => s.Part).ToArray();
+                    int k = l.FindIndex(x => x.BuiltIn && x.Name.Equals(t.Name, StringComparison.OrdinalIgnoreCase));
+                    if (k >= 0) l[k] = l[k] with { Parts = parts };   // bộ lễ có sẵn đã được người dùng sửa
+                    else l.Add(new OrderTemplate(t.Name, parts, false));
+                }
         return l;
     }
 
@@ -131,6 +136,9 @@ public sealed class OrderStore
         if (slots.Count == 0) throw new ArgumentException("Mẫu phải có ít nhất một ô");
         Write(System.IO.Path.Combine(TemplateDir, Safe(name) + ".json"), new ServiceOrder { Name = name, Slots = slots });
     }
+
+    public void OverwriteTemplate(string name, IEnumerable<string> parts) =>
+        Write(System.IO.Path.Combine(TemplateDir, Safe(name) + ".json"), new ServiceOrder { Name = name, Slots = CleanParts(parts).Select(p => new OrderSlot { Part = p }).ToList() });
 
     public const int MaxParts = 40, MaxPartName = 40;
 

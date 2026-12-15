@@ -1281,7 +1281,16 @@ public partial class LibraryView : UserControl
         DayLabel.IsVisible = day != null;
         CountdownBtn.Content = _order.CountdownTime.Length > 0 ? "Đếm ngược: " + _order.CountdownTime : "Đếm ngược: tắt";
         Slots.Children.Clear();
-        for (int i = 0; i < _order.Slots.Count; i++) Slots.Children.Add(MakeSlot(i));
+        for (int i = 0; i < _order.Slots.Count; i++) {
+            Slots.Children.Add(MakeSlot(i));
+            var slot = _order.Slots[i];
+            if (OrderStore.KindOf(slot.Part) == OrderStore.KindSong)
+                Slots.Children.Add(SlotButton("🎲 Ngẫu nhiên " + slot.Part, "Tự chọn một bài đã phân loại " + slot.Part, () =>
+                {
+                    if (PickRandom(slot)) OrderChanged();
+                    else MainWindow.Current?.Toast("Chưa có bài nào được phân loại " + slot.Part);
+                }));
+        }
         Slots.Children.Add(MakeEndZone());
     }
 
@@ -1315,7 +1324,7 @@ public partial class LibraryView : UserControl
         var all = OrderStore.Instance.Templates();
         foreach (var t in all)
         {
-            var b = new Button { Content = t.Name };
+            var b = new Button { Content = t.Name, FontSize = 17 };
             b.Classes.Add("chip");
             b.Classes.Set("active", t.Name == _order.Template);
             b.Click += (_, _) => { _order = OrderStore.Apply(t, _order); OrderChanged(); GuideDialog.Mark(GuideDialog.StepType); };
@@ -1642,6 +1651,37 @@ public partial class LibraryView : UserControl
     {
         _order.Slots.Add(new OrderSlot { Part = AddPartBox.SelectedItem as string ?? "Khác" });
         OrderChanged();
+    }
+
+    bool PickRandom(OrderSlot slot)
+    {
+        var used = _order.Slots.Select(x => x.Title).ToHashSet();
+        var all = LibraryDb.Instance.List().Where(x => x.Parts.Contains(slot.Part) && x.Files.Length > 0).ToList();
+        var fresh = all.Where(x => !used.Contains(x.Title)).ToList();
+        if (fresh.Count > 0) all = fresh;
+        if (all.Count == 0) return false;
+        var song = all[Random.Shared.Next(all.Count)];
+        OrderStore.Assign(slot, song.Id, song.Title, FileOf(song));
+        return true;
+    }
+
+    void OnRandomAll(object? s, RoutedEventArgs e)
+    {
+        int n = _order.Slots.Count(x => x.Empty && !x.Off && OrderStore.KindOf(x.Part) == OrderStore.KindSong && PickRandom(x));
+        if (n > 0) OrderChanged();
+        MainWindow.Current?.Toast(n > 0 ? $"Đã chọn ngẫu nhiên {n} bài" : "Không có ô trống nào có bài phù hợp");
+    }
+
+    void OnSaveCurrentTemplate(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_order.Template.Length == 0) { MainWindow.Current?.Toast("Chưa chọn bộ lễ. Hãy gõ tên mới rồi bấm Lưu tên mới"); return; }
+            OrderStore.Instance.OverwriteTemplate(_order.Template, _order.Slots.Select(x => x.Part));
+            OrderChanged();
+            MainWindow.Current?.Toast("Đã lưu vào bộ lễ " + _order.Template);
+        }
+        catch (Exception ex) { MainWindow.Current?.Toast("Không lưu được bộ lễ: " + ex.Message); }
     }
 
     void OnSaveTemplate(object? s, RoutedEventArgs e)

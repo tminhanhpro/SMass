@@ -387,6 +387,7 @@ public partial class ShowView : UserControl
             if (_deckDir.TryGetValue(_item, out var old)) TryDelete(old);
             _deckDir[_item] = dir;
             _deckIds[_item] = r.SlideIds ?? Array.Empty<int>();
+            _ = EditCache.WarmAsync(path, _deckIds[_item]);
             _deckStamp[_item] = stamp;
             SetRefrain(_item, path, r);
             _deckName[_item] = Path.GetFileNameWithoutExtension(path);

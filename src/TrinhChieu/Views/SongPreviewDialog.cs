@@ -1,3 +1,4 @@
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -30,7 +31,7 @@ public sealed class SongPreviewDialog : Window
     {
         _path = ids != null ? path : "";
         Title = "Xem trước · " + song.Title;
-        Width = ids != null ? 780 : 640; Height = 700; MinWidth = 420; MinHeight = 360;
+        Width = ids != null ? 800 : 640; Height = 700; MinWidth = 420; MinHeight = 360;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var head = new TextBlock { Text = song.Title, FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
@@ -81,9 +82,13 @@ public sealed class SongPreviewDialog : Window
             var cap = new TextBlock { Text = $"SLIDE {i + 1}/{ids.Count}" };
             cap.Classes.Add("caps");
             st.Children.Add(cap);
-            var img = new Image { Stretch = Stretch.Uniform, MaxHeight = 240, HorizontalAlignment = HorizontalAlignment.Left };
+            var img = new Image { Stretch = Stretch.Fill };
             _images.Add(img);
-            st.Children.Add(img);
+            var layer = new Canvas();
+            var (w, h) = (700d, 700d / SlideEditor.Aspect(_path));
+            var stage = new Panel { Width = w, Height = h, Background = Brushes.Black };
+            stage.Children.Add(img); stage.Children.Add(layer);
+            st.Children.Add(stage);
 
             List<SlideEditor.Line> lines;
             try { lines = SlideEditor.Read(_path, id); }
@@ -108,11 +113,59 @@ public sealed class SongPreviewDialog : Window
                 var none = new TextBlock { Text = "Slide này không có chữ để sửa (có thể toàn hình).", Opacity = 0.6, FontSize = 13 };
                 st.Children.Add(none);
             }
+            stage.Tapped += async (_, e) => { if (e.Source is not TextBox) { var p = e.GetPosition(stage); await EditOnSlideAsync(id, p.X / w, p.Y / h, img, layer, st, w, h); } };
+            _opens.Add(async () => { var c = EditCache.Center(_path, id); await EditOnSlideAsync(id, c.X, c.Y, img, layer, st, w, h); });
             var card = new Border { Child = st };
             card.Classes.Add("panel");
             list.Children.Add(card);
         }
         return new ScrollViewer { Content = list };
+    }
+
+    readonly List<Func<Task>> _opens = new();
+    readonly HashSet<Image> _onSlide = new();
+
+    /// <summary>Đặt ô gõ trong suốt đúng chỗ chữ trên ảnh slide; không làm được thì giữ ô chữ ở dưới.</summary>
+    async Task EditOnSlideAsync(int id, double fx, double fy, Image img, Canvas layer, StackPanel card, double w, double h)
+    {
+        try
+        {
+            SaveAll();
+            var view = await EditCache.GetAsync(_path, id, fx, fy);
+            if (view == null) return;
+            var lines = SlideEditor.Read(_path, id);
+            var used = new HashSet<int>();
+            var pairs = view.Paras.Select(p => (P: p, L: lines.FirstOrDefault(l => l.Text.TrimEnd() == p.Text.TrimEnd() && used.Add(l.Index)))).ToList();
+            if (pairs.Count == 0 || pairs.Any(x => x.L == null || x.L.OldFont)) return;
+            SaveAll();
+            foreach (var old in card.Children.OfType<TextBox>().ToList()) card.Children.Remove(old);
+            _fields.RemoveAll(f => f.SlideId == id);
+            layer.Children.Clear();
+            img.Source = new Bitmap(view.Background);
+            _onSlide.Add(img);
+            foreach (var (p, line) in pairs)
+            {
+                var brush = new SolidColorBrush(Color.FromRgb((byte)p.Rgb, (byte)(p.Rgb >> 8), (byte)(p.Rgb >> 16)));
+                var box = new TextBox
+                {
+                    Text = line!.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily(p.Font),
+                    FontSize = Math.Max(6, p.SizePt * h / view.SlideHeightPt), FontWeight = p.Bold ? FontWeight.Bold : FontWeight.Normal,
+                    FontStyle = p.Italic ? FontStyle.Italic : FontStyle.Normal, Foreground = brush, CaretBrush = brush,
+                    TextAlignment = p.Align == 2 ? TextAlignment.Center : p.Align == 3 ? TextAlignment.Right : TextAlignment.Left,
+                    Width = p.W * w, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
+                    Background = Brushes.Transparent, BorderThickness = new Thickness(0),
+                };
+                foreach (var k in new[] { "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) box.Resources[k] = brush;
+                foreach (var k in new[] { "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" }) box.Resources[k] = Brushes.Transparent;
+                var f = new Field { SlideId = id, Index = line.Index, Saved = line.Text, Box = box };
+                box.TextChanged += (_, _) => { if (Clean(f) != f.Saved) { _info.Text = "Đang lưu…"; _saveTimer.Stop(); _saveTimer.Start(); } };
+                box.LostFocus += (_, _) => SaveAll();
+                _fields.Add(f);
+                Canvas.SetLeft(box, p.X * w); Canvas.SetTop(box, p.Y * h);
+                layer.Children.Add(box);
+            }
+        }
+        catch (Exception ex) { Logger.Error("Sửa trên hình trong xem trước lỗi", ex); }
     }
 
     static string Clean(Field f) => (f.Box.Text ?? "").Replace("\r", "");
@@ -136,7 +189,7 @@ public sealed class SongPreviewDialog : Window
             }
             GuideDialog.Mark(GuideDialog.StepEditText);
             _info.Text = $"Đã lưu lúc {DateTime.Now:HH:mm:ss}";
-            _imgTimer.Stop(); _imgTimer.Start();   // ngừng gõ một lúc thì vẽ lại ảnh các slide
+            
         }
         catch (Exception ex)
         {
@@ -162,7 +215,8 @@ public sealed class SongPreviewDialog : Window
             string path = _path;
             if (path.Length == 0) return;
             var images = await Thumbs.SlidesAsync(path);
-            for (int i = 0; i < _images.Count && i < images.Length; i++) _images[i].Source = new Bitmap(images[i]);
+            for (int i = 0; i < _images.Count && i < images.Length; i++) { if (!_onSlide.Contains(_images[i])) _images[i].Source = new Bitmap(images[i]); }
+            foreach (var open in _opens) await open();
         }
         catch (Exception ex) { Logger.Error("Nạp ảnh xem trước lỗi", ex); }
     }
