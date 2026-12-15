@@ -1,0 +1,139 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using TrinhChieu.Services;
+
+namespace TrinhChieu.Views;
+
+/// <summary>Sửa thứ tự lễ ngay trên thẻ ở màn chiếu: kéo thả, xoá, thêm, lưu bộ lễ.</summary>
+public partial class ShowView
+{
+    const string OrderDrag = "show-order-slot";
+    bool _orderEditing, _orderDirty;
+
+    async void OnOrderEdit(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (MainWindow.Current is not { } w) return;
+            if (!_orderEditing && _go) { w.Toast("Đang GO. Hãy chuyển sang EDIT rồi mới sửa thứ tự lễ", 6); return; }
+            _orderEditing = !_orderEditing;
+            OrderEditBtn.Content = _orderEditing ? "✔ Xong, nạp lại lễ" : "✎ Sửa thứ tự lễ";
+            if (_orderEditing) _orderDirty = false;
+            else if (_orderDirty) await w.ReloadOrderAsync();
+            BuildOrder();
+        }
+        catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast("Không sửa được: " + ex.Message); }
+    }
+
+    void ChangeOrder(Action<ServiceOrder> change)
+    {
+        MainWindow.Current?.EditOrder(change);
+        _orderDirty = true;
+        BuildOrderEditor();
+        RefreshOrderBar();
+    }
+
+    /// <summary>Khung cảnh báo đỏ: chỉ làm khi bấm Đồng ý.</summary>
+    void Warn(string text, Action yes)
+    {
+        BuildOrderEditor();
+        var ok = new Button { Content = "Đồng ý", Background = Brushes.White, Foreground = Brushes.DarkRed };
+        var no = new Button { Content = "Huỷ", Background = Brushes.White, Foreground = Brushes.Black };
+        ok.Click += (_, _) =>
+        {
+            try { yes(); }
+            catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast("Không làm được: " + ex.Message); BuildOrderEditor(); }
+        };
+        no.Click += (_, _) => BuildOrderEditor();
+        var box = new StackPanel { Spacing = 8 };
+        box.Children.Add(new TextBlock { Text = "⚠ " + text, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, FontWeight = FontWeight.Bold });
+        box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { ok, no } });
+        var card = new Border { Background = Brushes.Firebrick, CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Child = box };
+        OrderList.Children.Insert(0, card);
+        card.BringIntoView();
+    }
+
+    void BuildOrderEditor()
+    {
+        if (MainWindow.Current is not { } w) return;
+        OrderList.Children.Clear();
+        var slots = w.CurrentOrder.Slots;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            int idx = i;
+            var slot = slots[i];
+            var text = new TextBlock { Text = $"⠿ {i + 1}. {slot.Part}" + (slot.Empty ? "" : "\n" + slot.Title), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var del = new Button { Content = "✕", Foreground = Brushes.Red, FontWeight = FontWeight.Bold };
+            del.Click += (_, _) => Warn($"XOÁ số {idx + 1}. {slot.Part} khỏi thứ tự lễ?", () => ChangeOrder(o => o.Slots.Remove(slot)));
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { text, del } };
+            Grid.SetColumn(del, 1);
+            var row = new Border { Child = grid, Padding = new Thickness(8), BorderThickness = new Thickness(2), BorderBrush = Brushes.Gray, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand) };
+            row.PointerPressed += async (_, e) =>
+            {
+                if (!e.GetCurrentPoint(row).Properties.IsLeftButtonPressed) return;
+                var data = new DataObject();
+                data.Set(OrderDrag, slot);
+                await DragDrop.DoDragDrop(e, data, DragDropEffects.Move);
+            };
+            DragDrop.SetAllowDrop(row, true);
+            row.AddHandler(DragDrop.DragOverEvent, (object? _, DragEventArgs e) =>
+            {
+                if (!e.Data.Contains(OrderDrag)) return;
+                e.DragEffects = DragDropEffects.Move; e.Handled = true;
+                row.BorderBrush = Brushes.Red; row.Background = new SolidColorBrush(Color.Parse("#55FF0000"));
+            });
+            row.AddHandler(DragDrop.DragLeaveEvent, (object? _, DragEventArgs _) => { row.BorderBrush = Brushes.Gray; row.Background = Brushes.Transparent; });
+            row.AddHandler(DragDrop.DropEvent, (object? _, DragEventArgs e) =>
+            {
+                if (e.Data.Get(OrderDrag) is not OrderSlot from) return;
+                e.Handled = true;
+                if (from == slot) { BuildOrderEditor(); return; }
+                Warn($"CHUYỂN \"{from.Part}\" sang vị trí số {idx + 1}?", () => ChangeOrder(o => { o.Slots.Remove(from); o.Slots.Insert(Math.Min(idx, o.Slots.Count), from); }));
+            });
+            OrderList.Children.Add(row);
+        }
+
+        var part = new ComboBox { ItemsSource = OrderStore.KnownParts(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var add = new Button { Content = "+ Thêm thứ tự" };
+        add.Classes.Add("chip");
+        add.Click += (_, _) => ChangeOrder(o => o.Slots.Add(new OrderSlot { Part = part.SelectedItem as string ?? "Khác" }));
+
+        var sets = new ComboBox { ItemsSource = OrderStore.Instance.Templates().Select(t => t.Name).ToList(), PlaceholderText = "Bộ lễ có sẵn", HorizontalAlignment = HorizontalAlignment.Stretch };
+        sets.SelectedItem = w.CurrentOrder.Template;
+        var save = new Button { Content = "Lưu vào bộ lễ này" };
+        save.Classes.Add("chip");
+        save.Click += (_, _) =>
+        {
+            if (sets.SelectedItem is not string name) { w.Toast("Hãy chọn một bộ lễ"); return; }
+            Warn($"GHI ĐÈ bộ lễ \"{name}\" bằng thứ tự đang sửa?", () => SaveSet(name, false));
+        };
+        var newName = new TextBox { Watermark = "Tên bộ lễ mới" };
+        var saveNew = new Button { Content = "Lưu tên mới" };
+        saveNew.Classes.Add("chip");
+        saveNew.Click += (_, _) =>
+        {
+            var name = (newName.Text ?? "").Trim();
+            if (name.Length == 0) { w.Toast("Hãy gõ tên bộ lễ mới"); return; }
+            if (OrderStore.Instance.Templates().Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) { w.Toast("Tên này đã có, hãy chọn nó ở danh sách bộ lễ để ghi đè"); return; }
+            try { SaveSet(name, true); }
+            catch (Exception ex) { Logger.Error("Lưu bộ lễ lỗi", ex); w.Toast("Không lưu được: " + ex.Message); }
+        };
+        foreach (Control c in new Control[] { part, add, sets, save, newName, saveNew }) OrderList.Children.Add(c);
+    }
+
+    void SaveSet(string name, bool isNew)
+    {
+        ChangeOrder(o =>
+        {
+            var parts = o.Slots.Select(x => x.Part).ToArray();
+            if (isNew) OrderStore.Instance.SaveTemplate(name, parts);
+            else OrderStore.Instance.OverwriteTemplate(name, parts);
+            o.Template = name;
+        });
+        MainWindow.Current?.Toast("Đã lưu bộ lễ " + name);
+    }
+}

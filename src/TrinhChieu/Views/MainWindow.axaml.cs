@@ -147,6 +147,9 @@ public partial class MainWindow : Window
         _show.RefreshOrderBar();
         await _show.LoadOrderAsync(_lib.CurrentOrder);
     }
+    public ServiceOrder CurrentOrder => _lib.CurrentOrder;
+    public void EditOrder(Action<ServiceOrder> change) => _lib.EditOrder(change);
+    public Task ReloadOrderAsync() => _show.LoadOrderAsync(_lib.CurrentOrder);
     public void ShowMoreMenu(Control anchor) => _lib.ShowMoreMenu(anchor);
 
     readonly HashSet<Control> _flashing = new();

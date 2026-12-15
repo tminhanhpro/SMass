@@ -48,7 +48,7 @@
       </Grid>
     </Border>
 
-    <Grid Grid.Row="2" ColumnDefinitions="220,*,330">
+    <Grid Grid.Row="2" ColumnDefinitions="260,*,330">
 
       <!-- Thứ tự lễ -->
       <Border Classes="panel" Grid.Column="0" Margin="0,0,10,0">
@@ -61,6 +61,7 @@
           </Grid>
           <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="8">
+              <Button x:Name="OrderEditBtn" Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="✎ Sửa thứ tự lễ" Click="OnOrderEdit"/>
               <StackPanel x:Name="OrderList" Spacing="8"/>
               <Button Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OnInsertSong"><c:IconLabel Icon="bolt" Text="Chèn bài đột xuất"/></Button>
             </StackPanel>

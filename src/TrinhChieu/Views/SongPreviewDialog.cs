@@ -113,8 +113,8 @@ public sealed class SongPreviewDialog : Window
                 var none = new TextBlock { Text = "Slide này không có chữ để sửa (có thể toàn hình).", Opacity = 0.6, FontSize = 13 };
                 st.Children.Add(none);
             }
-            stage.Tapped += async (_, e) => { if (e.Source is not TextBox) { var p = e.GetPosition(stage); await EditOnSlideAsync(id, p.X / w, p.Y / h, img, layer, st, w, h); } };
-            _opens.Add(async () => { var c = EditCache.Center(_path, id); await EditOnSlideAsync(id, c.X, c.Y, img, layer, st, w, h); });
+            stage.Tapped += async (_, e) => { if (e.Source is not Visual src || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<TextBox>(src, true) == null) { var p = e.GetPosition(stage); await EditOnSlideAsync(id, p.X / w, p.Y / h, img, layer, st, w, h); } };
+            _opens.Add(async () => { if (layer.Children.Count > 0) return; var c = EditCache.Center(_path, id); await EditOnSlideAsync(id, c.X, c.Y, img, layer, st, w, h); });
             var card = new Border { Child = st };
             card.Classes.Add("panel");
             list.Children.Add(card);

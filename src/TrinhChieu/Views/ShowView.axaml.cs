@@ -132,6 +132,7 @@ public partial class ShowView : UserControl
 
     void BuildOrder()
     {
+        if (_orderEditing) { BuildOrderEditor(); return; }
         OrderList.Children.Clear();
         for (int i = 0; i < _parts.Length; i++)
         {

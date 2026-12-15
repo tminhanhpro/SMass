@@ -568,6 +568,9 @@ public partial class LibraryView : UserControl
             }
         }
         foreach (var b in panel.Children.OfType<Button>()) b.Classes.Set("active", (b.Content as string) == get());
+        var (drop, title) = panel == SeasonChips ? (SeasonBtn, "Theo Mùa") : (PartBtn, "Phần lễ");
+        drop.Content = (get().Length > 0 ? title + ": " + get() : title) + " ▾";
+        drop.Classes.Set("active", get().Length > 0);
     }
 
     void RefreshChips()
@@ -1288,7 +1291,7 @@ public partial class LibraryView : UserControl
                 Slots.Children.Add(SlotButton("🎲 Ngẫu nhiên " + slot.Part, "Tự chọn một bài đã phân loại " + slot.Part, () =>
                 {
                     if (PickRandom(slot)) OrderChanged();
-                    else MainWindow.Current?.Toast("Chưa có bài nào được phân loại " + slot.Part);
+                    else MainWindow.Current?.Toast("Chưa có bài " + slot.Part + " nào được phân loại " + OrderSeason());
                 }));
         }
         Slots.Children.Add(MakeEndZone());
@@ -1653,10 +1656,18 @@ public partial class LibraryView : UserControl
         OrderChanged();
     }
 
+    string OrderSeason() => MassDate.Parse(_order.Date) is { } d
+        ? LiturgyCalendar.LibrarySeason(LiturgyCalendar.Describe(d).Season)
+        : LiturgyCalendar.NextSundaySeason(DateOnly.FromDateTime(DateTime.Today));
+
+    /// <summary>Sửa thứ tự lễ từ màn chiếu rồi lưu bản đang soạn.</summary>
+    public void EditOrder(Action<ServiceOrder> change) { change(_order); OrderChanged(); }
+
     bool PickRandom(OrderSlot slot)
     {
         var used = _order.Slots.Select(x => x.Title).ToHashSet();
-        var all = LibraryDb.Instance.List().Where(x => x.Parts.Contains(slot.Part) && x.Files.Length > 0).ToList();
+        string season = OrderSeason();   // chỉ lấy bài đúng mùa của ngày lễ
+        var all = LibraryDb.Instance.List().Where(x => x.Parts.Contains(slot.Part) && x.Seasons.Contains(season) && x.Files.Length > 0).ToList();
         var fresh = all.Where(x => !used.Contains(x.Title)).ToList();
         if (fresh.Count > 0) all = fresh;
         if (all.Count == 0) return false;
@@ -1669,7 +1680,7 @@ public partial class LibraryView : UserControl
     {
         int n = _order.Slots.Count(x => x.Empty && !x.Off && OrderStore.KindOf(x.Part) == OrderStore.KindSong && PickRandom(x));
         if (n > 0) OrderChanged();
-        MainWindow.Current?.Toast(n > 0 ? $"Đã chọn ngẫu nhiên {n} bài" : "Không có ô trống nào có bài phù hợp");
+        MainWindow.Current?.Toast(n > 0 ? $"Đã chọn ngẫu nhiên {n} bài {OrderSeason()}" : "Không có ô trống nào có bài đúng " + OrderSeason());
     }
 
     void OnSaveCurrentTemplate(object? s, RoutedEventArgs e)
