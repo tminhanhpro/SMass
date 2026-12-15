@@ -150,28 +150,16 @@ public partial class SettingsView : UserControl
         MainWindow.Current?.Toast(msg, 10);
     }
 
-    /// <summary>10.6: gom nhật ký và thông tin máy thành một file zip để gửi người hỗ trợ (không kèm mật khẩu, khoá luồng, PIN).</summary>
+    /// <summary>10.6: mở cửa sổ báo lỗi: nêu các trường hợp cần lưu file lỗi, nút lưu file (zip nhật ký + thông tin máy, không có mật khẩu/khoá luồng/PIN) và nút mở nhóm Zalo kèm lời nhắc nhắn rõ lỗi và gửi hình.</summary>
     async void OnBugReport(object? s, RoutedEventArgs e)
     {
         BugBtn.IsEnabled = false;
         try
         {
-            if (TopLevel.GetTopLevel(this) is not { } top) return;
-            var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                Title = "Lưu file báo lỗi",
-                SuggestedFileName = BugReport.SuggestedName(),
-                DefaultExtension = "zip",
-                FileTypeChoices = new[] { new FilePickerFileType("File zip") { Patterns = new[] { "*.zip" } } },
-            });
-            if (file == null) return;
-            var (zip, logs) = await Task.Run(BugReport.Build);
-            await using (var st = await file.OpenWriteAsync()) await st.WriteAsync(zip);
-            MainWindow.Current?.Toast($"Đã lưu file báo lỗi ({logs} ngày nhật ký). Gửi file này cho người hỗ trợ; trong file không có mật khẩu hay khoá luồng", 12);
-            // mở nhóm Zalo để người dùng gửi file vừa lưu
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://zalo.me/g/jiikzmlezhbxzyqcndyg") { UseShellExecute = true });
+            if (TopLevel.GetTopLevel(this) is not Window top) return;
+            await BugReportDialog.ShowAsync(top);
         }
-        catch (Exception ex) { Logger.Error("Tạo file báo lỗi lỗi", ex); MainWindow.Current?.Toast("Không tạo được file báo lỗi: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở cửa sổ báo lỗi lỗi", ex); MainWindow.Current?.Toast("Không mở được cửa sổ báo lỗi: " + ex.Message); }
         finally { BugBtn.IsEnabled = true; }
     }
 
