@@ -69,8 +69,11 @@ public partial class ShowView
             var text = new TextBlock { Text = $"⠿ {i + 1}. {slot.Part}" + (slot.Empty ? "" : "\n" + slot.Title), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             var del = new Button { Content = "✕", Foreground = Brushes.Red, FontWeight = FontWeight.Bold };
             del.Click += (_, _) => Warn($"XOÁ số {idx + 1}. {slot.Part} khỏi thứ tự lễ?", () => ChangeOrder(o => o.Slots.Remove(slot)));
-            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { text, del } };
-            Grid.SetColumn(del, 1);
+            var reset = new Button { Content = "↻", FontWeight = FontWeight.Bold, IsEnabled = !slot.Empty };
+            ToolTip.SetTip(reset, "Reset phần này: bỏ file đang có để nhập bài mới");
+            reset.Click += (_, _) => Warn($"BỎ file đang có ở số {idx + 1}. {slot.Part}? (phần vẫn giữ trong thứ tự lễ)", () => ChangeOrder(o => OrderStore.Assign(slot, 0, "", "")));
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { text, reset, del } };
+            Grid.SetColumn(reset, 1); Grid.SetColumn(del, 2);
             var row = new Border { Child = grid, Padding = new Thickness(8), BorderThickness = new Thickness(2), BorderBrush = Brushes.Gray, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand) };
             row.PointerPressed += async (_, e) =>
             {
@@ -122,7 +125,10 @@ public partial class ShowView
             try { SaveSet(name, true); }
             catch (Exception ex) { Logger.Error("Lưu bộ lễ lỗi", ex); w.Toast("Không lưu được: " + ex.Message); }
         };
-        foreach (Control c in new Control[] { part, add, sets, save, newName, saveNew }) OrderList.Children.Add(c);
+        var resetAll = new Button { Content = "↻ Reset tất cả để nhập mới từ đầu" };
+        resetAll.Classes.Add("chip");
+        resetAll.Click += (_, _) => Warn("BỎ HẾT bài ở mọi phần của thứ tự lễ? (các phần vẫn giữ nguyên)", () => ChangeOrder(o => { foreach (var x in o.Slots) OrderStore.Assign(x, 0, "", ""); }));
+        foreach (Control c in new Control[] { resetAll, part, add, sets, save, newName, saveNew }) OrderList.Children.Add(c);
     }
 
     void SaveSet(string name, bool isNew)
