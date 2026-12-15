@@ -8,8 +8,8 @@
   <Grid>
     <ContentControl x:Name="Host"/>
     <Border x:Name="ToastBox" IsVisible="False" ZIndex="10"
-            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,110"
-            MaxWidth="760" Padding="18,10" CornerRadius="10" Background="{DynamicResource TextBrush}">
+            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,196,440,0"
+            MaxWidth="560" Padding="18,10" CornerRadius="10" Background="{DynamicResource TextBrush}">
       <TextBlock x:Name="ToastText" Foreground="{DynamicResource BgBrush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
     </Border>
   </Grid>

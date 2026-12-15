@@ -188,7 +188,8 @@ public partial class ShowView
         var pairs = new List<(SlideEditor.Line Line, ParaInfo Para)>();
         foreach (var p in view.Paras)
         {
-            var line = lines.FirstOrDefault(l => !used.Contains(l.Index) && l.Text.TrimEnd() == p.Text.TrimEnd());
+            if (p.Text.Trim().Length == 0) continue;   // đoạn trống không có chữ để sửa
+            var line = lines.FirstOrDefault(l => !used.Contains(l.Index) && EditCache.Same(l.Text, p.Text));
             if (line == null || line.OldFont) return null;
             used.Add(line.Index);
             pairs.Add((line, p));

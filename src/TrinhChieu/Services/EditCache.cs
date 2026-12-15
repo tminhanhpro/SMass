@@ -20,6 +20,9 @@ public static class EditCache
         return $"{path}|{id}|{boxes.IndexOf(hit)}|{string.Join("\n", SlideEditor.Read(path, id).Select(l => l.Text))}";
     }
 
+    static string Norm(string s) => s.Replace("\r", "\n").Replace("\v", "\n").Replace("\u000b", "\n").Trim();
+    public static bool Same(string a, string b) => Norm(a) == Norm(b);
+
     public static (double X, double Y) Center(string path, int id)
     {
         var b = SlideEditor.Boxes(path, id).Where(x => x != null).OrderByDescending(x => x!.W * x.H).FirstOrDefault();

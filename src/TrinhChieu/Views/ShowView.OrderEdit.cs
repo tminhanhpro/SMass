@@ -70,6 +70,11 @@ public partial class ShowView
             : "BỎ HẾT bài ở mọi phần của thứ tự lễ? (các phần vẫn giữ nguyên)";
         Warn(what, () =>
         {
+            if (_order != null)   // cả bản đang hiển thị trên màn chiếu, để chắc chắn bài cũ không quay lại
+            {
+                if (shownIndex is { } si) { if (si < _order.Slots.Count) OrderStore.Assign(_order.Slots[si], 0, "", ""); }
+                else foreach (var x in _order.Slots) OrderStore.Assign(x, 0, "", "");
+            }
             string part = shownIndex is { } p && p < _parts.Length ? _parts[p] : "";
             w.EditOrder(o =>
             {

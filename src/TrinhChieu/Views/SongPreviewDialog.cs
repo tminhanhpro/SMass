@@ -135,8 +135,9 @@ public sealed class SongPreviewDialog : Window
             if (view == null) return;
             var lines = SlideEditor.Read(_path, id);
             var used = new HashSet<int>();
-            var pairs = view.Paras.Select(p => (P: p, L: lines.FirstOrDefault(l => l.Text.TrimEnd() == p.Text.TrimEnd() && used.Add(l.Index)))).ToList();
-            if (pairs.Count == 0 || pairs.Any(x => x.L == null || x.L.OldFont)) return;
+            var pairs = view.Paras.Where(p => p.Text.Trim().Length > 0).Select(p => (P: p, L: lines.FirstOrDefault(l => !used.Contains(l.Index) && EditCache.Same(l.Text, p.Text)))).ToList();
+            foreach (var x in pairs) if (x.L != null) used.Add(x.L.Index);
+            if (pairs.Count == 0 || pairs.Any(x => x.L == null || x.L.OldFont)) { Logger.Error("Xem trước: không ghép được chữ với hình, dùng ô chữ thường (slide " + id + ")", null); return; }
             SaveAll();
             foreach (var old in card.Children.OfType<TextBox>().ToList()) card.Children.Remove(old);
             _fields.RemoveAll(f => f.SlideId == id);
