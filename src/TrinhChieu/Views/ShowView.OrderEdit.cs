@@ -47,7 +47,7 @@ public partial class ShowView
         var no = new Button { Content = "Huỷ", Background = Brushes.White, Foreground = Brushes.Black };
         ok.Click += (_, _) =>
         {
-            try { yes(); }
+            try { RebuildOrderUi(); yes(); }   // ẩn khung cảnh báo ngay khi đã đồng ý
             catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast("Không làm được: " + ex.Message); RebuildOrderUi(); }
         };
         no.Click += (_, _) => RebuildOrderUi();

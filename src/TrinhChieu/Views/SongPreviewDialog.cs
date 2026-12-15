@@ -155,8 +155,8 @@ public sealed class SongPreviewDialog : Window
                     Width = p.W * w, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
                     Background = Brushes.Transparent, BorderThickness = new Thickness(0),
                 };
-                foreach (var k in new[] { "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) box.Resources[k] = brush;
-                foreach (var k in new[] { "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" }) box.Resources[k] = Brushes.Transparent;
+                box.Classes.Add("onslide");   // trong suốt, chỉ viền mảnh (Styles.axaml)
+                foreach (var k in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) box.Resources[k] = brush;
                 var f = new Field { SlideId = id, Index = line.Index, Saved = line.Text, Box = box };
                 box.TextChanged += (_, _) => { if (Clean(f) != f.Saved) { _info.Text = "Đang lưu…"; _saveTimer.Stop(); _saveTimer.Start(); } };
                 box.LostFocus += (_, _) => SaveAll();
