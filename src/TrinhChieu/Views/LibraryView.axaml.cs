@@ -1656,6 +1656,17 @@ public partial class LibraryView : UserControl
         OrderChanged();
     }
 
+    /// <summary>Lọc sẵn theo phần lễ và mùa của ngày lễ để chọn bài cho phần vừa reset.</summary>
+    public void FilterFor(string part)
+    {
+        _part = SampleData.Parts.Contains(part) ? part : "";
+        var season = OrderSeason();
+        _season = SampleData.Seasons.Contains(season) ? season : "";
+        RefreshChips();
+        _shown = PageSize;
+        _ = RefreshListAsync();
+    }
+
     void OnClearSeason(object? s, RoutedEventArgs e) => ClearFilter(() => _season = "");
     void OnClearPart(object? s, RoutedEventArgs e) => ClearFilter(() => _part = "");
 

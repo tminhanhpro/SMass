@@ -153,6 +153,7 @@ public partial class MainWindow : Window
         _show.RefreshOrderBar();
         await _show.LoadOrderAsync(_lib.CurrentOrder);
     }
+    public void OpenLibraryFor(string part) { Navigate("lib"); _lib.FilterFor(part); }
     public ServiceOrder CurrentOrder => _lib.CurrentOrder;
     public void EditOrder(Action<ServiceOrder> change) => _lib.EditOrder(change);
     public Task ReloadOrderAsync() => _show.LoadOrderAsync(_lib.CurrentOrder);

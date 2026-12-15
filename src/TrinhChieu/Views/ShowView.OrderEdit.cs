@@ -70,13 +70,15 @@ public partial class ShowView
             : "BỎ HẾT bài ở mọi phần của thứ tự lễ? (các phần vẫn giữ nguyên)";
         Warn(what, () =>
         {
+            string part = shownIndex is { } p && p < _parts.Length ? _parts[p] : "";
             w.EditOrder(o =>
             {
                 var act = o.Slots.Where(x => !x.Off).ToList();
                 if (shownIndex is { } i) { if (i < act.Count) OrderStore.Assign(act[i], 0, "", ""); }
                 else foreach (var x in o.Slots) OrderStore.Assign(x, 0, "", "");
             });
-            _ = w.ReloadOrderAsync();
+            if (_order != null) _ = w.ReloadOrderAsync();
+            if (part.Length > 0) w.OpenLibraryFor(part);   // mở Thư viện, lọc sẵn theo phần lễ và mùa của ngày lễ
         });
     }
 
