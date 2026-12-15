@@ -47,7 +47,7 @@ public sealed class CalendarDialog : Window
     public CalendarDialog(DateOnly start, Action<DateOnly>? onPick = null)
     {
         _onPick = onPick;
-        Title = "Lịch phụng vụ";
+        Title = Loc.T("Lịch phụng vụ");
         Width = 860; Height = 640; MinWidth = 640; MinHeight = 520;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _selected = start;
@@ -55,10 +55,10 @@ public sealed class CalendarDialog : Window
 
         var prev = new Button { Content = "◀", MinWidth = 44, MinHeight = 40 };
         var next = new Button { Content = "▶", MinWidth = 44, MinHeight = 40 };
-        var today = new Button { Content = "Hôm nay", MinHeight = 40 };
-        ToolTip.SetTip(prev, "Tháng trước (PageUp)");
-        ToolTip.SetTip(next, "Tháng sau (PageDown)");
-        ToolTip.SetTip(today, "Về ngày hôm nay (Home)");
+        var today = new Button { Content = Loc.T("Hôm nay"), MinHeight = 40 };
+        ToolTip.SetTip(prev, Loc.T("Tháng trước (PageUp)"));
+        ToolTip.SetTip(next, Loc.T("Tháng sau (PageDown)"));
+        ToolTip.SetTip(today, Loc.T("Về ngày hôm nay (Home)"));
         prev.Click += (_, _) => ShiftMonth(-1);
         next.Click += (_, _) => ShiftMonth(1);
         today.Click += (_, _) => GoToday();
@@ -129,7 +129,7 @@ public sealed class CalendarDialog : Window
 
     void Render()
     {
-        _monthTitle.Text = $"Tháng {_month.Month} năm {_month.Year}";
+        _monthTitle.Text = Loc.TF("Tháng {0} năm {1}", _month.Month, _month.Year);
         _grid.Children.Clear();
         _grid.RowDefinitions.Clear();
         _grid.ColumnDefinitions.Clear();
@@ -137,7 +137,7 @@ public sealed class CalendarDialog : Window
         _grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         for (int c = 0; c < 7; c++)
         {
-            var h = new TextBlock { Text = Heads[c], FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4), Opacity = c == 0 ? 1 : 0.75 };
+            var h = new TextBlock { Text = Loc.T(Heads[c]), FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4), Opacity = c == 0 ? 1 : 0.75 };
             Grid.SetColumn(h, c); Grid.SetRow(h, 0);
             _grid.Children.Add(h);
         }
@@ -167,7 +167,7 @@ public sealed class CalendarDialog : Window
             var cell = new StackPanel { Spacing = 4, Margin = new Thickness(4) };
             cell.Children.Add(num);
             cell.Children.Add(dot);
-            if (date == todayDate) cell.Children.Add(new TextBlock { Text = "hôm nay", FontSize = 11, Opacity = 0.8 });
+            if (date == todayDate) cell.Children.Add(new TextBlock { Text = Loc.T("hôm nay"), FontSize = 11, Opacity = 0.8 });
 
             var btn = new Button
             {
@@ -177,8 +177,8 @@ public sealed class CalendarDialog : Window
                 BorderThickness = new Thickness(sel ? 3 : 1),
                 BorderBrush = new SolidColorBrush(sel ? Color.Parse("#E0A800") : Color.Parse("#60808080")),
             };
-            AutomationProperties_SetName(btn, $"{info.Title}, ngày {day} tháng {_month.Month}, áo lễ màu {info.Color}");
-            ToolTip.SetTip(btn, $"{info.Title} · áo lễ {info.Color}");
+            AutomationProperties_SetName(btn, Loc.TF("{0}, ngày {1} tháng {2}, áo lễ màu {3}", info.TitleText, day, _month.Month, info.ColorText));
+            ToolTip.SetTip(btn, Loc.TF("{0} · áo lễ {1}", info.TitleText, info.ColorText));
             btn.Click += (_, _) => Select(date);
             Grid.SetColumn(btn, idx % 7); Grid.SetRow(btn, 1 + idx / 7);
             _grid.Children.Add(btn);
@@ -192,8 +192,8 @@ public sealed class CalendarDialog : Window
     {
         _detail.Children.Clear();
         string[] dow = { "Chúa nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
-        _detail.Children.Add(new TextBlock { Text = $"{dow[(int)d.Date.DayOfWeek]}, {d.Date.Day}/{d.Date.Month}/{d.Date.Year}", Opacity = 0.8, FontSize = 15 });
-        _detail.Children.Add(new TextBlock { Text = d.Title, FontSize = 22, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
+        _detail.Children.Add(new TextBlock { Text = $"{Loc.T(dow[(int)d.Date.DayOfWeek])}, {d.Date.Day}/{d.Date.Month}/{d.Date.Year}", Opacity = 0.8, FontSize = 15 });
+        _detail.Children.Add(new TextBlock { Text = d.TitleText, FontSize = 22, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
 
         var chip = new Border
         {
@@ -203,7 +203,7 @@ public sealed class CalendarDialog : Window
         };
         var colorRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         colorRow.Children.Add(chip);
-        colorRow.Children.Add(new TextBlock { Text = $"Áo lễ màu {d.Color}", FontSize = 17, VerticalAlignment = VerticalAlignment.Center });
+        colorRow.Children.Add(new TextBlock { Text = Loc.TF("Áo lễ màu {0}", d.ColorText), FontSize = 17, VerticalAlignment = VerticalAlignment.Center });
         _detail.Children.Add(colorRow);
 
         void Line(string label, string value)
@@ -214,19 +214,19 @@ public sealed class CalendarDialog : Window
             p.Children.Add(new TextBlock { Text = value, FontSize = 16, TextWrapping = TextWrapping.Wrap });
             _detail.Children.Add(p);
         }
-        Line("Mùa", SeasonName(d.Season));
-        Line("Bậc lễ", d.Rank);
-        Line("Năm phụng vụ", d.Cycle);
-        Line("Ghi chú", d.Note);
+        Line(Loc.T("Mùa"), Loc.T(SeasonName(d.Season)));
+        Line(Loc.T("Bậc lễ"), d.RankText);
+        Line(Loc.T("Năm phụng vụ"), d.CycleText);
+        Line(Loc.T("Ghi chú"), d.NoteText);
         if (_onPick != null)
         {
-            var pick = new Button { Content = "Soạn lễ cho ngày này", MinHeight = 44, Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
-            ToolTip.SetTip(pick, "Đặt ngày này làm ngày lễ đang soạn: app điền tên lễ và lọc đúng mùa");
+            var pick = new Button { Content = Loc.T("Soạn lễ cho ngày này"), MinHeight = 44, Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+            ToolTip.SetTip(pick, Loc.T("Đặt ngày này làm ngày lễ đang soạn: app điền tên lễ và lọc đúng mùa"));
             var date = d.Date;
             pick.Click += (_, _) =>
             {
                 try { _onPick(date); Close(); }
-                catch (Exception ex) { Logger.Error("Soạn lễ cho ngày này lỗi", ex); MainWindow.Current?.Toast("Không đặt được ngày lễ: " + ex.Message); }
+                catch (Exception ex) { Logger.Error("Soạn lễ cho ngày này lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không đặt được ngày lễ: ") + ex.Message); }
             };
             _detail.Children.Add(pick);
         }
@@ -235,12 +235,12 @@ public sealed class CalendarDialog : Window
         {
             var got = ReadingStore.Instance.For(d.Date);
             if (got.Count > 0)
-                Line(got.Any(r => r.Source != null) ? "Bài đọc của ngày" : "Bài đọc đã nhập",
-                    string.Join("\n", got.Select(r => (r.Ref.Length > 0 ? $"{r.Part}: {r.Ref}" : $"{r.Part}: (có chữ, chưa ghi tham chiếu)") + (r.Source != null ? $" · nguồn: {r.Source}" : ""))));
+                Line(Loc.T(got.Any(r => r.Source != null) ? "Bài đọc của ngày" : "Bài đọc đã nhập"),
+                    string.Join("\n", got.Select(r => (r.Ref.Length > 0 ? Loc.TF("{0}: {1}", Loc.T(r.Part), r.Ref) : Loc.TF("{0}: (có chữ, chưa ghi tham chiếu)", Loc.T(r.Part))) + (r.Source != null ? Loc.TF(" · nguồn: {0}", r.Source) : ""))));
         }
         catch (Exception ex) { Logger.Error("Đọc bài đọc nhập tay lỗi", ex); }
-        var read = new Button { Content = "Bài đọc ngày này…", MinHeight = 40, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
-        ToolTip.SetTip(read, "Nhập tay bài đọc, Đáp ca, Alleluia và Tin Mừng của ngày đang chọn");
+        var read = new Button { Content = Loc.T("Bài đọc ngày này…"), MinHeight = 40, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+        ToolTip.SetTip(read, Loc.T("Nhập tay bài đọc, Đáp ca, Alleluia và Tin Mừng của ngày đang chọn"));
         var rdate = d.Date;
         read.Click += (_, _) =>
         {
@@ -250,11 +250,11 @@ public sealed class CalendarDialog : Window
                 dlg.Closed += (_, _) => { if (dlg.Saved) Render(); };
                 _ = dlg.ShowDialog(this);
             }
-            catch (Exception ex) { Logger.Error("Mở bài đọc lỗi", ex); MainWindow.Current?.Toast("Không mở được: " + ex.Message); }
+            catch (Exception ex) { Logger.Error("Mở bài đọc lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được: ") + ex.Message); }
         };
         _detail.Children.Add(read);
-        var imp = new Button { Content = "Nhập bài đọc từ file…", MinHeight = 40, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
-        ToolTip.SetTip(imp, "Nhập bài đọc của nhiều ngày một lần từ file chữ .txt (mã UTF-8) hoặc .pptx, cho giáo xứ soạn sẵn cả năm hoặc không có mạng ở nhà thờ");
+        var imp = new Button { Content = Loc.T("Nhập bài đọc từ file…"), MinHeight = 40, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+        ToolTip.SetTip(imp, Loc.T("Nhập bài đọc của nhiều ngày một lần từ file chữ .txt (mã UTF-8) hoặc .pptx, cho giáo xứ soạn sẵn cả năm hoặc không có mạng ở nhà thờ"));
         imp.Click += async (_, _) =>
         {
             try
@@ -263,24 +263,24 @@ public sealed class CalendarDialog : Window
                 if (top == null) return;
                 var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
                 {
-                    Title = "Chọn file bài đọc (.txt hoặc .pptx)",
+                    Title = Loc.T("Chọn file bài đọc (.txt hoặc .pptx)"),
                     AllowMultiple = false,
-                    FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("File bài đọc") { Patterns = new[] { "*.txt", "*.pptx" } } },
+                    FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType(Loc.T("File bài đọc")) { Patterns = new[] { "*.txt", "*.pptx" } } },
                 });
                 if (picked.Count == 0) return;
                 string? path = picked[0].TryGetLocalPath();
-                if (path == null) { MainWindow.Current?.Toast("Không lấy được đường dẫn file"); return; }
+                if (path == null) { MainWindow.Current?.Toast(Loc.T("Không lấy được đường dẫn file")); return; }
                 var res = ReadingImport.Parse(path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase) ? ReadingImport.ReadPptx(path) : ReadingImport.ReadFile(path));
                 var dlg = new ReadingImportDialog(Path.GetFileName(path), res);
                 dlg.Closed += (_, _) => { if (dlg.Imported) Render(); };
                 _ = dlg.ShowDialog(this);
             }
             catch (InvalidDataException ex) { MainWindow.Current?.Toast(ex.Message); }
-            catch (Exception ex) { Logger.Error("Nhập bài đọc từ file lỗi", ex); MainWindow.Current?.Toast("Không nhập được: " + ex.Message); }
+            catch (Exception ex) { Logger.Error("Nhập bài đọc từ file lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không nhập được: ") + ex.Message); }
         };
         _detail.Children.Add(imp);
-        var custom = new Button { Content = "Lễ riêng của giáo xứ…", MinHeight = 40, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
-        ToolTip.SetTip(custom, "Thêm hoặc sửa các lễ riêng của giáo xứ (ví dụ lễ bổn mạng), lặp lại mỗi năm");
+        var custom = new Button { Content = Loc.T("Lễ riêng của giáo xứ…"), MinHeight = 40, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+        ToolTip.SetTip(custom, Loc.T("Thêm hoặc sửa các lễ riêng của giáo xứ (ví dụ lễ bổn mạng), lặp lại mỗi năm"));
         custom.Click += (_, _) =>
         {
             try
@@ -289,12 +289,12 @@ public sealed class CalendarDialog : Window
                 dlg.Closed += (_, _) => { if (dlg.Saved) Render(); };
                 _ = dlg.ShowDialog(this);
             }
-            catch (Exception ex) { Logger.Error("Mở lễ riêng của giáo xứ lỗi", ex); MainWindow.Current?.Toast("Không mở được: " + ex.Message); }
+            catch (Exception ex) { Logger.Error("Mở lễ riêng của giáo xứ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được: ") + ex.Message); }
         };
         _detail.Children.Add(custom);
         _detail.Children.Add(new TextBlock
         {
-            Text = "Lịch tính offline theo Lịch chung và lệ Việt Nam. Chưa có lễ nhớ các thánh; chủ dự án cần đối chiếu với lịch giấy của giáo phận.",
+            Text = Loc.T("Lịch tính offline theo Lịch chung và lệ Việt Nam. Chưa có lễ nhớ các thánh; chủ dự án cần đối chiếu với lịch giấy của giáo phận."),
             FontSize = 12, Opacity = 0.65, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0),
         });
     }

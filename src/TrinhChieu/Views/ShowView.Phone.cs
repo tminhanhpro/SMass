@@ -43,13 +43,13 @@ public partial class ShowView
             _phone.Closed += (_, _) => _phone = null;
             _phone.Show(win);
         }
-        catch (Exception ex) { Logger.Error("Bật điều khiển điện thoại lỗi", ex); MainWindow.Current?.Toast("Không bật được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Bật điều khiển điện thoại lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không bật được: ") + ex.Message); }
     }
 
     /// <summary>6.2: lệnh từ điện thoại đi đúng đường của phím tắt khi GO. Đang EDIT hoặc đang hỏi kết thúc thì không đổi màn chiếu.</summary>
     (string, string) PhoneCommand(string c)
     {
-        if (c == "page") return ("text/html", PhonePage);
+        if (c == "page") return ("text/html", PhoneLang.Page(PhonePage));   // 14.9c
         Key? key = c switch { "next" => Key.Right, "prev" => Key.Left, "black" => Key.B, "white" => Key.W, _ => null };
         if (key is { } k && _go && !_confirmEnd && !_loadingOrder) OnGoKeys(new KeyEventArgs { Key = k });
         // 13.4: chữ chạy bật/tắt và đặt nhanh dòng chữ; dùng được cả khi EDIT vì không đổi slide
@@ -81,13 +81,14 @@ public partial class ShowView
                 if (n >= 1 && n <= _slides.Length) { if (Covered) ClearCover(); GoTo(n - 1); }
             }
         }
-        string info = !_go ? "Máy đang soạn (EDIT)" : BlackBtn.IsChecked == true ? "MÀN ĐEN"
-            : _counting ? "Đếm ngược " + CountText : ParishBtn.IsChecked == true ? "Hình giáo xứ" : WhiteBtn.IsChecked == true ? "MÀN TRẮNG" : "Đang chiếu";
+        string info = !_go ? Loc.T("Máy đang soạn (EDIT)") : BlackBtn.IsChecked == true ? Loc.T("MÀN ĐEN")
+            : _counting ? Loc.T("Đếm ngược ") + CountText : ParishBtn.IsChecked == true ? Loc.T("Hình giáo xứ") : WhiteBtn.IsChecked == true ? Loc.T("MÀN TRẮNG") : Loc.T("Đang chiếu");
         var state = new Dictionary<string, object>
         {
             ["n"] = _live + 1, ["total"] = _slides.Length, ["info"] = info, ["cur"] = PhoneLine(_live), ["nxt"] = PhoneLine(_live + 1),
-            ["song"] = _deckName.TryGetValue(_item, out var name) ? name : _parts.Length > _item ? _parts[_item] : "",
+            ["song"] = _deckName.TryGetValue(_item, out var name) ? name : _parts.Length > _item ? Loc.T(_parts[_item]) : "",
             ["item"] = _item,
+            ["lang"] = Loc.Lang,   // 14.9c: đổi ngôn ngữ trên máy chiếu thì điện thoại tải lại trang
             ["scr"] = _out != null,   // 13.4h: màn chiếu đang bật
             ["reh"] = _rehearsing,
             ["tick"] = TickerDialog.On && TickerDialog.Message.Length > 0,
@@ -105,12 +106,12 @@ public partial class ShowView
         {
             string part = _parts[i];
             string name = _deckName.TryGetValue(i, out var dn) ? dn : "";
-            list.Add(new { i, t = name.Length > 0 && name != part ? $"{i + 1}. {part} · {name}" : $"{i + 1}. {part}" });
+            list.Add(new { i, t = name.Length > 0 && name != part ? $"{i + 1}. {Loc.T(part)} · {name}" : $"{i + 1}. {Loc.T(part)}" });
         }
         return list;
     }
 
-    const string PhonePage = """
+    internal const string PhonePage = """
 <!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SMass</title><style>:root{--bg:#14141c;--fg:#fff;--bt:#2c2c3c;--dim:#aab;--z:1}html.light{--bg:#f2f2f7;--fg:#14141c;--bt:#dcdce6;--dim:#55556a}
 body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font-family:system-ui;text-align:center}
@@ -142,7 +143,7 @@ if(r.status==403){i.textContent='Đã bị ngắt. Quét lại mã QR';return}
 apply(await r.json(),c)
 }
 catch(e){i.textContent='Mất kết nối, đang thử lại...'}finally{busy=false}}
-function apply(d,c){scrOn=!!d.scr;scr.textContent='Màn chiếu: '+(d.scr?'BẬT':'tắt')+(d.reh?' · đang tập dượt':'');if(!!d.ro!==ro){ro=!!d.ro;setLock(locked,true)}tick.textContent='Chữ chạy: '+(d.tick?'BẬT':'tắt');if(document.activeElement!==tm&&c!='tmset')tm.value=d.tm||'';if(d.order)renderList(d.order,d.item);n.textContent=d.n+' / '+d.total;i.textContent=d.info;song.textContent=d.song;if(c!='state')navigator.vibrate?.(30);cur.textContent=d.cur;nxt.textContent=d.nxt?'Kế: '+d.nxt:''}
+function apply(d,c){if(d.lang&&d.lang!==document.documentElement.lang){location.reload();return}scrOn=!!d.scr;scr.textContent='Màn chiếu: '+(d.scr?'BẬT':'tắt')+(d.reh?' · đang tập dượt':'');if(!!d.ro!==ro){ro=!!d.ro;setLock(locked,true)}tick.textContent='Chữ chạy: '+(d.tick?'BẬT':'tắt');if(document.activeElement!==tm&&c!='tmset')tm.value=d.tm||'';if(d.order)renderList(d.order,d.item);n.textContent=d.n+' / '+d.total;i.textContent=d.info;song.textContent=d.song;if(c!='state')navigator.vibrate?.(30);cur.textContent=d.cur;nxt.textContent=d.nxt?'Kế: '+d.nxt:''}
 // 13.4i: kết nối đẩy (SSE). Trạng thái hiện ngay khi máy chiếu đổi; hỏng thì tự quay về hỏi mỗi 1,5 giây.
 let es=null,live=false,lastMsg=0;
 function startStream(){if(!window.EventSource||es)return;

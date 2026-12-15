@@ -35,8 +35,8 @@ public sealed class SongBookStore
     public string Create(string? name)
     {
         string n = (name ?? "").Trim();
-        if (n.Length == 0) throw new ArgumentException("Hãy gõ tên sách");
-        if (All.Any(b => TextUtil.Plain(b.Name) == TextUtil.Plain(n))) throw new ArgumentException("Đã có sách tên này");
+        if (n.Length == 0) throw new ArgumentException(Loc.T("Hãy gõ tên sách"));
+        if (All.Any(b => TextUtil.Plain(b.Name) == TextUtil.Plain(n))) throw new ArgumentException(Loc.T("Đã có sách tên này"));
         Change(list => list.Add(new SongBook(n, new())));
         return n;
     }
@@ -45,7 +45,7 @@ public sealed class SongBookStore
 
     public void Add(string book, long songId) => Change(list =>
     {
-        var b = Find(list, book) ?? throw new ArgumentException("Không còn sách này");
+        var b = Find(list, book) ?? throw new ArgumentException(Loc.T("Không còn sách này"));
         if (!b.Songs.Contains(songId)) b.Songs.Add(songId);
     });
 

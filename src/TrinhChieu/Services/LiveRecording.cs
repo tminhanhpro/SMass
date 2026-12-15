@@ -35,7 +35,7 @@ public static class LiveRecording
             File.Delete(probe);
             return "";
         }
-        catch (Exception ex) { Logger.Error("Thư mục ghi dự phòng không dùng được", ex); return "Không ghi được vào thư mục: " + dir; }
+        catch (Exception ex) { Logger.Error("Thư mục ghi dự phòng không dùng được", ex); return Loc.T("Không ghi được vào thư mục: ") + dir; }
     }
 
     /// <summary>Số byte còn trống, -1 nếu không biết (thư mục mạng).</summary>

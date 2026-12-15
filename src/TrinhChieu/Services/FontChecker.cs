@@ -25,7 +25,7 @@ public static class FontChecker
     public static Result Check(string path, ISet<string> installed)
     {
         if (!DeckKind.IsOpenXml(path))
-            return new Result(false, Array.Empty<string>(), Array.Empty<string>(), "File .ppt cũ chưa kiểm tra font được (cần mở bằng PowerPoint)");
+            return new Result(false, Array.Empty<string>(), Array.Empty<string>(), Loc.T("File .ppt cũ chưa kiểm tra font được (cần mở bằng PowerPoint)"));
         try
         {
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -59,7 +59,7 @@ public static class FontChecker
         catch (Exception ex)
         {
             Logger.Error("Kiểm tra font lỗi: " + path, ex);
-            return new Result(false, Array.Empty<string>(), Array.Empty<string>(), "Không đọc được file để kiểm tra font");
+            return new Result(false, Array.Empty<string>(), Array.Empty<string>(), Loc.T("Không đọc được file để kiểm tra font"));
         }
     }
 }

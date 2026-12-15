@@ -40,8 +40,8 @@ public static class RefrainKeys
     /// <summary>Trả về lý do nếu phím không dùng được (đã có tác dụng khác), null nếu dùng được.</summary>
     public static string? Conflict(Key k)
     {
-        if (Reserved.TryGetValue(k, out var why)) return why;
-        if (!Choices.Contains(k)) return "Chỉ dùng được phím chữ A–Z";
+        if (Reserved.TryGetValue(k, out var why)) return Loc.T(why);
+        if (!Choices.Contains(k)) return Loc.T("Chỉ dùng được phím chữ A–Z");
         return null;
     }
 

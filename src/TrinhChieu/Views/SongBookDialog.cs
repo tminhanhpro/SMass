@@ -13,11 +13,11 @@ public sealed class SongBookDialog : Window
 {
     public sealed record Result(long SongId, string Title, string Path);
 
-    readonly TextBox _bookSearch = new() { Watermark = "Tìm sách" };
+    readonly TextBox _bookSearch = new() { Watermark = Loc.T("Tìm sách") };
     readonly ListBox _books = new();
-    readonly TextBox _newBook = new() { Watermark = "Tên sách mới" };
-    readonly TextBox _search = new() { Watermark = "Tìm theo tên bài hoặc lời" };
-    readonly CheckBox _whole = new() { Content = "Tìm trong cả thư viện (để thêm bài vào sách)" };
+    readonly TextBox _newBook = new() { Watermark = Loc.T("Tên sách mới") };
+    readonly TextBox _search = new() { Watermark = Loc.T("Tìm theo tên bài hoặc lời") };
+    readonly CheckBox _whole = new() { Content = Loc.T("Tìm trong cả thư viện (để thêm bài vào sách)") };
     readonly ListBox _songs = new();
     readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap };
     readonly SongBookStore _store = SongBookStore.Instance;
@@ -28,7 +28,7 @@ public sealed class SongBookDialog : Window
 
     SongBookDialog(OrderSlot? slot)
     {
-        Title = slot == null ? "Sách hát" : "Sách hát · " + slot.Part;
+        Title = slot == null ? Loc.T("Sách hát") : Loc.T("Sách hát") + " · " + Loc.T(slot.Part);
         Width = 1020;
         Height = 600;
         MinWidth = 900;
@@ -38,7 +38,7 @@ public sealed class SongBookDialog : Window
         var left = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(0, 0, 12, 0) };
         _bookSearch.Margin = _search.Margin = new Thickness(0, 0, 0, 8);
         _newBook.Margin = new Thickness(0, 8, 0, 8);
-        var bookBar = Bar(Chip("Tạo sách", Create), Chip("Xoá sách", DeleteBook));
+        var bookBar = Bar(Chip(Loc.T("Tạo sách"), Create), Chip(Loc.T("Xoá sách"), DeleteBook));
         Place(left, _bookSearch, 0);
         Place(left, _books, 1);
         Place(left, _newBook, 2);
@@ -55,9 +55,9 @@ public sealed class SongBookDialog : Window
         body.Children.Add(left);
         body.Children.Add(right);
 
-        var bar = Bar(Chip("Bài mới…", NewSong), Chip("Đổi tên bài", RenameSong), Chip("Xoá bài khỏi thư viện", DeleteSongAsync), Chip("Thêm vào sách", AddSong), Chip("Bỏ khỏi sách", RemoveSong), Chip("Xuất sách này", Export));
-        if (slot != null) bar.Children.Add(Chip("Thêm vào lễ", AddToMass, true));
-        bar.Children.Add(Chip("Đóng", () => Close(null)));
+        var bar = Bar(Chip(Loc.T("Bài mới…"), NewSong), Chip(Loc.T("Đổi tên bài"), RenameSong), Chip(Loc.T("Xoá bài khỏi thư viện"), DeleteSongAsync), Chip(Loc.T("Thêm vào sách"), AddSong), Chip(Loc.T("Bỏ khỏi sách"), RemoveSong), Chip(Loc.T("Xuất sách này"), Export));
+        if (slot != null) bar.Children.Add(Chip(Loc.T("Thêm vào lễ"), AddToMass, true));
+        bar.Children.Add(Chip(Loc.T("Đóng"), () => Close(null)));
         bar.HorizontalAlignment = HorizontalAlignment.Right;
         bar.Margin = new Thickness(0, 10, 0, 0);
 
@@ -96,7 +96,7 @@ public sealed class SongBookDialog : Window
     void Guard(Action a)
     {
         try { a(); }
-        catch (Exception ex) { Logger.Error("Sách hát lỗi", ex); _note.Text = "Không làm được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Sách hát lỗi", ex); _note.Text = Loc.T("Không làm được: ") + ex.Message; }
     }
 
     void FillBooks() => FillBooks(Book);
@@ -122,9 +122,9 @@ public sealed class SongBookDialog : Window
         var list = rows.ToList();
         _songs.ItemsSource = list.Take(300)
             .Select(s => new ListBoxItem { Content = (_whole.IsChecked == true && inBook.Contains(s.Id) ? "✓ " : "") + s.Title, Tag = s }).ToList();
-        _note.Text = Book == null ? "Gõ tên rồi bấm \"Tạo sách\"."
-            : list.Count > 300 ? "Đang hiện 300 bài đầu, gõ thêm để lọc."
-            : list.Count == 0 ? "Chưa có bài. Tích \"Tìm trong cả thư viện\" để thêm." : $"{list.Count} bài";
+        _note.Text = Book == null ? Loc.T("Gõ tên rồi bấm \"Tạo sách\".")
+            : list.Count > 300 ? Loc.T("Đang hiện 300 bài đầu, gõ thêm để lọc.")
+            : list.Count == 0 ? Loc.T("Chưa có bài. Tích \"Tìm trong cả thư viện\" để thêm.") : Loc.TF("{0} bài", list.Count);
     }
 
     void Create() => Guard(() =>
@@ -141,11 +141,11 @@ public sealed class SongBookDialog : Window
         try
         {
             if (Book is not { } b) return;
-            if (!await PinDialog.AllowAsync(this, $"xoá sách \"{b}\"")) return;
+            if (!await PinDialog.AllowAsync(this, Loc.TF("xoá sách \"{0}\"", b))) return;
             _store.Delete(b);
             FillBooks(null);
         }
-        catch (Exception ex) { Logger.Error("Không xoá được sách", ex); _note.Text = "Không xoá được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Không xoá được sách", ex); _note.Text = Loc.T("Không xoá được: ") + ex.Message; }
     }
 
     /// <summary>12.3c: tạo bài mới; có chọn sách thì thêm luôn vào sách đó.</summary>
@@ -160,71 +160,71 @@ public sealed class SongBookDialog : Window
             _whole.IsChecked = false;
             _search.Text = "";
             FillSongs();
-            _note.Text = book != null ? $"Đã tạo bài mới và thêm vào sách \"{book}\"." : "Đã tạo bài mới trong thư viện (chưa có sách nào được chọn).";
+            _note.Text = book != null ? Loc.TF("Đã tạo bài mới và thêm vào sách \"{0}\".", book) : Loc.T("Đã tạo bài mới trong thư viện (chưa có sách nào được chọn).");
         }
-        catch (Exception ex) { Logger.Error("Tạo bài mới lỗi", ex); _note.Text = "Không tạo được bài: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Tạo bài mới lỗi", ex); _note.Text = Loc.T("Không tạo được bài: ") + ex.Message; }
     }
 
     async void RenameSong()
     {
         try
         {
-            if (Song is not { } s) { _note.Text = "Hãy chọn một bài."; return; }
+            if (Song is not { } s) { _note.Text = Loc.T("Hãy chọn một bài."); return; }
             var box = new TextBox { Text = s.Title, MinWidth = 340, Margin = new Thickness(0, 0, 0, 12) };
-            var ok = new Button { Content = "Đổi tên" };
+            var ok = new Button { Content = Loc.T("Đổi tên") };
             ok.Classes.Add("chip"); ok.Classes.Add("active");
-            var no = new Button { Content = "Huỷ" };
+            var no = new Button { Content = Loc.T("Huỷ") };
             no.Classes.Add("chip");
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
             row.Children.Add(no); row.Children.Add(ok);
             var col = new StackPanel { Margin = new Thickness(16) };
             col.Children.Add(box); col.Children.Add(row);
-            var dlg = new Window { Title = "Đổi tên bài", SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = col };
+            var dlg = new Window { Title = Loc.T("Đổi tên bài"), SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = col };
             ok.Click += (_, _) => dlg.Close(box.Text);
             no.Click += (_, _) => dlg.Close(null);
             string? name = await dlg.ShowDialog<string?>(this);
             if (name == null || name.Trim().Length == 0 || name.Trim() == s.Title) return;
             LibraryDb.Instance.Rename(s.Id, name);
             FillSongs();
-            _note.Text = $"Đã đổi tên thành \"{name.Trim()}\". File .pptx giữ nguyên tên cũ.";
+            _note.Text = Loc.TF("Đã đổi tên thành \"{0}\". File .pptx giữ nguyên tên cũ.", name.Trim());
         }
-        catch (Exception ex) { Logger.Error("Đổi tên bài lỗi", ex); _note.Text = "Không đổi được tên: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Đổi tên bài lỗi", ex); _note.Text = Loc.T("Không đổi được tên: ") + ex.Message; }
     }
 
     async void DeleteSongAsync()
     {
         try
         {
-            if (Song is not { } s) { _note.Text = "Hãy chọn một bài."; return; }
-            if (!await PinDialog.AllowAsync(this, $"xoá bài \"{s.Title}\" khỏi thư viện")) return;
+            if (Song is not { } s) { _note.Text = Loc.T("Hãy chọn một bài."); return; }
+            if (!await PinDialog.AllowAsync(this, Loc.TF("xoá bài \"{0}\" khỏi thư viện", s.Title))) return;
             LibraryDb.Instance.DeleteSong(s.Id);
             FillSongs();
-            _note.Text = $"Đã xoá \"{s.Title}\" khỏi thư viện. File .pptx trên máy không bị xoá.";
+            _note.Text = Loc.TF("Đã xoá \"{0}\" khỏi thư viện. File .pptx trên máy không bị xoá.", s.Title);
         }
-        catch (Exception ex) { Logger.Error("Xoá bài lỗi", ex); _note.Text = "Không xoá được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Xoá bài lỗi", ex); _note.Text = Loc.T("Không xoá được: ") + ex.Message; }
     }
 
     void AddSong() => Guard(() =>
     {
-        if (Book is not { } b || Song is not { } s) { _note.Text = "Hãy chọn một sách và một bài."; return; }
+        if (Book is not { } b || Song is not { } s) { _note.Text = Loc.T("Hãy chọn một sách và một bài."); return; }
         _store.Add(b, s.Id);
         FillSongs();
-        _note.Text = $"Đã thêm \"{s.Title}\" vào sách \"{b}\".";
+        _note.Text = Loc.TF("Đã thêm \"{0}\" vào sách \"{1}\".", s.Title, b);
     });
 
     void RemoveSong() => Guard(() =>
     {
-        if (Book is not { } b || Song is not { } s) { _note.Text = "Hãy chọn một sách và một bài."; return; }
+        if (Book is not { } b || Song is not { } s) { _note.Text = Loc.T("Hãy chọn một sách và một bài."); return; }
         _store.Remove(b, s.Id);
         FillSongs();
-        _note.Text = $"Đã bỏ \"{s.Title}\" khỏi sách (bài vẫn còn trong thư viện).";
+        _note.Text = Loc.TF("Đã bỏ \"{0}\" khỏi sách (bài vẫn còn trong thư viện).", s.Title);
     });
 
     void AddToMass() => Guard(() =>
     {
-        if (Song is not { } s) { _note.Text = "Hãy chọn một bài."; return; }
+        if (Song is not { } s) { _note.Text = Loc.T("Hãy chọn một bài."); return; }
         var file = s.Files.FirstOrDefault(f => File.Exists(f.Path));
-        if (file == null) { _note.Text = "File của bài này không còn trên máy."; return; }
+        if (file == null) { _note.Text = Loc.T("File của bài này không còn trên máy."); return; }
         Close(new Result(s.Id, s.Title, file.Path));
     });
 
@@ -232,15 +232,15 @@ public sealed class SongBookDialog : Window
     {
         try
         {
-            if (Book is not { } b) { _note.Text = "Hãy chọn một sách."; return; }
-            var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Chọn thư mục để xuất sách" });
+            if (Book is not { } b) { _note.Text = Loc.T("Hãy chọn một sách."); return; }
+            var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Loc.T("Chọn thư mục để xuất sách") });
             if (picked.Count == 0 || picked[0].Path is not { IsFile: true } uri) return;
             var ids = _store.Songs(b).ToHashSet();
             var songs = LibraryDb.Instance.List().Where(s => ids.Contains(s.Id))
                 .SelectMany(s => s.Files.Select(f => (s.Title, b, f.Path))).ToList();
             var r = await Task.Run(() => SongExport.Run(songs, uri.LocalPath));
-            _note.Text = $"Đã xuất {r.Copied} file" + (r.Missing > 0 ? $", {r.Missing} file không còn trên máy" : "") + (r.Failed > 0 ? $", {r.Failed} file chép lỗi" : "");
+            _note.Text = Loc.TF("Đã xuất {0} file", r.Copied) + (r.Missing > 0 ? Loc.TF(", {0} file không còn trên máy", r.Missing) : "") + (r.Failed > 0 ? Loc.TF(", {0} file chép lỗi", r.Failed) : "");
         }
-        catch (Exception ex) { Logger.Error("Xuất sách lỗi", ex); _note.Text = "Không xuất được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Xuất sách lỗi", ex); _note.Text = Loc.T("Không xuất được: ") + ex.Message; }
     }
 }

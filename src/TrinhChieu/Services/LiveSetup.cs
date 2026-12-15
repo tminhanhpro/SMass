@@ -108,12 +108,12 @@ public static class LiveSetup
 
     public static string Label(DeviceKind k) => k switch
     {
-        DeviceKind.HdmiCapture => "thiết bị thu HDMI (máy quay chuyên nghiệp)",
-        DeviceKind.PhoneCamera => "điện thoại làm máy quay",
-        DeviceKind.Webcam => "máy quay máy tính",
-        DeviceKind.VirtualCamera => "camera ảo (OBS hoặc phần mềm khác)",
-        DeviceKind.Microphone => "micro",
-        DeviceKind.HdmiAudio => "tiếng từ thiết bị thu HDMI / đường line",
+        DeviceKind.HdmiCapture => Loc.T("thiết bị thu HDMI (máy quay chuyên nghiệp)"),
+        DeviceKind.PhoneCamera => Loc.T("điện thoại làm máy quay"),
+        DeviceKind.Webcam => Loc.T("máy quay máy tính"),
+        DeviceKind.VirtualCamera => Loc.T("camera ảo (OBS hoặc phần mềm khác)"),
+        DeviceKind.Microphone => Loc.T("micro"),
+        DeviceKind.HdmiAudio => Loc.T("tiếng từ thiết bị thu HDMI / đường line"),
         _ => "",
     };
 
@@ -144,10 +144,10 @@ public static class LiveSetup
     {
         url = (url ?? "").Trim();
         if (url.Length == 0) return "";
-        if (url.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch))) return "Địa chỉ không được có dấu cách hay ký tự lạ. Chép lại đúng từ app trên điện thoại.";
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return "Địa chỉ chưa đúng. Ví dụ: rtsp://192.168.1.20:8554/live hoặc http://192.168.1.20:8080/video";
-        if (!NetSchemes.Contains(u.Scheme.ToLowerInvariant())) return "Chỉ nhận địa chỉ bắt đầu bằng rtsp://, rtsps://, http://, https:// hoặc rtmp://.";
-        if (u.Host.Length == 0) return "Thiếu địa chỉ máy (ví dụ 192.168.1.20).";
+        if (url.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch))) return Loc.T("Địa chỉ không được có dấu cách hay ký tự lạ. Chép lại đúng từ app trên điện thoại.");
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return Loc.T("Địa chỉ chưa đúng. Ví dụ: rtsp://192.168.1.20:8554/live hoặc http://192.168.1.20:8080/video");
+        if (!NetSchemes.Contains(u.Scheme.ToLowerInvariant())) return Loc.T("Chỉ nhận địa chỉ bắt đầu bằng rtsp://, rtsps://, http://, https:// hoặc rtmp://.");
+        if (u.Host.Length == 0) return Loc.T("Thiếu địa chỉ máy (ví dụ 192.168.1.20).");
         return "";
     }
 
@@ -160,7 +160,7 @@ public static class LiveSetup
 
     public static bool HasVideo(Config c) => c.NetUrl.Length > 0 || c.VideoName.Length > 0 || c.VideoAlt.Length > 0;
 
-    public static string VideoLabel(Config c) => c.NetUrl.Length > 0 ? "điện thoại qua mạng (" + MaskUrl(c.NetUrl) + ")" : c.VideoName.Length > 0 ? c.VideoName : "";
+    public static string VideoLabel(Config c) => c.NetUrl.Length > 0 ? Loc.TF("điện thoại qua mạng ({0})", MaskUrl(c.NetUrl)) : c.VideoName.Length > 0 ? c.VideoName : "";
 
     /// <summary>Đối số FFmpeg để mở nguồn hình (và tiếng nếu NetAudio). Dùng chung cho chụp thử (9.1) và phát (9.3).</summary>
     public static string[] VideoInputArgs(Config c)
@@ -188,7 +188,7 @@ public static class LiveSetup
     /// <summary>Chụp một khung hình từ máy quay đã chọn vào file jpg. Trả về lý do lỗi bằng tiếng Việt, hoặc "" nếu được.</summary>
     public static string Snapshot(string exe, Config c, string outFile)
     {
-        if (!HasVideo(c)) return "Chưa chọn máy quay.";
+        if (!HasVideo(c)) return Loc.T("Chưa chọn máy quay.");
         string bad = ValidateNetUrl(c.NetUrl);
         if (bad.Length > 0) return bad;
         try { if (File.Exists(outFile)) File.Delete(outFile); } catch { /* file cũ bị khoá: ffmpeg sẽ báo */ }
@@ -224,18 +224,18 @@ public static class LiveSetup
     /// <summary>Lời nhận xét cho người dùng về mức micro (đỉnh âm lượng: gần 0 dB là to, dưới -40 dB là gần như im).</summary>
     public static string DescribeVolume(Volume? v)
     {
-        if (v == null) return "Không đo được. Micro đang bị app khác dùng, hoặc đã rút.";
-        if (v.MaxDb <= -60) return "Gần như không có tiếng (đỉnh " + v.MaxDb.ToString("0") + " dB). Kiểm tra micro đã bật chưa, đã cắm đúng chưa, hoặc nút tắt tiếng trên mixer.";
-        if (v.MaxDb < -30) return "Tiếng RẤT NHỎ (đỉnh " + v.MaxDb.ToString("0") + " dB). Tăng âm lượng micro hoặc đến gần hơn.";
-        if (v.MaxDb < -12) return "Tiếng vừa, nghe rõ (đỉnh " + v.MaxDb.ToString("0") + " dB).";
-        if (v.MaxDb < -1) return "Tiếng to, vẫn còn chỗ dư (đỉnh " + v.MaxDb.ToString("0") + " dB).";
-        return "Tiếng QUÁ TO, bị vỡ (đỉnh " + v.MaxDb.ToString("0") + " dB). Giảm âm lượng micro.";
+        if (v == null) return Loc.T("Không đo được. Micro đang bị app khác dùng, hoặc đã rút.");
+        if (v.MaxDb <= -60) return Loc.TF("Gần như không có tiếng (đỉnh {0} dB). Kiểm tra micro đã bật chưa, đã cắm đúng chưa, hoặc nút tắt tiếng trên mixer.", v.MaxDb.ToString("0"));
+        if (v.MaxDb < -30) return Loc.TF("Tiếng RẤT NHỎ (đỉnh {0} dB). Tăng âm lượng micro hoặc đến gần hơn.", v.MaxDb.ToString("0"));
+        if (v.MaxDb < -12) return Loc.TF("Tiếng vừa, nghe rõ (đỉnh {0} dB).", v.MaxDb.ToString("0"));
+        if (v.MaxDb < -1) return Loc.TF("Tiếng to, vẫn còn chỗ dư (đỉnh {0} dB).", v.MaxDb.ToString("0"));
+        return Loc.TF("Tiếng QUÁ TO, bị vỡ (đỉnh {0} dB). Giảm âm lượng micro.", v.MaxDb.ToString("0"));
     }
 
     /// <summary>Đo micro trong vài giây. Trả về (nhận xét, có đo được không).</summary>
     public static (string Text, bool Ok) TestMic(string exe, Config c, int seconds = 3)
     {
-        if (c.AudioName.Length == 0 && c.AudioAlt.Length == 0) return ("Chưa chọn micro.", false);
+        if (c.AudioName.Length == 0 && c.AudioAlt.Length == 0) return (Loc.T("Chưa chọn micro."), false);
         string log = FfmpegInfo.RunArgs(exe, VolumeArgs(c, seconds), (seconds + 12) * 1000);
         var v = ParseVolume(log);
         if (v == null) { Logger.Info("Thử micro không được: " + Tail(log)); return (ExplainError(log, "micro"), false); }
@@ -243,24 +243,29 @@ public static class LiveSetup
     }
 
     /// <summary>Đoán lý do từ nhật ký lỗi của FFmpeg và nói bằng tiếng Việt dễ hiểu.</summary>
-    public static string ExplainError(string log, string what)
+    public static string ExplainError(string log, string what) =>
+        ExplainKnown(log, what) ?? Loc.TF("Không dùng được {0}. Chi tiết đã ghi vào nhật ký.", Loc.T(what));
+
+    /// <summary>Như <see cref="ExplainError"/> nhưng trả null khi không nhận ra lỗi (để nơi gọi tự nói câu chung của mình, không phải so chữ).</summary>
+    public static string? ExplainKnown(string log, string what)
     {
+        string w = Loc.T(what);
         string l = (log ?? "").ToLowerInvariant();
         if (l.Contains("401 unauthorized") || l.Contains("authorization failed") || l.Contains("unauthorized"))
-            return "Điện thoại từ chối vì sai tên hoặc mật khẩu. Kiểm tra lại trong app trên điện thoại.";
+            return Loc.T("Điện thoại từ chối vì sai tên hoặc mật khẩu. Kiểm tra lại trong app trên điện thoại.");
         if (l.Contains("connection refused") || l.Contains("connection timed out") || l.Contains("network is unreachable") || l.Contains("no route to host") || l.Contains("timed out"))
-            return "Không nối được tới điện thoại. Kiểm tra: điện thoại và máy tính cùng Wi-Fi, app camera trên điện thoại đang chạy và đang phát, địa chỉ và cổng đúng, Windows Firewall không chặn.";
+            return Loc.T("Không nối được tới điện thoại. Kiểm tra: điện thoại và máy tính cùng Wi-Fi, app camera trên điện thoại đang chạy và đang phát, địa chỉ và cổng đúng, Windows Firewall không chặn.");
         if (l.Contains("404 not found") || l.Contains("server returned 404"))
-            return "Điện thoại có trả lời nhưng không có luồng ở địa chỉ này. Kiểm tra đoạn đuôi của địa chỉ (ví dụ /live hay /video).";
+            return Loc.T("Điện thoại có trả lời nhưng không có luồng ở địa chỉ này. Kiểm tra đoạn đuôi của địa chỉ (ví dụ /live hay /video).");
         if (l.Contains("could not run graph") || l.Contains("i/o error") || l.Contains("could not find video device") || l.Contains("could not find audio device"))
-            return $"Không mở được {what}. Có thể đã rút ra, hoặc tên đã đổi: bấm \"Quét lại\" rồi chọn lại.";
+            return Loc.TF("Không mở được {0}. Có thể đã rút ra, hoặc tên đã đổi: bấm \"Quét lại\" rồi chọn lại.", w);
         if (l.Contains("device or resource busy") || l.Contains("already in use") || l.Contains("could not set video options") || l.Contains("could not set audio options"))
-            return $"{Cap(what)} đang bị phần mềm khác dùng (Zoom, OBS, ứng dụng Camera...). Đóng chúng rồi thử lại.";
+            return Loc.TF("{0} đang bị phần mềm khác dùng (Zoom, OBS, ứng dụng Camera...). Đóng chúng rồi thử lại.", Cap(w));
         if (l.Contains("permission denied") || l.Contains("access is denied"))
-            return $"Windows không cho app dùng {what}. Vào Cài đặt Windows > Quyền riêng tư > {(what == "micro" ? "Micrô" : "Camera")} và bật cho ứng dụng trên máy tính.";
+            return Loc.TF("Windows không cho app dùng {0}. Vào Cài đặt Windows > Quyền riêng tư > {1} và bật cho ứng dụng trên máy tính.", w, what == "micro" ? Loc.T("Micrô") : "Camera");
         if (l.Contains("unknown input format") || l.Contains("dshow"))
-            return "Bản FFmpeg này không đọc được thiết bị của Windows (thiếu DirectShow). Dùng bản FFmpeg build cho Windows (gyan.dev hoặc BtbN).";
-        return $"Không dùng được {what}. Chi tiết đã ghi vào nhật ký.";
+            return Loc.T("Bản FFmpeg này không đọc được thiết bị của Windows (thiếu DirectShow). Dùng bản FFmpeg build cho Windows (gyan.dev hoặc BtbN).");
+        return null;
     }
 
     /// <summary>Phần cuối nhật ký FFmpeg (đủ để chẩn đoán, không dài làm đầy file log).</summary>

@@ -12,7 +12,7 @@ public partial class ShowView
     void OnMassToggle(object? s, RoutedEventArgs e)
     {
         MassOn = !MassOn;
-        MassBtn.Content = MassOn ? "● Đang Lễ: BẬT" : "Đang Lễ: TẮT";
+        MassBtn.Content = Loc.T(MassOn ? "● Đang Lễ: BẬT" : "Đang Lễ: TẮT");
         var brush = new SolidColorBrush(Color.Parse(MassOn ? "#C62828" : "#2E7D32"));
         MassBtn.Background = brush;
         foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" }) MassBtn.Resources[key] = brush;

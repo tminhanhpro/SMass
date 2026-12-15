@@ -37,16 +37,16 @@ public static class LiveLayout
 
     public static string Name(Mode m) => m switch
     {
-        Mode.Camera => "Toàn máy quay",
-        Mode.Slide => "Toàn slide",
-        _ => "Slide ở đáy",
+        Mode.Camera => Loc.T("Toàn máy quay"),
+        Mode.Slide => Loc.T("Toàn slide"),
+        _ => Loc.T("Slide ở đáy"),
     };
 
     public static string Describe(Mode m) => m switch
     {
-        Mode.Camera => "Chỉ thấy hình máy quay, không hiện slide. Dùng lúc giảng hoặc khi không cần lời.",
-        Mode.Slide => "Slide phủ cả màn, không thấy máy quay. Dùng lúc hát hoặc đọc lời cần to rõ.",
-        _ => "Hình máy quay phủ cả màn, slide nằm trong một dải ở đáy. Vừa thấy người vừa thấy lời.",
+        Mode.Camera => Loc.T("Chỉ thấy hình máy quay, không hiện slide. Dùng lúc giảng hoặc khi không cần lời."),
+        Mode.Slide => Loc.T("Slide phủ cả màn, không thấy máy quay. Dùng lúc hát hoặc đọc lời cần to rõ."),
+        _ => Loc.T("Hình máy quay phủ cả màn, slide nằm trong một dải ở đáy. Vừa thấy người vừa thấy lời."),
     };
 
     public static int ClampPercent(int p) => Math.Clamp(p, MinPercent, MaxPercent);
@@ -212,6 +212,6 @@ public static class LiveLayout
         string log = FfmpegInfo.RunArgs(exe, PreviewArgs(plan, cameraJpg, outJpg), 15000);
         if (File.Exists(outJpg) && new FileInfo(outJpg).Length > 500) return "";
         Logger.Info("Dựng ảnh xem thử bố cục không được: " + LiveSetup.Tail(log));
-        return "Không dựng được ảnh xem thử. Chi tiết đã ghi vào nhật ký.";
+        return Loc.T("Không dựng được ảnh xem thử. Chi tiết đã ghi vào nhật ký.");
     }
 }

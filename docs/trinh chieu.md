@@ -335,3 +335,26 @@ Nguồn: yêu cầu của chủ dự án ngày 14/12/2026 khi dùng bản bướ
 
 ## 4. Câu lệnh mở đầu cho Claude Code
 > Đọc `trinh chieu.md` và các ảnh trong `layout/`. Chỉ làm Giai đoạn 0. Giải thích bằng tiếng Việt cho người không biết code, xong thì dừng và chờ tôi duyệt.
+
+## Giai đoạn 14: Thêm ngôn ngữ tiếng Anh (làm từng phần, xong phần nào giao zip phần đó)
+Nguồn: yêu cầu của chủ dự án ngày 15/12/2026. Nút đổi ngôn ngữ nằm bên trái nút ⋯ trên thanh trên. Chữ tiếng Việt trong code là khoá gốc, bản dịch nằm ở `Services/Loc.En.*.cs` (mỗi phần một file); chữ chưa dịch thì giữ tiếng Việt. Không dịch nội dung phụng vụ (lời bài hát, bài đọc, kinh).
+- [x] 14.1 Bộ máy đa ngôn ngữ (`Loc.cs`, lưu `Lang` trong settings.json), nút VI/EN trên thanh trên màn chiếu, dịch thanh trên, menu ⋯ và thông báo của cửa sổ chính
+- [x] 14.2 Màn chiếu: thứ tự lễ, bộ lễ, dải trang, xem trước, nút GO/EDIT, đếm ngược, đồng hồ
+- [x] 14.3 Màn Thư viện: đầu trang (thêm nút VI/EN cạnh Menu), danh sách, tìm kiếm, soạn lễ, menu Công cụ
+- [x] 14.4 Màn Cài đặt và màn Dán lời (`Loc.En.Settings.cs`: 4 thẻ Cài đặt, mẫu và xem trước, sao lưu/khôi phục USB; chữ do dịch vụ trả về như kiểm tra bản mới, mô tả gói sao lưu, lỗi... để 14.7)
+- [x] 14.5 Hộp thoại nhóm 1: Kiểm tra trước lễ, Hướng dẫn nhanh, Lịch phụng vụ (cùng Lễ riêng của giáo xứ), Thoát, PIN, Khôi phục chỗ sửa dở (`Loc.En.Dialogs.cs`)
+- [x] 14.6 Hộp thoại nhóm 2, làm từng phần:
+  - [x] 14.6a Phát trực tiếp: hộp OBS, Phát bằng app, Máy quay và micro, Đo lệch tiếng/hình, Hướng dẫn YouTube + Facebook (`Loc.En.Live.cs`)
+  - [x] 14.6b Điện thoại (QR), Đồng bộ thư viện chung, Đăng lên thư viện (`Loc.En.Sync.cs`)
+  - [x] 14.6c Sách hát, Thư viện Kinh, Giao diện chiếu (làm từng phần, giao zip từng phần):
+    - [x] 14.6c1 Sách hát: hộp Sách hát, hộp Bài mới, hộp Xem trước bài trên thẻ bài (`Loc.En.SongBook.cs`; thông điệp từ SongBookStore, SongExport, DeckConvert để 14.7)
+    - [x] 14.6c2 Thư viện Kinh: hộp Thư viện Kinh và hộp Soạn chữ cho một phần lễ (`Loc.En.Prayer.cs`; tên sách mặc định "Kinh chung" được dịch khi hiện)
+    - [x] 14.6c3 Giao diện chiếu: mẫu màu, màu, font, căn lề, ảnh nền (`Loc.En.SlideStyle.cs`; lời mẫu trong ô xem trước giữ tiếng Việt)
+- [x] 14.7 Thông báo và thông điệp từ các dịch vụ (Services): lỗi, kiểm tra, sao lưu, cập nhật (làm từng phần, giao zip từng phần; thông điệp bọc `Loc.T/TF` ngay trong dịch vụ, bảng dịch ở `Loc.En.Services.cs`; tự kiểm tra `SmokeChecks` luôn ép Tiếng Việt):
+  - [x] 14.7a Kiểm tra bản mới (UpdateCheck), sao lưu/khôi phục thư viện (LibraryBackup, BackupService), gói lễ (ServicePackage), ảnh QR (DonateQr), bản làm việc PowerPoint (WorkCopy), tiến trình giữ file (FileLockInfo), PIN
+  - [x] 14.7b Cơ sở dữ liệu thư viện (LibraryDb), SongBookStore, DeckConvert, DeckPick, LibrarySync (+Upload), đo lệch tiếng/hình (LiveSync); SongExport chỉ có tên file "Không tên" nên giữ nguyên
+  - [x] 14.7c Phát trực tiếp: tên thiết bị, địa chỉ và khoá luồng, lỗi phát (LiveSetup, LiveStream), trạng thái bộ phát (LiveStreamer), lời nhắc máy yếu (LiveLoad), bố cục (LiveLayout), tự nối lại (LiveRecover), OBS (ObsClient, ObsPreCheck), FFmpeg, ghi dự phòng; RemoteServer (chữ hiện trên trình duyệt điện thoại) giữ tiếng Việt
+  - [x] 14.7d Còn lại (làm xong ở 14.7d-1…4b, xem README): OrderStore, PowerPointService, VideoSlide, SlideStyle, Suggester, ReadingFill, ReadingStore, LyricSplitter, ThemeService, SlideTextCheck, các file nhỏ khác (rà lại bằng lệnh tìm chữ có dấu trong Services)
+  - Giữ nguyên tiếng Việt có chủ ý: nội dung file báo lỗi gửi cho người làm app (BugReport), tên lễ/tên file lưu vào dữ liệu ("Lễ từ gói", "bản sửa SMass"), chữ ghi nhật ký (Logger), chữ trong tự kiểm tra; Lịch phụng vụ và Bài đọc để 14.8
+- [ ] 14.8 (đã xong phần chữ: 14.7d-2/3, 14.8a, 14.8b, 14.9a-e và rà soát cuối 14.10; chỉ còn chụp lại ảnh `layout` bản English, cần chạy app trên Windows) Tên ngày phụng vụ, thứ ngày tháng, màu áo lễ (cả trong Lịch phụng vụ: tháng/năm, CN T2.., bậc lễ, ghi chú, tên mùa); hộp Bài đọc (`ReadingsDialog`, `ReadingImportDialog`, `ReadingFetcher`) chưa thuộc mục nào nên làm ở đây; hướng dẫn một trang; rà soát toàn bộ và cập nhật ảnh `layout`
+- [x] 14.10 Rà soát cuối toàn bộ chữ: quét mọi `Loc.T/TF` trong `.cs` và mọi chữ trong XAML đối chiếu với bảng `Loc.En.*.cs`, không còn khoá nào thiếu bản dịch

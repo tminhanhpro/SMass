@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace TrinhChieu.Services;
 
 /// <summary>13.6a: thông tin một ngày phụng vụ tính offline (Công giáo La-tinh, lệ Việt Nam): tên ngày, mùa, màu áo lễ, bậc lễ, tuần, năm A/B/C và năm I/II.
@@ -10,6 +12,46 @@ public static class LiturgyDay
     {
         /// <summary>Khoá theme gợi ý (Tim, Hong, TrangVang, Do, XanhLa) theo màu áo lễ.</summary>
         public string ThemeKey => Color switch { "Tím" => "Tim", "Hồng" => "Hong", "Đỏ" => "Do", "Xanh" => "XanhLa", _ => "TrangVang" };
+
+        // 14.7d-2: các trường trên là dữ liệu tiếng Việt (so sánh, lưu, tô màu dựa vào chúng) nên giữ nguyên; khi HIỂN THỊ thì dùng các thuộc tính *Text dưới đây.
+        public string TitleText => Show(Title);
+        public string NoteText => Show(Note);
+        public string RankText => Show(Rank);
+        public string ColorText => Show(Color);
+        public string CycleText => Show(Cycle);
+    }
+
+    // Mẫu câu có chỗ trống ({0}, {1}: thứ trong tuần, số La Mã, số ngày/tháng, năm A/B/C) mà Get() ghép ra; tra bản dịch theo mẫu.
+    static readonly string[] Templates =
+    {
+        "{0} Tuần Thánh", "{0} trong Tuần Bát nhật Phục Sinh",
+        "Chúa nhật {0} Mùa Vọng", "{0} ngày {1}/12 trước Lễ Giáng Sinh", "{0} tuần {1} Mùa Vọng",
+        "Ngày {0}/12 trong Tuần Bát nhật Giáng Sinh", "Ngày {0}/1 trước Lễ Hiển Linh", "{0} sau Lễ Hiển Linh",
+        "{0} sau lễ Tro", "Chúa nhật {0} Mùa Chay", "{0} tuần {1} Mùa Chay",
+        "Chúa nhật {0} Phục Sinh", "Chúa nhật {0} Mùa Phục Sinh", "{0} tuần {1} Phục Sinh",
+        "Chúa nhật {0} Thường Niên", "{0} tuần {1} Thường Niên",
+        "Dời từ {0}/{1}", "Tuần {0} Thường Niên",
+        "Năm {0}", "Năm {0} · bài đọc ngày thường năm {1}",
+    };
+    const string TplArg = @"(Chúa nhật|Thứ \p{L}+|[IVXLCDM]+|[ABC]|\d+)";
+    static readonly List<(Regex Re, string Fmt)> Tpl = Templates
+        .Select(f => (new Regex("^" + Regex.Replace(Regex.Escape(f), @"\\\{\d\}", TplArg) + "$"), f)).ToList();
+
+    /// <summary>Chữ phụng vụ tiếng Việt (tên ngày, bậc lễ, màu áo, ghi chú, năm) → chữ theo ngôn ngữ đang chọn. Không có bản dịch thì trả nguyên chữ.</summary>
+    public static string Show(string vi)
+    {
+        if (string.IsNullOrEmpty(vi) || !Loc.IsEn) return vi;
+        string t = Loc.T(vi);
+        if (t != vi) return t;
+        foreach (var (re, fmt) in Tpl)
+        {
+            var m = re.Match(vi);
+            if (!m.Success) continue;
+            var args = new object?[m.Groups.Count - 1];
+            for (int i = 1; i < m.Groups.Count; i++) args[i - 1] = Loc.T(m.Groups[i].Value);
+            return Loc.TF(fmt, args);
+        }
+        return vi;
     }
 
     /// <summary>Lễ riêng của giáo xứ do người dùng nhập (13.6): tên, ngày tháng cố định, bậc, màu.</summary>
@@ -256,12 +298,12 @@ public static class LiturgyDay
     /// <summary>13.6e: kiểm một lễ riêng của giáo xứ; trả null nếu hợp lệ, không thì câu báo lỗi tiếng Việt. Ngày 29/2 được chấp nhận (chỉ hiện ở năm nhuận).</summary>
     public static string? ValidateCustom(Custom c)
     {
-        if (string.IsNullOrWhiteSpace(c.Name)) return "Chưa nhập tên lễ.";
-        if (c.Name.Length > 120) return "Tên lễ dài quá 120 ký tự.";
-        if (c.Month < 1 || c.Month > 12) return "Tháng phải từ 1 đến 12.";
-        if (c.Day < 1 || c.Day > DateTime.DaysInMonth(2024, c.Month)) return $"Tháng {c.Month} không có ngày {c.Day}.";
-        if (!CustomRanks.Contains(c.Rank)) return "Bậc lễ không hợp lệ.";
-        if (!CustomColors.Contains(c.Color)) return "Màu áo lễ không hợp lệ.";
+        if (string.IsNullOrWhiteSpace(c.Name)) return Loc.T("Chưa nhập tên lễ.");
+        if (c.Name.Length > 120) return Loc.T("Tên lễ dài quá 120 ký tự.");
+        if (c.Month < 1 || c.Month > 12) return Loc.T("Tháng phải từ 1 đến 12.");
+        if (c.Day < 1 || c.Day > DateTime.DaysInMonth(2024, c.Month)) return Loc.TF("Tháng {0} không có ngày {1}.", c.Month, c.Day);
+        if (!CustomRanks.Contains(c.Rank)) return Loc.T("Bậc lễ không hợp lệ.");
+        if (!CustomColors.Contains(c.Color)) return Loc.T("Màu áo lễ không hợp lệ.");
         return null;
     }
 

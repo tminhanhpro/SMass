@@ -42,7 +42,7 @@ public static class ReadingFetcher
         try
         {
             if (!force && db.FetchedStamp(day) is { } last && now - last < MinGap && now >= last)
-                return new FetchOutcome(FetchStatus.Skipped, 0, "Ngày này đã tải gần đây, chưa tải lại.");
+                return new FetchOutcome(FetchStatus.Skipped, 0, Loc.T("Ngày này đã tải gần đây, chưa tải lại."));
 
             var got = await src.FetchAsync(day, ct).ConfigureAwait(false);
             var clean = new List<Reading>();
@@ -52,17 +52,17 @@ public static class ReadingFetcher
                 string rf = (r.Ref ?? "").Replace("\0", "").Trim(), tx = (r.Text ?? "").Replace("\0", "").Trim();
                 if (rf.Length == 0 && tx.Length == 0) continue;
                 if (tx.Length > MaxPartChars || rf.Length > 200)
-                    return Fail($"Nguồn \"{src.Name}\" trả dữ liệu bất thường cho {r.Part} ngày {day:dd/MM/yyyy}; giữ bản cũ.", null);
+                    return Fail(Loc.TF("Nguồn \"{0}\" trả dữ liệu bất thường cho {1} ngày {2}; giữ bản cũ.", src.Name, Loc.T(r.Part), day.ToString("dd/MM/yyyy")), null);
                 clean.Add(new Reading(day.ToString("yyyy-MM-dd"), r.Part, rf, tx, src.Name));
             }
             if (clean.Count == 0)
-                return new FetchOutcome(FetchStatus.NoData, 0, $"Nguồn \"{src.Name}\" chưa có bài đọc ngày {day:dd/MM/yyyy}; giữ bản cũ (nếu có).");
+                return new FetchOutcome(FetchStatus.NoData, 0, Loc.TF("Nguồn \"{0}\" chưa có bài đọc ngày {1}; giữ bản cũ (nếu có).", src.Name, day.ToString("dd/MM/yyyy")));
 
             db.SaveFetchedDay(day, clean, src.Name, now);
-            return new FetchOutcome(FetchStatus.Saved, clean.Count, $"Đã tải {clean.Count} phần bài đọc ngày {day:dd/MM/yyyy} từ \"{src.Name}\".");
+            return new FetchOutcome(FetchStatus.Saved, clean.Count, Loc.TF("Đã tải {0} phần bài đọc ngày {1} từ \"{2}\".", clean.Count, day.ToString("dd/MM/yyyy"), src.Name));
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { return Fail($"Không tải được bài đọc ngày {day:dd/MM/yyyy} từ \"{src.Name}\": {ex.Message}. Giữ bản cũ; dùng ô nhập tay.", ex); }
+        catch (Exception ex) { return Fail(Loc.TF("Không tải được bài đọc ngày {0} từ \"{1}\": {2}. Giữ bản cũ; dùng ô nhập tay.", day.ToString("dd/MM/yyyy"), src.Name, ex.Message), ex); }
     }
 
     static FetchOutcome Fail(string msg, Exception? ex)

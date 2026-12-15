@@ -47,7 +47,7 @@ public static class ObsClient
         while (true)
         {
             var r = await _ws!.ReceiveAsync(buf, ct);
-            if (r.MessageType == WebSocketMessageType.Close) throw new IOException("OBS đóng kết nối (kiểm tra mật khẩu)");
+            if (r.MessageType == WebSocketMessageType.Close) throw new IOException(Loc.T("OBS đóng kết nối (kiểm tra mật khẩu)"));
             all.Write(buf, 0, r.Count);
             if (r.EndOfMessage) break;
         }
@@ -70,7 +70,7 @@ public static class ObsClient
             auth = Hash(Hash(pass + a.GetProperty("salt").GetString()) + a.GetProperty("challenge").GetString());
         }
         await Send(new { op = 1, d = new { rpcVersion = 1, authentication = auth, eventSubscriptions = 0 } }, ct);
-        if ((await Receive(ct)).GetProperty("op").GetInt32() != 2) throw new IOException("OBS không nhận kết nối");
+        if ((await Receive(ct)).GetProperty("op").GetInt32() != 2) throw new IOException(Loc.T("OBS không nhận kết nối"));
     }
 
     /// <summary>Gửi một yêu cầu, trả về responseData. optional = lỗi của OBS (ví dụ đã tạo rồi) thì bỏ qua.</summary>
@@ -90,7 +90,7 @@ public static class ObsClient
                 if (m.GetProperty("op").GetInt32() != 7 || d.GetProperty("requestId").GetString() != id) continue;
                 var status = d.GetProperty("requestStatus");
                 if (!status.GetProperty("result").GetBoolean() && !optional)
-                    throw new InvalidOperationException("OBS từ chối " + type + (status.TryGetProperty("comment", out var why) ? ": " + why.GetString() : ""));
+                    throw new InvalidOperationException(Loc.TF("OBS từ chối {0}", type) + (status.TryGetProperty("comment", out var why) ? ": " + why.GetString() : ""));
                 return d.TryGetProperty("responseData", out var res) ? res : default;
             }
         }

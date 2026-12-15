@@ -22,11 +22,11 @@ public partial class ShowView
         try
         {
             // 12.15c: "Kế tiếp" = slide kế của bài này; hết bài thì tên bài kế trong lễ; hết lễ thì ghi hết lễ
-            string next = _sel < _slides.Length - 1 ? $"slide {_sel + 2}"
-                : _order != null && _item < _parts.Length - 1 ? _parts[_item + 1]
-                : "hết lễ";
-            string path = _order != null ? $"{_parts[_item]} › Slide {_sel + 1}/{_slides.Length} · trang {_pageBefore + _sel + 1}/{_pageTotal}" : $"Slide {_sel + 1}/{_slides.Length}";
-            StripPath.Text = $"{path} · Kế tiếp: {next}";
+            string next = _sel < _slides.Length - 1 ? Loc.TF("slide {0}", _sel + 2)
+                : _order != null && _item < _parts.Length - 1 ? Loc.T(_parts[_item + 1])
+                : Loc.T("hết lễ");
+            string path = _order != null ? Loc.TF("{0} › Slide {1}/{2} · trang {3}/{4}", Loc.T(_parts[_item]), _sel + 1, _slides.Length, _pageBefore + _sel + 1, _pageTotal) : Loc.TF("Slide {0}/{1}", _sel + 1, _slides.Length);
+            StripPath.Text = Loc.TF("{0} · Kế tiếp: {1}", path, next);
             ToolTip.SetTip(StripPath, StripPath.Text);
         }
         catch (Exception ex) { Logger.Error("Cập nhật đường dẫn dải trang lỗi", ex); }
@@ -73,7 +73,7 @@ public partial class ShowView
         {
             var slides = k == _item ? _slides : _deck[k];
             if (!_groups.TryGetValue(k, out var g) || !ReferenceEquals(g.Slides, slides)) _groups[k] = g = MakeGroup(k, slides);
-            g.Head.Text = _parts[k].ToUpperInvariant();
+            g.Head.Text = Loc.T(_parts[k]).ToUpperInvariant();
             g.Head.IsVisible = _order != null;
             if (k == _item) _pageBefore = page;
             for (int i = 0; i < slides.Length; i++)
@@ -114,11 +114,11 @@ public partial class ShowView
             int idx = i;
             var b = new Button { Width = 132 * _zoom, Height = 80 * _zoom };
             b.Classes.Add("thumb");
-            var badge = new Border { Child = new TextBlock { Text = "ĐK" } };
+            var badge = new Border { Child = new TextBlock { Text = Loc.T("ĐK") } };
             badge.Classes.Add("dk");
             var number = new TextBlock { FontSize = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
             var grid = new Grid();
-            grid.Children.Add(new SlidePreview { Text = slides[i].Label, ImagePath = slides[i].Image, TextSize = 110, IsHitTestVisible = false });
+            grid.Children.Add(new SlidePreview { Text = Loc.T(slides[i].Label), ImagePath = slides[i].Image, TextSize = 110, IsHitTestVisible = false });
             grid.Children.Add(badge);
             grid.Children.Add(number);
             b.Content = grid;

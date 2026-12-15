@@ -20,11 +20,11 @@ public static class DeckConvert
         if (File.Exists(beside)) return beside;
         if (File.Exists(fallback)) return fallback;
 
-        say?.Invoke("File " + Path.GetExtension(path).ToLowerInvariant() + " cũ: đang chuyển sang .pptx để sửa được, vài giây...", 8);
+        say?.Invoke(Loc.TF("File {0} cũ: đang chuyển sang .pptx để sửa được, vài giây...", Path.GetExtension(path).ToLowerInvariant()), 8);
         var r = await PowerPointService.Instance.ConvertToPptxAsync(path, beside);
         if (r.Ok && File.Exists(beside))
         {
-            say?.Invoke("Đã chuyển thành " + Path.GetFileName(beside) + " (cạnh file cũ, file cũ giữ nguyên). Từ nay bài này sửa được", 8);
+            say?.Invoke(Loc.TF("Đã chuyển thành {0} (cạnh file cũ, file cũ giữ nguyên). Từ nay bài này sửa được", Path.GetFileName(beside)), 8);
             return beside;
         }
         try
@@ -33,13 +33,13 @@ public static class DeckConvert
             r = await PowerPointService.Instance.ConvertToPptxAsync(path, fallback);
             if (r.Ok && File.Exists(fallback))
             {
-                say?.Invoke("Đã chuyển thành bản .pptx để sửa, lưu trong %AppData%\\TrinhChieu\\converted", 8);
+                say?.Invoke(Loc.T("Đã chuyển thành bản .pptx để sửa, lưu trong %AppData%\\TrinhChieu\\converted"), 8);
                 return fallback;
             }
         }
         catch (Exception ex) { Logger.Error("Chuyển .ppt sang .pptx (thư mục dự phòng) lỗi: " + path, ex); }
         Logger.Error("Chuyển .ppt sang .pptx lỗi: " + path + " · " + r.Message);
-        say?.Invoke("Chưa chuyển được sang .pptx nên bài này chỉ xem và chiếu được: " + r.Message, 10);
+        say?.Invoke(Loc.T("Chưa chuyển được sang .pptx nên bài này chỉ xem và chiếu được: ") + r.Message, 10);
         return path;
     }
 }

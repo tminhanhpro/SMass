@@ -1,13 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:TrinhChieu.Controls"
              x:Class="TrinhChieu.Views.LibraryView"
              DragDrop.AllowDrop="True">
   <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,400" Margin="16">
-    <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,8">
+    <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="0,0,0,8">
       <Button Classes="back" Content="← QUAY LẠI" Click="OnBack"/>
       <TextBlock Grid.Column="1" Text="Thư viện &amp; soạn lễ" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0"/>
       <TextBox Grid.Column="2" x:Name="SearchBox" VerticalAlignment="Center" Watermark="Tìm theo tên hoặc lời bài hát (gõ không dấu)"/>
-      <Button Grid.Column="3" Classes="chip" Content="☰ Menu ⋯" Margin="8,0,0,0">
+      <Button Grid.Column="3" x:Name="LangBtn" Classes="chip" Click="OnLang" MinHeight="40" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip.Tip="Ngôn ngữ: Tiếng Việt. Bấm để đổi sang English" AutomationProperties.Name="Ngôn ngữ: Tiếng Việt"><c:IconLabel x:Name="LangLbl" Icon="globe" Text="VI"/></Button>
+      <Button Grid.Column="4" Classes="chip" Content="☰ Menu ⋯" Margin="8,0,0,0">
         <Button.Flyout><Flyout Placement="BottomEdgeAlignedRight"><ScrollViewer MaxHeight="620"><StackPanel Width="260">
         <Button x:Name="ImportBtn" Classes="chip" HorizontalAlignment="Stretch" Content="Nhập file / thư mục" Click="OnImportMenu"/>
         <Button Classes="chip" HorizontalAlignment="Stretch" Content="Gợi ý mùa / phần lễ" Click="OnTagOpen"/>

@@ -22,25 +22,25 @@ public sealed class ReadingsDialog : Window
     {
         _date = date;
         var info = LiturgyDay.Get(date);
-        Title = "Bài đọc ngày " + date.ToString("dd/MM/yyyy");
+        Title = Loc.T("Bài đọc ngày ") + date.ToString("dd/MM/yyyy");
         Width = 720; Height = 700; MinWidth = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var list = new StackPanel { Spacing = 12, Margin = new Thickness(0, 0, 12, 0) };
-        list.Children.Add(new TextBlock { Text = info.Title, FontSize = 18, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
+        list.Children.Add(new TextBlock { Text = info.TitleText, FontSize = 18, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
         list.Children.Add(new TextBlock
         {
-            Text = "Gõ hoặc dán bài đọc của ngày này. Chỉ cần ghi tham chiếu (ví dụ Is 40,1-5.9-11) nếu chưa có chữ. Để trống cả hai ô thì phần đó không có.",
+            Text = Loc.T("Gõ hoặc dán bài đọc của ngày này. Chỉ cần ghi tham chiếu (ví dụ Is 40,1-5.9-11) nếu chưa có chữ. Để trống cả hai ô thì phần đó không có."),
             TextWrapping = TextWrapping.Wrap, Opacity = 0.8,
         });
 
         foreach (var part in ReadingStore.Parts)
         {
             var old = ReadingStore.Instance.Get(date, part);
-            var rf = new TextBox { Text = old?.Ref ?? "", Watermark = "Tham chiếu", MaxLength = 80 };
-            var tx = new TextBox { Text = old?.Text ?? "", Watermark = "Chữ của " + part.ToLowerInvariant(), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, MaxHeight = 220 };
-            Avalonia.Automation.AutomationProperties.SetName(rf, "Tham chiếu của " + part);
-            Avalonia.Automation.AutomationProperties.SetName(tx, "Chữ của " + part);
+            var rf = new TextBox { Text = old?.Ref ?? "", Watermark = Loc.T("Tham chiếu"), MaxLength = 80 };
+            var tx = new TextBox { Text = old?.Text ?? "", Watermark = Loc.T("Chữ của ") + Loc.T(part).ToLowerInvariant(), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, MaxHeight = 220 };
+            Avalonia.Automation.AutomationProperties.SetName(rf, Loc.T("Tham chiếu của ") + Loc.T(part));
+            Avalonia.Automation.AutomationProperties.SetName(tx, Loc.T("Chữ của ") + Loc.T(part));
             _boxes[part] = (rf, tx);
             var p = new StackPanel { Spacing = 4 };
             p.Children.Add(new TextBlock { Text = part, FontWeight = FontWeight.Bold, FontSize = 16 });
@@ -49,9 +49,9 @@ public sealed class ReadingsDialog : Window
             list.Children.Add(p);
         }
 
-        var save = new Button { Content = "Lưu", MinHeight = 40, MinWidth = 90 };
+        var save = new Button { Content = Loc.T("Lưu"), MinHeight = 40, MinWidth = 90 };
         save.Click += (_, _) => Save();
-        var cancel = new Button { Content = "Huỷ", MinHeight = 40, MinWidth = 90 };
+        var cancel = new Button { Content = Loc.T("Huỷ"), MinHeight = 40, MinWidth = 90 };
         cancel.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(save); buttons.Children.Add(cancel);
@@ -77,6 +77,6 @@ public sealed class ReadingsDialog : Window
             _saved = true;
             Close();
         }
-        catch (Exception ex) { Logger.Error("Lưu bài đọc lỗi", ex); _msg.Text = "Không lưu được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Lưu bài đọc lỗi", ex); _msg.Text = Loc.T("Không lưu được: ") + ex.Message; }
     }
 }

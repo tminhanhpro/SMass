@@ -70,17 +70,17 @@ public static class LiveRecover
     /// <param name="liveFor">lần chạy vừa rồi đã phát được bao lâu (0 nếu chưa lên sóng).</param>
     public static Decision Decide(string log, bool everLive, int attemptsSoFar, TimeSpan liveFor)
     {
-        if (!everLive) return new Decision(false, attemptsSoFar, 0, "Chưa từng lên sóng: báo lỗi ngay.");
+        if (!everLive) return new Decision(false, attemptsSoFar, 0, Loc.T("Chưa từng lên sóng: báo lỗi ngay."));
         var k = Classify(log);
-        if (k == Kind.Fatal) return new Decision(false, attemptsSoFar, 0, "Lỗi không thử lại được (khoá luồng hoặc cấu hình).");
+        if (k == Kind.Fatal) return new Decision(false, attemptsSoFar, 0, Loc.T("Lỗi không thử lại được (khoá luồng hoặc cấu hình)."));
         int used = liveFor >= StableAfter ? 0 : attemptsSoFar;
         int next = used + 1;
         int cap = k == Kind.Unknown ? MaxUnknownAttempts : MaxAttempts;
-        if (next > cap) return new Decision(false, used, 0, $"Đã thử nối lại {used} lần liên tiếp mà không được.");
-        return new Decision(true, next, DelaySeconds(next), k switch { Kind.Network => "Mạng bị ngắt.", Kind.Device => "Mất tín hiệu máy quay hoặc micro.", _ => "Luồng phát bị ngắt." });
+        if (next > cap) return new Decision(false, used, 0, Loc.TF("Đã thử nối lại {0} lần liên tiếp mà không được.", used));
+        return new Decision(true, next, DelaySeconds(next), k switch { Kind.Network => Loc.T("Mạng bị ngắt."), Kind.Device => Loc.T("Mất tín hiệu máy quay hoặc micro."), _ => Loc.T("Luồng phát bị ngắt.") });
     }
 
     /// <summary>Câu hiện cho người dùng trong lúc chờ nối lại.</summary>
     public static string WaitMessage(Decision d, int totalReconnects) =>
-        $"{d.Why} Tự nối lại sau {d.DelaySeconds} giây (lần {d.Attempt}" + (totalReconnects > 0 ? $", đã nối lại {totalReconnects} lần trong buổi này" : "") + ").";
+        d.Why + Loc.TF(" Tự nối lại sau {0} giây (lần {1}", d.DelaySeconds, d.Attempt) + (totalReconnects > 0 ? Loc.TF(", đã nối lại {0} lần trong buổi này", totalReconnects) : "") + ").";
 }

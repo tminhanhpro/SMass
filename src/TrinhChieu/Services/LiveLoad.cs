@@ -31,21 +31,21 @@ public static class LiveLoad
         if (hw)
         {
             if (cores <= 2 && q1080)
-                return new(Verdict.Warn, sig, $"Máy chỉ có {cores} nhân CPU: card lo việc mã hoá nhưng CPU vẫn phải ghép hình. Nếu thấy giật, chọn 720p. App sẽ tự hạ 720p nếu không theo kịp.", "");
+                return new(Verdict.Warn, sig, Loc.TF("Máy chỉ có {0} nhân CPU: card lo việc mã hoá nhưng CPU vẫn phải ghép hình. Nếu thấy giật, chọn 720p. App sẽ tự hạ 720p nếu không theo kịp.", cores), "");
             return new(Verdict.Fine, sig, "", "");
         }
         if (q1080)
         {
             if (cores <= 4)
                 return new(Verdict.Lower, sig,
-                    $"Máy này mã hoá bằng CPU và chỉ có {cores} nhân nên 1080p dễ giật. Đã chọn 720p cho lần phát này. Muốn thử 1080p: chọn lại 1080p rồi bấm Bắt đầu một lần nữa (nếu giật app sẽ tự hạ 720p).",
-                    $"Máy yếu (CPU {cores} nhân, không có card mã hoá): 1080p có thể giật. Nếu máy không theo kịp, app sẽ tự hạ xuống 720p.");
+                    Loc.TF("Máy này mã hoá bằng CPU và chỉ có {0} nhân nên 1080p dễ giật. Đã chọn 720p cho lần phát này. Muốn thử 1080p: chọn lại 1080p rồi bấm Bắt đầu một lần nữa (nếu giật app sẽ tự hạ 720p).", cores),
+                    Loc.TF("Máy yếu (CPU {0} nhân, không có card mã hoá): 1080p có thể giật. Nếu máy không theo kịp, app sẽ tự hạ xuống 720p.", cores));
             if (cores < 8)
-                return new(Verdict.Warn, sig, $"Máy mã hoá bằng CPU ({cores} nhân): 1080p có thể giật. Nếu máy không theo kịp, app sẽ tự hạ xuống 720p.", "");
+                return new(Verdict.Warn, sig, Loc.TF("Máy mã hoá bằng CPU ({0} nhân): 1080p có thể giật. Nếu máy không theo kịp, app sẽ tự hạ xuống 720p.", cores), "");
             return new(Verdict.Fine, sig, "", "");
         }
         if (cores <= 2)
-            return new(Verdict.Warn, sig, $"Máy chỉ có {cores} nhân CPU và không có card mã hoá: 720p vẫn có thể giật. Đóng bớt phần mềm khác khi phát, hoặc dùng máy có card NVIDIA, Intel, AMD.", "");
+            return new(Verdict.Warn, sig, Loc.TF("Máy chỉ có {0} nhân CPU và không có card mã hoá: 720p vẫn có thể giật. Đóng bớt phần mềm khác khi phát, hoặc dùng máy có card NVIDIA, Intel, AMD.", cores), "");
         return new(Verdict.Fine, sig, "", "");
     }
 
@@ -114,11 +114,11 @@ public static class LiveLoad
 
     // ---------------------------------------------------------------- lời báo
 
-    public const string LoweredMessage =
-        "Máy (hoặc đường truyền) không theo kịp ở 1080p nên app đã tự hạ xuống 720p; luồng nối lại trong vài giây. Màn chiếu trong nhà thờ không bị ảnh hưởng. Lần sau sẽ chọn sẵn 720p.";
+    public static string LoweredMessage =>
+        Loc.T("Máy (hoặc đường truyền) không theo kịp ở 1080p nên app đã tự hạ xuống 720p; luồng nối lại trong vài giây. Màn chiếu trong nhà thờ không bị ảnh hưởng. Lần sau sẽ chọn sẵn 720p.");
 
-    public const string StillSlowMessage =
-        "Đã ở 720p mà máy vẫn chưa theo kịp, hình phát có thể giật. Đóng bớt phần mềm khác, kiểm tra mạng, hoặc dùng máy có card mã hoá (NVIDIA, Intel, AMD). Màn chiếu trong nhà thờ vẫn được ưu tiên.";
+    public static string StillSlowMessage =>
+        Loc.T("Đã ở 720p mà máy vẫn chưa theo kịp, hình phát có thể giật. Đóng bớt phần mềm khác, kiểm tra mạng, hoặc dùng máy có card mã hoá (NVIDIA, Intel, AMD). Màn chiếu trong nhà thờ vẫn được ưu tiên.");
 
     // ---------------------------------------------------------------- ưu tiên
 

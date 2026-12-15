@@ -46,7 +46,7 @@ public partial class ShowView
             _countTimer.Start();
             RefreshAll();
         }
-        catch (Exception ex) { Logger.Error("Đếm ngược lỗi", ex); MainWindow.Current?.Toast("Không bật được đếm ngược: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Đếm ngược lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không bật được đếm ngược: ") + ex.Message); }
     }
 
     void StopCountdown()

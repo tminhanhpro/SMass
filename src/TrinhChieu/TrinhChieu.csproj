@@ -18,6 +18,8 @@
     <AvaloniaResource Include="Assets\**" />
     <!-- 10.4b: hướng dẫn một trang nhúng vào exe; bản gốc duy nhất là docs/huong-dan-1-trang.html -->
     <AvaloniaResource Include="..\..\docs\huong-dan-1-trang.html" Link="Assets\huong-dan-1-trang.html" />
+    <!-- 14.9d: bản English; bản gốc là docs/quick-guide-1-page.html -->
+    <AvaloniaResource Include="..\..\docs\quick-guide-1-page.html" Link="Assets\quick-guide-1-page.html" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />

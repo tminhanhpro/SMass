@@ -66,9 +66,9 @@ public sealed class PowerPointService : IPowerPointService
     {
         PptStatus st;
         if (!OperatingSystem.IsWindows())
-            st = new(PptState.NotWindows, "PowerPoint: bản này chỉ điều khiển PowerPoint trên Windows",
-                "Bản hiện tại chỉ điều khiển Microsoft PowerPoint trên Windows (bản Mac làm ở Giai đoạn 11).\n" +
-                "Bạn vẫn xem được giao diện và dữ liệu mẫu.");
+            st = new(PptState.NotWindows, Loc.T("PowerPoint: bản này chỉ điều khiển PowerPoint trên Windows"),
+                Loc.T("Bản hiện tại chỉ điều khiển Microsoft PowerPoint trên Windows (bản Mac làm ở Giai đoạn 11).\n" +
+                "Bạn vẫn xem được giao diện và dữ liệu mẫu."));
         else
         {
             try { st = CheckWindows(); }
@@ -87,7 +87,7 @@ public sealed class PowerPointService : IPowerPointService
         var tcs = new TaskCompletionSource<DeckResult>();
         if (!OperatingSystem.IsWindows())
         {
-            tcs.SetResult(new(false, "Chỉ đọc được file PowerPoint trên Windows", Array.Empty<string>()));
+            tcs.SetResult(new(false, Loc.T("Chỉ đọc được file PowerPoint trên Windows"), Array.Empty<string>()));
             return tcs.Task;
         }
         // COM của Office cần luồng STA riêng, không chạy trên luồng giao diện để app không bị đơ.
@@ -97,7 +97,7 @@ public sealed class PowerPointService : IPowerPointService
             catch (Exception ex)
             {
                 Logger.Error("Xuất slide từ PowerPoint lỗi: " + pptxPath, ex);
-                tcs.SetResult(new(false, "Không đọc được file: " + ShortError(ex), Array.Empty<string>()));
+                tcs.SetResult(new(false, Loc.T("Không đọc được file: ") + ShortError(ex), Array.Empty<string>()));
             }
         }) { IsBackground = true, Name = "ppt-com" };
         th.SetApartmentState(ApartmentState.STA);
@@ -110,7 +110,7 @@ public sealed class PowerPointService : IPowerPointService
         var tcs = new TaskCompletionSource<SimpleResult>();
         if (!OperatingSystem.IsWindows())
         {
-            tcs.SetResult(new(false, "Chỉ mở được PowerPoint trên Windows"));
+            tcs.SetResult(new(false, Loc.T("Chỉ mở được PowerPoint trên Windows")));
             return tcs.Task;
         }
         var th = new Thread(() =>
@@ -119,7 +119,7 @@ public sealed class PowerPointService : IPowerPointService
             catch (Exception ex)
             {
                 Logger.Error("Mở PowerPoint để sửa lỗi: " + pptxPath, ex);
-                tcs.SetResult(new(false, "Không mở được PowerPoint: " + ShortError(ex)));
+                tcs.SetResult(new(false, Loc.T("Không mở được PowerPoint: ") + ShortError(ex)));
             }
         }) { IsBackground = true, Name = "ppt-com-edit" };
         th.SetApartmentState(ApartmentState.STA);
@@ -168,7 +168,7 @@ public sealed class PowerPointService : IPowerPointService
     }
 
     public Task<SimpleResult> ConvertToPptxAsync(string srcPath, string destPptx) =>
-        RunSta(() => !OperatingSystem.IsWindows() ? new SimpleResult(false, "Chỉ chuyển được file PowerPoint trên Windows") : WithCopy(srcPath, pres =>
+        RunSta(() => !OperatingSystem.IsWindows() ? new SimpleResult(false, Loc.T("Chỉ chuyển được file PowerPoint trên Windows")) : WithCopy(srcPath, pres =>
         {
             string tmp = destPptx + ".tmp-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ".pptx";
             try
@@ -176,10 +176,10 @@ public sealed class PowerPointService : IPowerPointService
                 pres.SaveCopyAs(tmp, 24);   // ppSaveAsOpenXMLPresentation
                 File.Move(tmp, destPptx, false);
                 Logger.Info($"Đã chuyển {srcPath} thành {destPptx}");
-                return new SimpleResult(true, "Đã chuyển");
+                return new SimpleResult(true, Loc.T("Đã chuyển"));
             }
             finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
-        }), new SimpleResult(false, "Không chuyển được file sang .pptx"), "Chuyển .ppt sang .pptx");
+        }), new SimpleResult(false, Loc.T("Không chuyển được file sang .pptx")), "Chuyển .ppt sang .pptx");
 
     public Task<bool> ExportSlideAsync(string pptxPath, int slideId, string outPng, int width = 1280) =>
         RunSta(() => OperatingSystem.IsWindows() && WithCopy(pptxPath, pres =>
@@ -258,7 +258,7 @@ public sealed class PowerPointService : IPowerPointService
     [SupportedOSPlatform("windows")]
     static T WithCopy<T>(string path, Func<dynamic, T> work)
     {
-        var type = Type.GetTypeFromProgID("PowerPoint.Application") ?? throw new InvalidOperationException("Chưa cài Microsoft PowerPoint");
+        var type = Type.GetTypeFromProgID("PowerPoint.Application") ?? throw new InvalidOperationException(Loc.T("Chưa cài Microsoft PowerPoint"));
         bool weStarted = Process.GetProcessesByName("POWERPNT").Length == 0;
         string copy = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "smass-" + Guid.NewGuid().ToString("N") + System.IO.Path.GetExtension(path));
         using (var src = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -283,9 +283,9 @@ public sealed class PowerPointService : IPowerPointService
     [SupportedOSPlatform("windows")]
     static SimpleResult EditWindows(string path)
     {
-        if (!File.Exists(path)) return new(false, "Không thấy file: " + path);
+        if (!File.Exists(path)) return new(false, Loc.T("Không thấy file: ") + path);
         var type = Type.GetTypeFromProgID("PowerPoint.Application");
-        if (type == null) return new(false, "Chưa cài Microsoft PowerPoint");
+        if (type == null) return new(false, Loc.T("Chưa cài Microsoft PowerPoint"));
 
         string full = System.IO.Path.GetFullPath(path);
         dynamic? app = null, pres = null;
@@ -309,7 +309,7 @@ public sealed class PowerPointService : IPowerPointService
             try { pres.Windows.Item(1).Activate(); } catch { /* cửa sổ có thể chưa sẵn sàng, không sao */ }
             try { app.Activate(); } catch { }
             Logger.Info("Đã mở PowerPoint để sửa " + full);
-            return new(true, "Đã mở trong PowerPoint");
+            return new(true, Loc.T("Đã mở trong PowerPoint"));
         }
         finally
         {
@@ -324,7 +324,7 @@ public sealed class PowerPointService : IPowerPointService
         var tcs = new TaskCompletionSource<SimpleResult>();
         if (!OperatingSystem.IsWindows())
         {
-            tcs.SetResult(new(false, "Chỉ lưu được PowerPoint trên Windows"));
+            tcs.SetResult(new(false, Loc.T("Chỉ lưu được PowerPoint trên Windows")));
             return tcs.Task;
         }
         var th = new Thread(() =>
@@ -333,7 +333,7 @@ public sealed class PowerPointService : IPowerPointService
             catch (Exception ex)
             {
                 Logger.Error("Lưu trong PowerPoint lỗi: " + pptxPath, ex);
-                tcs.SetResult(new(false, "Không lưu được: " + ShortError(ex)));
+                tcs.SetResult(new(false, Loc.T("Không lưu được: ") + ShortError(ex)));
             }
         }) { IsBackground = true, Name = "ppt-com-save" };
         th.SetApartmentState(ApartmentState.STA);
@@ -360,7 +360,7 @@ public sealed class PowerPointService : IPowerPointService
     {
         string full = System.IO.Path.GetFullPath(path);
         object? raw = GetRunningPowerPoint();
-        if (raw == null) return new(false, "PowerPoint chưa mở. Bấm \"Sửa trong PowerPoint\" trước");
+        if (raw == null) return new(false, Loc.T("PowerPoint chưa mở. Bấm \"Sửa trong PowerPoint\" trước"));
         dynamic app = raw;
         try
         {
@@ -372,14 +372,14 @@ public sealed class PowerPointService : IPowerPointService
                 {
                     string name = p.FullName;
                     if (!string.Equals(name, full, StringComparison.OrdinalIgnoreCase)) continue;
-                    if ((int)p.ReadOnly != 0) return new(false, "File đang mở ở chế độ chỉ đọc nên không lưu đè được");
+                    if ((int)p.ReadOnly != 0) return new(false, Loc.T("File đang mở ở chế độ chỉ đọc nên không lưu đè được"));
                     p.Save();
                     Logger.Info("Đã lưu trong PowerPoint: " + full);
-                    return new(true, "Đã lưu");
+                    return new(true, Loc.T("Đã lưu"));
                 }
                 finally { Marshal.FinalReleaseComObject(p); }
             }
-            return new(false, "File này chưa mở trong PowerPoint. Bấm \"Sửa trong PowerPoint\" trước");
+            return new(false, Loc.T("File này chưa mở trong PowerPoint. Bấm \"Sửa trong PowerPoint\" trước"));
         }
         finally { try { Marshal.FinalReleaseComObject(app); } catch { } }
     }
@@ -389,7 +389,7 @@ public sealed class PowerPointService : IPowerPointService
         var tcs = new TaskCompletionSource<SaveState>();
         if (!OperatingSystem.IsWindows())
         {
-            tcs.SetResult(new(true, false, "Không phải Windows"));
+            tcs.SetResult(new(true, false, Loc.T("Không phải Windows")));
             return tcs.Task;
         }
         var th = new Thread(() =>
@@ -398,12 +398,12 @@ public sealed class PowerPointService : IPowerPointService
             catch (COMException ex) when (IsBusy(ex))
             {
                 Logger.Error("PowerPoint đang bận khi lưu: " + pptxPath, ex);
-                tcs.SetResult(new(false, false, "PowerPoint đang bận (đang mở hộp thoại hoặc đang gõ chữ). Bấm Enter hoặc Esc trong PowerPoint rồi bấm GO lại"));
+                tcs.SetResult(new(false, false, Loc.T("PowerPoint đang bận (đang mở hộp thoại hoặc đang gõ chữ). Bấm Enter hoặc Esc trong PowerPoint rồi bấm GO lại")));
             }
             catch (Exception ex)
             {
                 Logger.Error("Lưu trước khi GO lỗi: " + pptxPath, ex);
-                tcs.SetResult(new(false, false, "Không lưu được: " + ShortError(ex)));
+                tcs.SetResult(new(false, false, Loc.T("Không lưu được: ") + ShortError(ex)));
             }
         }) { IsBackground = true, Name = "ppt-com-save-go" };
         th.SetApartmentState(ApartmentState.STA);
@@ -428,7 +428,7 @@ public sealed class PowerPointService : IPowerPointService
     {
         string full = System.IO.Path.GetFullPath(path);
         object? raw = GetRunningPowerPoint();
-        if (raw == null) return new(true, false, "PowerPoint không chạy");
+        if (raw == null) return new(true, false, Loc.T("PowerPoint không chạy"));
         dynamic app = raw;
         try
         {
@@ -440,14 +440,14 @@ public sealed class PowerPointService : IPowerPointService
                 {
                     string name = p.FullName;
                     if (!string.Equals(name, full, StringComparison.OrdinalIgnoreCase)) continue;
-                    if ((int)p.ReadOnly != 0) return new(false, true, "File đang mở ở chế độ chỉ đọc nên không lưu đè được. Đóng file trong PowerPoint rồi bấm \"Sửa trong PowerPoint\" lại");
+                    if ((int)p.ReadOnly != 0) return new(false, true, Loc.T("File đang mở ở chế độ chỉ đọc nên không lưu đè được. Đóng file trong PowerPoint rồi bấm \"Sửa trong PowerPoint\" lại"));
                     p.Save();
                     Logger.Info("GO: đã lưu trong PowerPoint " + full);
-                    return new(true, true, "Đã lưu");
+                    return new(true, true, Loc.T("Đã lưu"));
                 }
                 finally { Marshal.FinalReleaseComObject(p); }
             }
-            return new(true, false, "File không mở trong PowerPoint");
+            return new(true, false, Loc.T("File không mở trong PowerPoint"));
         }
         finally { try { Marshal.FinalReleaseComObject(app); } catch { } }
     }
@@ -489,9 +489,9 @@ public sealed class PowerPointService : IPowerPointService
     [SupportedOSPlatform("windows")]
     static DeckResult ExportWindows(string path, string outDir, int width)
     {
-        if (!File.Exists(path)) return new(false, "Không thấy file: " + path, Array.Empty<string>());
+        if (!File.Exists(path)) return new(false, Loc.T("Không thấy file: ") + path, Array.Empty<string>());
         var type = Type.GetTypeFromProgID("PowerPoint.Application");
-        if (type == null) return new(false, "Chưa cài Microsoft PowerPoint", Array.Empty<string>());
+        if (type == null) return new(false, Loc.T("Chưa cài Microsoft PowerPoint"), Array.Empty<string>());
 
         bool weStarted = Process.GetProcessesByName("POWERPNT").Length == 0;
         // Chỉ đọc từ BẢN SAO TẠM: không bao giờ giữ file gốc, để PowerPoint luôn lưu đè được
@@ -537,11 +537,11 @@ public sealed class PowerPointService : IPowerPointService
         }
     }
 
-    static PptStatus NotInstalled() => new(PptState.NotInstalled, "PowerPoint: chưa tìm thấy",
-        "Chưa tìm thấy Microsoft PowerPoint trên máy này. App cần PowerPoint (bản có bản quyền) để xem trước, sửa và chiếu bài.\n" +
+    static PptStatus NotInstalled() => new(PptState.NotInstalled, Loc.T("PowerPoint: chưa tìm thấy"),
+        Loc.T("Chưa tìm thấy Microsoft PowerPoint trên máy này. App cần PowerPoint (bản có bản quyền) để xem trước, sửa và chiếu bài.\n" +
         "Cách xử lý: (1) Cài Microsoft Office hoặc PowerPoint, mở PowerPoint một lần để kích hoạt, rồi bấm \"Kiểm tra lại\". " +
         "(2) Nếu đã cài mà vẫn báo thiếu: Cài đặt Windows > Ứng dụng > Microsoft Office > Sửa đổi > Sửa chữa nhanh.\n" +
-        "Trong lúc này bạn vẫn xem được giao diện và dữ liệu mẫu.");
+        "Trong lúc này bạn vẫn xem được giao diện và dữ liệu mẫu."));
 
     [SupportedOSPlatform("windows")]
     static PptStatus CheckWindows()
@@ -563,9 +563,9 @@ public sealed class PowerPointService : IPowerPointService
             }
 
             if (!string.IsNullOrWhiteSpace(exe) && !exe.Contains("POWERPNT", StringComparison.OrdinalIgnoreCase))
-                return new(PptState.Other, "PowerPoint: máy đang dùng phần mềm trình chiếu khác",
-                    "Máy này đã đăng ký một phần mềm trình chiếu khác (không phải Microsoft PowerPoint) cho tên \"PowerPoint\":\n" +
-                    exe.Trim('"') + "\nApp chỉ đảm bảo chạy với Microsoft PowerPoint. Hãy cài Microsoft PowerPoint rồi bấm \"Kiểm tra lại\".");
+                return new(PptState.Other, Loc.T("PowerPoint: máy đang dùng phần mềm trình chiếu khác"),
+                    Loc.T("Máy này đã đăng ký một phần mềm trình chiếu khác (không phải Microsoft PowerPoint) cho tên \"PowerPoint\":\n") +
+                    exe.Trim('"') + Loc.T("\nApp chỉ đảm bảo chạy với Microsoft PowerPoint. Hãy cài Microsoft PowerPoint rồi bấm \"Kiểm tra lại\"."));
 
             return new(PptState.Installed, "PowerPoint: Microsoft PowerPoint " + VersionName(root), "");
         }
@@ -578,14 +578,14 @@ public sealed class PowerPointService : IPowerPointService
         using var k = root.OpenSubKey(@"PowerPoint.Application\CurVer");
         var cur = k?.GetValue(null) as string;                       // ví dụ "PowerPoint.Application.16"
         var tail = cur?[(cur.LastIndexOf('.') + 1)..];
-        if (!int.TryParse(tail, out int n)) return "(không rõ phiên bản)";
+        if (!int.TryParse(tail, out int n)) return Loc.T("(không rõ phiên bản)");
         return n switch
         {
-            16 => "2016/2019/2021/365 (bản 16)",
-            15 => "2013 (bản 15)",
-            14 => "2010 (bản 14)",
-            12 => "2007 (bản 12)",
-            _ => $"(bản {n})",
+            16 => Loc.T("2016/2019/2021/365 (bản 16)"),
+            15 => Loc.T("2013 (bản 15)"),
+            14 => Loc.T("2010 (bản 14)"),
+            12 => Loc.T("2007 (bản 12)"),
+            _ => Loc.TF("(bản {0})", n),
         };
     }
 }

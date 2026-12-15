@@ -22,9 +22,9 @@ public static class DonateQr
     public static string CheckFile(string name, long length)
     {
         string ext = Path.GetExtension(name ?? "").ToLowerInvariant();
-        if (Array.IndexOf(Exts, ext) < 0) return "Chỉ nhận ảnh .png, .jpg hoặc .bmp (ảnh chụp mã QR từ ứng dụng ngân hàng).";
-        if (length <= 0) return "File ảnh rỗng.";
-        if (length > MaxBytes) return $"Ảnh quá lớn ({length / 1024 / 1024} MB). Mã QR chỉ cần vài trăm KB, hãy cắt sát mã rồi chọn lại.";
+        if (Array.IndexOf(Exts, ext) < 0) return Loc.T("Chỉ nhận ảnh .png, .jpg hoặc .bmp (ảnh chụp mã QR từ ứng dụng ngân hàng).");
+        if (length <= 0) return Loc.T("File ảnh rỗng.");
+        if (length > MaxBytes) return Loc.TF("Ảnh quá lớn ({0} MB). Mã QR chỉ cần vài trăm KB, hãy cắt sát mã rồi chọn lại.", length / 1024 / 1024);
         return "";
     }
 
@@ -33,7 +33,7 @@ public static class DonateQr
     {
         if (width <= 0 || height <= 0) return "";
         double r = (double)width / height;
-        if (r > 1.25 || r < 0.8) return "Ảnh không vuông. Nên cắt sát mã QR để người quét thấy rõ và quét nhanh.";
+        if (r > 1.25 || r < 0.8) return Loc.T("Ảnh không vuông. Nên cắt sát mã QR để người quét thấy rõ và quét nhanh.");
         return "";
     }
 

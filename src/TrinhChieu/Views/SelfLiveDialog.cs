@@ -14,55 +14,55 @@ public sealed class SelfLiveDialog : Window
 {
     readonly StackPanel _panel = new() { Margin = new Thickness(20), Spacing = 10 };
     readonly TextBox _url = new() { Watermark = "rtmps://a.rtmps.youtube.com:443/live2", HorizontalAlignment = HorizontalAlignment.Stretch };
-    readonly TextBox _key = new() { PasswordChar = '●', Watermark = "Khoá luồng (Stream key)", HorizontalAlignment = HorizontalAlignment.Stretch };
-    readonly CheckBox _showKey = new() { Content = "Hiện khoá luồng" };
+    readonly TextBox _key = new() { PasswordChar = '●', Watermark = Loc.T("Khoá luồng (Stream key)"), HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly CheckBox _showKey = new() { Content = Loc.T("Hiện khoá luồng") };
     readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
-    readonly ComboBox _quality = new() { ItemsSource = new[] { "1080p (khi máy có card mã hoá)", "720p (máy yếu hoặc mạng yếu)" }, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-    readonly CheckBox _tls = new() { Content = "Kiểm tra chứng chỉ máy chủ (chỉ tắt khi báo lỗi chứng chỉ mà chắc địa chỉ đúng)", IsChecked = true };
-    readonly RadioButton _lCamera = new() { GroupName = "selflive-layout", Content = "Toàn máy quay" };
-    readonly RadioButton _lSlide = new() { GroupName = "selflive-layout", Content = "Toàn slide" };
-    readonly RadioButton _lBottom = new() { GroupName = "selflive-layout", Content = "Slide ở đáy" };
+    readonly ComboBox _quality = new() { ItemsSource = new[] { Loc.T("1080p (khi máy có card mã hoá)"), Loc.T("720p (máy yếu hoặc mạng yếu)") }, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+    readonly CheckBox _tls = new() { Content = Loc.T("Kiểm tra chứng chỉ máy chủ (chỉ tắt khi báo lỗi chứng chỉ mà chắc địa chỉ đúng)"), IsChecked = true };
+    readonly RadioButton _lCamera = new() { GroupName = "selflive-layout", Content = Loc.T("Toàn máy quay") };
+    readonly RadioButton _lSlide = new() { GroupName = "selflive-layout", Content = Loc.T("Toàn slide") };
+    readonly RadioButton _lBottom = new() { GroupName = "selflive-layout", Content = Loc.T("Slide ở đáy") };
     readonly ComboBox _pct = new() { ItemsSource = new[] { "25%", "30%", "35%", "40%", "45%", "50%" }, SelectedIndex = 3, Width = 100 };
     readonly StackPanel _pctRow = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     readonly TextBlock _device = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
     readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
     readonly TextBlock _stats = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.85 };
     readonly TextBlock _result = new() { TextWrapping = TextWrapping.Wrap };
-    readonly Button _go = new() { Content = "Bắt đầu phát", HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(16, 12), FontWeight = FontWeight.Bold };
-    readonly Button _devices = new() { Content = "Máy quay và micro..." };
-    readonly Button _save = new() { Content = "Lưu" };
+    readonly Button _go = new() { Content = Loc.T("Bắt đầu phát"), HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(16, 12), FontWeight = FontWeight.Bold };
+    readonly Button _devices = new() { Content = Loc.T("Máy quay và micro...") };
+    readonly Button _save = new() { Content = Loc.T("Lưu") };
     // 9.4c: lệch tiếng/hình
     readonly NumericUpDown _delay = new() { Minimum = -LiveSync.MaxDelayMs, Maximum = LiveSync.MaxDelayMs, Increment = 20, FormatString = "0", Width = 150, Value = 0 };
-    readonly Button _measure = new() { Content = "Đo bằng tiếng vỗ tay..." };
+    readonly Button _measure = new() { Content = Loc.T("Đo bằng tiếng vỗ tay...") };
     // 9.4b: ghi dự phòng
-    readonly CheckBox _record = new() { Content = "Ghi file dự phòng trên máy trong lúc phát" };
+    readonly CheckBox _record = new() { Content = Loc.T("Ghi file dự phòng trên máy trong lúc phát") };
     readonly TextBlock _recordDir = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.8 };
     readonly TextBlock _recordState = new() { TextWrapping = TextWrapping.Wrap };
-    readonly Button _pickDir = new() { Content = "Chọn thư mục ghi..." };
-    readonly Button _openDir = new() { Content = "Mở thư mục ghi" };
+    readonly Button _pickDir = new() { Content = Loc.T("Chọn thư mục ghi...") };
+    readonly Button _openDir = new() { Content = Loc.T("Mở thư mục ghi") };
     readonly List<Control> _targetControls = new();
     bool _loading, _armed, _busy;
 
     public SelfLiveDialog()
     {
-        Title = "Phát trực tiếp bằng app (không cần OBS)";
+        Title = Loc.T("Phát trực tiếp bằng app (không cần OBS)");
         Width = 540;
         MaxHeight = 760;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Content = new ScrollViewer { Content = _panel, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
 
-        _panel.Children.Add(new TextBlock { Text = "Phát trực tiếp bằng app", FontWeight = FontWeight.SemiBold, FontSize = 16 });
+        _panel.Children.Add(new TextBlock { Text = Loc.T("Phát trực tiếp bằng app"), FontWeight = FontWeight.SemiBold, FontSize = 16 });
         _panel.Children.Add(_status);
         _panel.Children.Add(_stats);
 
-        _panel.Children.Add(new TextBlock { Text = "Phát tới đâu", FontWeight = FontWeight.SemiBold });
+        _panel.Children.Add(new TextBlock { Text = Loc.T("Phát tới đâu"), FontWeight = FontWeight.SemiBold });
         var presets = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var p in LiveStream.Presets)
         {
             var preset = p;
             var b = new Button { Content = preset.Name, Margin = new Thickness(0, 0, 8, 8) };
-            b.Click += (_, _) => { _url.Text = preset.Url; _note.Text = preset.Note; };
+            b.Click += (_, _) => { _url.Text = preset.Url; _note.Text = Loc.T(preset.Note); };
             presets.Children.Add(b);
             _targetControls.Add(b);
         }
@@ -72,29 +72,29 @@ public sealed class SelfLiveDialog : Window
         _panel.Children.Add(_showKey);
         _panel.Children.Add(_note);
         _targetControls.AddRange(new Control[] { _url, _key, _quality, _tls });
-        _panel.Children.Add(new TextBlock { Text = "Chất lượng hình", FontWeight = FontWeight.SemiBold });
+        _panel.Children.Add(new TextBlock { Text = Loc.T("Chất lượng hình"), FontWeight = FontWeight.SemiBold });
         _panel.Children.Add(_quality);
         _panel.Children.Add(_tls);
 
-        _panel.Children.Add(new TextBlock { Text = "Bố cục hình (đổi được ngay lúc đang phát, luồng không ngắt)", FontWeight = FontWeight.SemiBold });
+        _panel.Children.Add(new TextBlock { Text = Loc.T("Bố cục hình (đổi được ngay lúc đang phát, luồng không ngắt)"), FontWeight = FontWeight.SemiBold });
         var layoutRow = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var r in new[] { _lBottom, _lSlide, _lCamera }) { r.Margin = new Thickness(0, 0, 12, 0); layoutRow.Children.Add(r); }
         _panel.Children.Add(layoutRow);
-        _pctRow.Children.Add(new TextBlock { Text = "Chiều cao dải slide ở đáy:", VerticalAlignment = VerticalAlignment.Center });
+        _pctRow.Children.Add(new TextBlock { Text = Loc.T("Chiều cao dải slide ở đáy:"), VerticalAlignment = VerticalAlignment.Center });
         _pctRow.Children.Add(_pct);
         _panel.Children.Add(_pctRow);
         _panel.Children.Add(_device);
 
-        _panel.Children.Add(new TextBlock { Text = "Lệch tiếng và hình", FontWeight = FontWeight.SemiBold });
+        _panel.Children.Add(new TextBlock { Text = Loc.T("Lệch tiếng và hình"), FontWeight = FontWeight.SemiBold });
         var syncRow = new WrapPanel { Orientation = Orientation.Horizontal };
-        syncRow.Children.Add(new TextBlock { Text = "Làm trễ tiếng (ms):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        syncRow.Children.Add(new TextBlock { Text = Loc.T("Làm trễ tiếng (ms):"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         _delay.Margin = new Thickness(0, 0, 8, 0);
         syncRow.Children.Add(_delay);
         syncRow.Children.Add(_measure);
         _panel.Children.Add(syncRow);
-        _panel.Children.Add(new TextBlock { Text = "Số dương: tiếng ra muộn hơn. Số âm: tiếng ra sớm hơn. Đổi khi chưa phát.", TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
+        _panel.Children.Add(new TextBlock { Text = Loc.T("Số dương: tiếng ra muộn hơn. Số âm: tiếng ra sớm hơn. Đổi khi chưa phát."), TextWrapping = TextWrapping.Wrap, Opacity = 0.8 });
 
-        _panel.Children.Add(new TextBlock { Text = "Ghi dự phòng", FontWeight = FontWeight.SemiBold });
+        _panel.Children.Add(new TextBlock { Text = Loc.T("Ghi dự phòng"), FontWeight = FontWeight.SemiBold });
         _panel.Children.Add(_record);
         _panel.Children.Add(_recordDir);
         var recordRow = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -105,12 +105,12 @@ public sealed class SelfLiveDialog : Window
         _panel.Children.Add(_go);
         _panel.Children.Add(_result);
         var bottom = new WrapPanel { Orientation = Orientation.Horizontal };
-        var close = new Button { Content = "Đóng (buổi phát vẫn chạy)" };
+        var close = new Button { Content = Loc.T("Đóng (buổi phát vẫn chạy)") };
         foreach (var b in new[] { _save, _devices, close }) { b.Margin = new Thickness(0, 0, 8, 8); bottom.Children.Add(b); }
         _panel.Children.Add(bottom);
 
         _showKey.IsCheckedChanged += (_, _) => _key.PasswordChar = _showKey.IsChecked == true ? '\0' : '●';
-        _save.Click += (_, _) => { if (SaveConfig(out _)) _result.Text = "Đã lưu. Khoá luồng được mã hoá trong file cấu hình."; };
+        _save.Click += (_, _) => { if (SaveConfig(out _)) _result.Text = Loc.T("Đã lưu. Khoá luồng được mã hoá trong file cấu hình."); };
         _devices.Click += (_, _) => new LiveDeviceDialog().ShowDialog(this);
         close.Click += (_, _) => Close();
         _go.Click += async (_, _) => await OnGoAsync();
@@ -120,7 +120,7 @@ public sealed class SelfLiveDialog : Window
         _delay.ValueChanged += (_, _) => { if (!_loading) SaveDelay(); };
         _measure.Click += async (_, _) =>
         {
-            if (SelfLive.IsRunning) { _result.Text = "Đang phát, máy quay đang bận. Đo trước khi phát."; return; }
+            if (SelfLive.IsRunning) { _result.Text = Loc.T("Đang phát, máy quay đang bận. Đo trước khi phát."); return; }
             var ms = await new AvSyncDialog().ShowDialog<int?>(this);
             if (ms is int v) _delay.Value = v;
         };
@@ -162,9 +162,9 @@ public sealed class SelfLiveDialog : Window
             _lBottom.IsChecked = m == LiveLayout.Mode.Bottom;
             int idx = Array.IndexOf(new[] { 25, 30, 35, 40, 45, 50 }, LiveLayout.ClampPercent(c.BottomPercent) / 5 * 5);
             _pct.SelectedIndex = idx < 0 ? 3 : idx;
-            string v = LiveSetup.HasVideo(c) ? LiveSetup.VideoLabel(c) : "không dùng máy quay (chỉ phát slide)";
-            string a = c.AudioName.Length > 0 ? c.AudioName : (c.NetAudio && c.NetUrl.Length > 0 ? "tiếng từ điện thoại" : "không dùng micro (phát đường tiếng im lặng)");
-            _device.Text = $"Máy quay: {v}. Micro: {a}. Đổi ở nút \"Máy quay và micro...\".";
+            string v = LiveSetup.HasVideo(c) ? LiveSetup.VideoLabel(c) : Loc.T("không dùng máy quay (chỉ phát slide)");
+            string a = c.AudioName.Length > 0 ? c.AudioName : (c.NetAudio && c.NetUrl.Length > 0 ? Loc.T("tiếng từ điện thoại") : Loc.T("không dùng micro (phát đường tiếng im lặng)"));
+            _device.Text = Loc.TF("Máy quay: {0}. Micro: {1}. Đổi ở nút \"Máy quay và micro...\".", v, a);
         }
         finally { _loading = false; }
         UpdatePctRow();
@@ -192,7 +192,7 @@ public sealed class SelfLiveDialog : Window
         cfg.Record = _record.IsChecked == true;
         cfg.AudioDelayMs = WantedDelay();
         try { LiveSetup.Save(cfg); }
-        catch (Exception ex) { Logger.Error("Lưu cấu hình phát lỗi", ex); _result.Text = "Không lưu được: " + ex.Message; return false; }
+        catch (Exception ex) { Logger.Error("Lưu cấu hình phát lỗi", ex); _result.Text = Loc.T("Không lưu được: ") + ex.Message; return false; }
         string warn = LiveStream.Warn(url);
         if (warn.Length > 0) _note.Text = warn;
         return true;
@@ -213,10 +213,10 @@ public sealed class SelfLiveDialog : Window
             {
                 SelfLive.SetLayout(mode, pct);
                 var eff = LiveLayout.Effective(mode, hasCam);
-                _result.Text = eff == mode ? $"Đã đổi sang \"{LiveLayout.Name(mode)}\", luồng vẫn chạy." : "Chưa chọn máy quay nên chỉ phát được toàn slide.";
+                _result.Text = eff == mode ? Loc.TF("Đã đổi sang \"{0}\", luồng vẫn chạy.", LiveLayout.Name(mode)) : Loc.T("Chưa chọn máy quay nên chỉ phát được toàn slide.");
             }
         }
-        catch (Exception ex) { Logger.Error("Đổi bố cục phát lỗi", ex); _result.Text = "Không đổi được bố cục: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Đổi bố cục phát lỗi", ex); _result.Text = Loc.T("Không đổi được bố cục: ") + ex.Message; }
     }
 
     int WantedDelay() => LiveSync.Clamp((int)(_delay.Value ?? 0));
@@ -224,7 +224,7 @@ public sealed class SelfLiveDialog : Window
     void SaveDelay()
     {
         try { var c = LiveSetup.Load(); c.AudioDelayMs = WantedDelay(); LiveSetup.Save(c); }
-        catch (Exception ex) { Logger.Error("Lưu độ trễ tiếng lỗi", ex); _result.Text = "Không lưu được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Lưu độ trễ tiếng lỗi", ex); _result.Text = Loc.T("Không lưu được: ") + ex.Message; }
     }
 
     // ---- ghi dự phòng (9.4b) ----
@@ -233,8 +233,8 @@ public sealed class SelfLiveDialog : Window
     {
         string dir = LiveRecording.DirFor(c);
         long free = LiveRecording.FreeBytes(dir);
-        _recordDir.Text = $"Thư mục: {dir}" + (free >= 0 ? $" · còn trống {LiveRecording.SizeText(free)}" : "")
-            + "\n1080p tốn khoảng 2 GB mỗi giờ, 720p khoảng 1,2 GB. App không tự xoá bản ghi cũ.";
+        _recordDir.Text = Loc.TF("Thư mục: {0}", dir) + (free >= 0 ? Loc.TF(" · còn trống {0}", LiveRecording.SizeText(free)) : "")
+            + Loc.T("\n1080p tốn khoảng 2 GB mỗi giờ, 720p khoảng 1,2 GB. App không tự xoá bản ghi cũ.");
     }
 
     /// <summary>Nhớ riêng phần ghi vào live.json (không đòi phải điền xong nơi phát và khoá).</summary>
@@ -248,22 +248,22 @@ public sealed class SelfLiveDialog : Window
             LiveSetup.Save(c);
             ShowRecordDir(c);
         }
-        catch (Exception ex) { Logger.Error("Lưu lựa chọn ghi lỗi", ex); _result.Text = "Không lưu được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Lưu lựa chọn ghi lỗi", ex); _result.Text = Loc.T("Không lưu được: ") + ex.Message; }
     }
 
     async Task PickRecordDirAsync()
     {
         try
         {
-            var picked = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Chọn thư mục ghi dự phòng" });
+            var picked = await StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = Loc.T("Chọn thư mục ghi dự phòng") });
             if (picked.Count == 0) return;
             string? dir = picked[0].Path.IsAbsoluteUri && picked[0].Path.IsFile ? picked[0].Path.LocalPath : null;
-            if (dir == null) { _result.Text = "Chỉ chọn được thư mục trên máy hoặc ổ USB."; return; }
+            if (dir == null) { _result.Text = Loc.T("Chỉ chọn được thư mục trên máy hoặc ổ USB."); return; }
             string no = LiveRecording.Check(dir);
             if (no.Length > 0) { _result.Text = no; return; }
             SaveRecordChoice(dir);
         }
-        catch (Exception ex) { Logger.Error("Chọn thư mục ghi lỗi", ex); _result.Text = "Không chọn được thư mục: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Chọn thư mục ghi lỗi", ex); _result.Text = Loc.T("Không chọn được thư mục: ") + ex.Message; }
     }
 
     void OpenRecordDir()
@@ -274,7 +274,7 @@ public sealed class SelfLiveDialog : Window
             Directory.CreateDirectory(dir);
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true });
         }
-        catch (Exception ex) { Logger.Error("Mở thư mục ghi lỗi", ex); _result.Text = "Không mở được thư mục: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Mở thư mục ghi lỗi", ex); _result.Text = Loc.T("Không mở được thư mục: ") + ex.Message; }
     }
 
     void OnRecordWarned(string msg) => Dispatcher.UIThread.Post(ShowRecordState);
@@ -315,7 +315,7 @@ public sealed class SelfLiveDialog : Window
     {
         string file = SelfLive.IsRunning ? SelfLive.RecordFile : "";
         string warn = SelfLive.RecordWarning;
-        string text = file.Length > 0 ? $"● Đang ghi: {Path.GetFileName(file)} · {LiveRecording.SizeText(LiveRecording.Size(file))}" : "";
+        string text = file.Length > 0 ? Loc.TF("● Đang ghi: {0} · {1}", Path.GetFileName(file), LiveRecording.SizeText(LiveRecording.Size(file))) : "";
         if (warn.Length > 0) text = text.Length > 0 ? text + "\n" + warn : warn;
         _recordState.Text = text;
         _recordState.Foreground = warn.Length > 0 ? Brushes.OrangeRed : null;
@@ -332,7 +332,7 @@ public sealed class SelfLiveDialog : Window
         {
             if (!running && !SaveConfig(out _)) return;
             _armed = true;
-            _go.Content = running ? "Bấm lần nữa để DỪNG PHÁT" : "Bấm lần nữa để BẮT ĐẦU PHÁT (khán giả sẽ thấy)";
+            _go.Content = running ? Loc.T("Bấm lần nữa để DỪNG PHÁT") : Loc.T("Bấm lần nữa để BẮT ĐẦU PHÁT (khán giả sẽ thấy)");
             _ = DisarmLater();
             return;
         }
@@ -343,24 +343,24 @@ public sealed class SelfLiveDialog : Window
         {
             if (running)
             {
-                _result.Text = "Đang dừng...";
+                _result.Text = Loc.T("Đang dừng...");
                 await SelfLive.StopAsync();
-                _result.Text = "Đã dừng phát.";
+                _result.Text = Loc.T("Đã dừng phát.");
             }
             else
             {
                 if (!SaveConfig(out var cfg)) return;
-                _result.Text = "Đang kiểm tra FFmpeg...";
+                _result.Text = Loc.T("Đang kiểm tra FFmpeg...");
                 var probe = await Task.Run(FfmpegInfo.Check);
                 if (probe.Path == null || probe.Version.Length == 0) { _result.Text = probe.Note; return; }
                 string enc = probe.Encoder.Length > 0 ? probe.Encoder : FfmpegInfo.Software;
                 ApplyWeakAdvice(cfg, enc);   // 9.5: có thể đổi cfg.Quality sang 720
-                _result.Text = "Đang kết nối...";
+                _result.Text = Loc.T("Đang kết nối...");
                 string err = await Task.Run(() => SelfLive.Start(probe.Path, enc, cfg));
                 _result.Text = err;
             }
         }
-        catch (Exception ex) { Logger.Error("Bắt đầu/dừng phát lỗi", ex); _result.Text = "Lỗi: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Bắt đầu/dừng phát lỗi", ex); _result.Text = Loc.T("Lỗi: ") + ex.Message; }
         finally { _busy = false; _go.IsEnabled = true; Refresh(); }
     }
 
@@ -384,15 +384,15 @@ public sealed class SelfLiveDialog : Window
         bool active = SelfLive.IsRunning;
         _status.Text = st switch
         {
-            LiveStreamer.State.Live => "● ĐANG PHÁT · " + SelfLive.Message.Replace("Đang phát · ", ""),
+            LiveStreamer.State.Live => Loc.T("● ĐANG PHÁT · ") + SelfLive.Message.Replace(Loc.T("Đang phát · "), ""),
             LiveStreamer.State.Starting => SelfLive.Message,
-            LiveStreamer.State.Reconnecting => "● MẤT KẾT NỐI · " + SelfLive.Message,
+            LiveStreamer.State.Reconnecting => Loc.T("● MẤT KẾT NỐI · ") + SelfLive.Message,
             LiveStreamer.State.Stopping => SelfLive.Message,
-            LiveStreamer.State.Failed => "Phát không được. " + SelfLive.Message,
-            _ => "Chưa phát. Điền nơi phát và khoá luồng rồi bấm Bắt đầu.",
+            LiveStreamer.State.Failed => Loc.T("Phát không được. ") + SelfLive.Message,
+            _ => Loc.T("Chưa phát. Điền nơi phát và khoá luồng rồi bấm Bắt đầu."),
         };
         _status.Foreground = st is LiveStreamer.State.Failed or LiveStreamer.State.Reconnecting ? Brushes.OrangeRed : null;
-        if (!_armed) _go.Content = active ? "Dừng phát" : "Bắt đầu phát";
+        if (!_armed) _go.Content = active ? Loc.T("Dừng phát") : Loc.T("Bắt đầu phát");
         _go.IsEnabled = !_busy && st != LiveStreamer.State.Stopping;
         foreach (var c in _targetControls) c.IsEnabled = !active;   // đang phát thì không đổi nơi phát/chất lượng
         _save.IsEnabled = !active;
@@ -406,12 +406,12 @@ public sealed class SelfLiveDialog : Window
     {
         var t = TimeSpan.FromSeconds(s.Seconds);
         string time = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
-        string text = $"Đã phát {time} ·" + (s.Kbps > 0 ? $" {s.Kbps:F0} kbps ·" : "") + $" {s.Fps:F0} khung/giây · tốc độ {s.Speed:F2}x" + (s.Dropped > 0 ? $" · rơi {s.Dropped} khung" : "");
-        if (SelfLive.Reconnects > 0) text += $" · đã tự nối lại {SelfLive.Reconnects} lần";
+        string text = Loc.TF("Đã phát {0} ·", time) + (s.Kbps > 0 ? Loc.TF(" {0:F0} kbps ·", s.Kbps) : "") + Loc.TF(" {0:F0} khung/giây · tốc độ {1:F2}x", s.Fps, s.Speed) + (s.Dropped > 0 ? Loc.TF(" · rơi {0} khung", s.Dropped) : "");
+        if (SelfLive.Reconnects > 0) text += Loc.TF(" · đã tự nối lại {0} lần", SelfLive.Reconnects);
         if (s.Seconds > 10 && s.Speed > 0 && s.Speed < 0.9)
             text += SelfLive.Lowered || LiveStream.NormalizeQuality(LiveSetup.Load().Quality) == 720
-                ? "\nMáy chưa theo kịp thời gian thực ở 720p: hình phát có thể giật. Đóng bớt phần mềm khác, hoặc dùng card có bộ mã hoá (NVIDIA, Intel, AMD)."
-                : "\nMáy chưa theo kịp thời gian thực: nếu kéo dài, app sẽ tự hạ xuống 720p.";
+                ? Loc.T("\nMáy chưa theo kịp thời gian thực ở 720p: hình phát có thể giật. Đóng bớt phần mềm khác, hoặc dùng card có bộ mã hoá (NVIDIA, Intel, AMD).")
+                : Loc.T("\nMáy chưa theo kịp thời gian thực: nếu kéo dài, app sẽ tự hạ xuống 720p.");
         _stats.Text = text;
         ShowRecordState();
     }

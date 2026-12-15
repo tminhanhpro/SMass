@@ -18,7 +18,7 @@ public static class SlideEditor
 
     static XDocument Load(ZipArchive z, string name)
     {
-        using var s = (z.GetEntry(name) ?? throw new InvalidDataException("File thiếu phần " + name)).Open();
+        using var s = (z.GetEntry(name) ?? throw new InvalidDataException(Loc.T("File thiếu phần ") + name)).Open();
         return XDocument.Load(s, LoadOptions.PreserveWhitespace);
     }
 
@@ -26,7 +26,7 @@ public static class SlideEditor
     {
         var id = Load(z, "ppt/presentation.xml").Descendants(P + "sldId")
             .FirstOrDefault(x => (string?)x.Attribute("id") == slideId.ToString())
-            ?? throw new InvalidDataException("Không còn slide này trong file");
+            ?? throw new InvalidDataException(Loc.T("Không còn slide này trong file"));
         var rid = (string)id.Attribute(R + "id")!;
         var target = (string)Load(z, "ppt/_rels/presentation.xml.rels").Root!.Elements()
             .First(x => (string?)x.Attribute("Id") == rid).Attribute("Target")!;

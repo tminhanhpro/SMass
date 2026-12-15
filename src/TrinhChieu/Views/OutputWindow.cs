@@ -50,7 +50,7 @@ public sealed class OutputWindow : Window
 
     public OutputWindow(PixelPoint at)
     {
-        Title = "SMass · Màn chiếu";
+        Title = Loc.T("SMass · Màn chiếu");
         SystemDecorations = SystemDecorations.None;
         ShowInTaskbar = false;
         ShowActivated = false;   // phím bấm vẫn thuộc màn điều khiển

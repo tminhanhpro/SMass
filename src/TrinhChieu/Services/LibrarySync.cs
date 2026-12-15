@@ -41,7 +41,7 @@ public static partial class LibrarySync
     static string Base(string url)
     {
         url = url.Trim().TrimEnd('/');
-        return url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : throw new ArgumentException("Địa chỉ phải bắt đầu bằng https://");
+        return url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : throw new ArgumentException(Loc.T("Địa chỉ phải bắt đầu bằng https://"));
     }
 
     static async Task<HttpResponseMessage> Send(Config c, string path)
@@ -49,7 +49,7 @@ public static partial class LibrarySync
         var req = new HttpRequestMessage(HttpMethod.Get, Base(c.Url) + path);
         req.Headers.Authorization = new("Bearer", c.Code);
         var res = await Http.SendAsync(req);
-        if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized) throw new InvalidOperationException("Mã giáo xứ không đúng");
+        if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized) throw new InvalidOperationException(Loc.T("Mã giáo xứ không đúng"));
         res.EnsureSuccessStatusCode();
         return res;
     }
@@ -57,7 +57,7 @@ public static partial class LibrarySync
     public static async Task<Config> RegisterAsync(string url, string name, string key)
     {
         using var res = await Http.PostAsJsonAsync(Base(url) + "/register", new { name, key });
-        if (!res.IsSuccessStatusCode) throw new InvalidOperationException("Không đăng ký được: kiểm tra địa chỉ, tên và mật khẩu đăng ký");
+        if (!res.IsSuccessStatusCode) throw new InvalidOperationException(Loc.T("Không đăng ký được: kiểm tra địa chỉ, tên và mật khẩu đăng ký"));
         var r = await res.Content.ReadFromJsonAsync<Registered>(Web);
         var c = Load();
         c.Url = Base(url); c.Code = r!.Code;
@@ -72,7 +72,7 @@ public static partial class LibrarySync
         do
         {
             using var res = await Send(c, "/songs" + (cursor == null ? "" : "?cursor=" + Uri.EscapeDataString(cursor)));
-            var p = await res.Content.ReadFromJsonAsync<Page>(Web) ?? throw new InvalidDataException("Máy chủ trả lời lạ");
+            var p = await res.Content.ReadFromJsonAsync<Page>(Web) ?? throw new InvalidDataException(Loc.T("Máy chủ trả lời lạ"));
             all.AddRange(p.Songs);
             cursor = p.Cursor;
         } while (cursor != null);
@@ -92,7 +92,7 @@ public static partial class LibrarySync
     {
         using var res = await Send(c, "/songs/" + s.Id);
         var data = await res.Content.ReadAsByteArrayAsync();
-        if (Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant() != s.Hash) throw new InvalidDataException("File tải về bị lỗi");
+        if (Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant() != s.Hash) throw new InvalidDataException(Loc.T("File tải về bị lỗi"));
         return data;
     }
 

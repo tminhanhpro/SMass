@@ -35,7 +35,10 @@
           <Button x:Name="LiveBtn" Classes="golive" Click="OnLive"><c:IconLabel Icon="live" Text="Phát trực tiếp"/></Button>
         </WrapPanel>
         <TextBlock x:Name="Clock" FontSize="22" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
-        <Button Classes="chip" Content="⋯" MinWidth="40" MinHeight="40" Click="OnOrderMore" VerticalAlignment="Center" ToolTip.Tip="Menu gom: kiểm tra buổi lễ, lịch phụng vụ, hướng dẫn nhanh, giao diện chiếu, gói lễ, sao lưu" AutomationProperties.Name="Menu thêm"/>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="LangBtn" Classes="chip" Click="OnLang" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Ngôn ngữ: Tiếng Việt. Bấm để đổi sang English" AutomationProperties.Name="Ngôn ngữ: Tiếng Việt"><c:IconLabel x:Name="LangLbl" Icon="globe" Text="VI"/></Button>
+          <Button Classes="chip" Content="⋯" MinWidth="40" MinHeight="40" Click="OnOrderMore" VerticalAlignment="Center" ToolTip.Tip="Menu gom: kiểm tra buổi lễ, lịch phụng vụ, hướng dẫn nhanh, giao diện chiếu, gói lễ, sao lưu" AutomationProperties.Name="Menu thêm"/>
+        </StackPanel>
       </c:TopBarPanel>
     </Border>
 

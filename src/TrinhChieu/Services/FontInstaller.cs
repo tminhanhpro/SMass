@@ -53,7 +53,7 @@ public static class FontInstaller
     /// <summary>Cài. Trả về (đạt, câu báo bằng tiếng Việt). Cài lại khi đã có thì ghi đè an toàn.</summary>
     public static (bool Ok, string Message) Install()
     {
-        if (!Supported) return (false, "Cần Windows 10 bản 1809 trở lên để cài font riêng cho người dùng.");
+        if (!Supported) return (false, Loc.T("Cần Windows 10 bản 1809 trở lên để cài font riêng cho người dùng."));
         try
         {
             Directory.CreateDirectory(Dir);
@@ -69,7 +69,7 @@ public static class FontInstaller
                     catch (IOException)
                     {
                         // file đang được app khác dùng (ví dụ PowerPoint đang mở): nếu đã đúng nội dung thì coi như xong
-                        if (!SameContent(tmp, dest)) { File.Delete(tmp); return (false, $"Không ghi đè được {file} vì đang được dùng. Hãy đóng PowerPoint rồi thử lại."); }
+                        if (!SameContent(tmp, dest)) { File.Delete(tmp); return (false, Loc.TF("Không ghi đè được {0} vì đang được dùng. Hãy đóng PowerPoint rồi thử lại.", file)); }
                         File.Delete(tmp);
                     }
                 }
@@ -78,19 +78,19 @@ public static class FontInstaller
             }
             Broadcast();
             Logger.Info("Đã cài bộ font SMass cho người dùng hiện tại tại " + Dir);
-            return (true, "Đã cài bộ font SMass. Nếu PowerPoint đang mở thì đóng rồi mở lại để thấy font.");
+            return (true, Loc.T("Đã cài bộ font SMass. Nếu PowerPoint đang mở thì đóng rồi mở lại để thấy font."));
         }
         catch (Exception ex)
         {
             Logger.Error("Cài font lỗi", ex);
-            return (false, "Cài font không được: " + ex.Message);
+            return (false, Loc.T("Cài font không được: ") + ex.Message);
         }
     }
 
     /// <summary>Gỡ các font do <see cref="Install"/> cài. Không đụng font nào khác.</summary>
     public static (bool Ok, string Message) Uninstall()
     {
-        if (!OperatingSystem.IsWindows()) return (false, "Chỉ dùng được trên Windows.");
+        if (!OperatingSystem.IsWindows()) return (false, Loc.T("Chỉ dùng được trên Windows."));
         try
         {
             var busy = new List<string>();
@@ -106,14 +106,14 @@ public static class FontInstaller
             }
             Broadcast();
             if (busy.Count > 0)
-                return (false, "Gỡ chưa hết vì font đang được dùng (" + string.Join(", ", busy) + "). Hãy đóng PowerPoint rồi gỡ lại.");
+                return (false, Loc.TF("Gỡ chưa hết vì font đang được dùng ({0}). Hãy đóng PowerPoint rồi gỡ lại.", string.Join(", ", busy)));
             Logger.Info("Đã gỡ bộ font SMass");
-            return (true, "Đã gỡ bộ font SMass.");
+            return (true, Loc.T("Đã gỡ bộ font SMass."));
         }
         catch (Exception ex)
         {
             Logger.Error("Gỡ font lỗi", ex);
-            return (false, "Gỡ font không được: " + ex.Message);
+            return (false, Loc.T("Gỡ font không được: ") + ex.Message);
         }
     }
 

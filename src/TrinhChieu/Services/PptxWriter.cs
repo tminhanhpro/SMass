@@ -39,7 +39,7 @@ public static class PptxWriter
     {
         var look = (style ?? SlideStyle.Load()).Clean();
         string? image = look.BackgroundImagePath();   // 12.12d: ảnh nền (nếu hợp lệ); không thì màu nền
-        if (slides.Count == 0) throw new ArgumentException("Chưa có slide nào để ghi");
+        if (slides.Count == 0) throw new ArgumentException(Loc.T("Chưa có slide nào để ghi"));
         string full = Path.GetFullPath(path);
         string tmp = full + ".tmp" + Environment.ProcessId;
         try

@@ -21,12 +21,12 @@ public partial class ShowView
             if (MainWindow.Current is not { } w) return;
             if (!_orderEditing && _go) { w.Toast("Đang GO. Hãy chuyển sang EDIT rồi mới sửa thứ tự lễ", 6); return; }
             _orderEditing = !_orderEditing;
-            OrderEditBtn.Content = _orderEditing ? "✔ Xong, nạp lại lễ" : "✎ Sửa thứ tự lễ";
+            OrderEditBtn.Content = Loc.T(_orderEditing ? "✔ Xong, nạp lại lễ" : "✎ Sửa thứ tự lễ");
             if (_orderEditing) _orderDirty = false;
             else if (_orderDirty) await w.ReloadOrderAsync();
             BuildOrder();
         }
-        catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast("Không sửa được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không sửa được: ") + ex.Message); }
     }
 
     void ChangeOrder(Action<ServiceOrder> change)
@@ -43,12 +43,12 @@ public partial class ShowView
     void Warn(string text, Action yes)
     {
         RebuildOrderUi();
-        var ok = new Button { Content = "Đồng ý", Background = Brushes.White, Foreground = Brushes.DarkRed };
-        var no = new Button { Content = "Huỷ", Background = Brushes.White, Foreground = Brushes.Black };
+        var ok = new Button { Content = Loc.T("Đồng ý"), Background = Brushes.White, Foreground = Brushes.DarkRed };
+        var no = new Button { Content = Loc.T("Huỷ"), Background = Brushes.White, Foreground = Brushes.Black };
         ok.Click += (_, _) =>
         {
             try { RebuildOrderUi(); yes(); }   // ẩn khung cảnh báo ngay khi đã đồng ý
-            catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast("Không làm được: " + ex.Message); RebuildOrderUi(); }
+            catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không làm được: ") + ex.Message); RebuildOrderUi(); }
         };
         no.Click += (_, _) => RebuildOrderUi();
         var box = new StackPanel { Spacing = 8 };
@@ -66,8 +66,8 @@ public partial class ShowView
         if (_go) { w.Toast("Đang GO. Hãy chuyển sang EDIT rồi mới reset", 6); return; }
         var live = w.CurrentOrder.Slots.Where(x => !x.Off).ToList();
         string what = shownIndex is { } k && k < live.Count
-            ? $"BỎ file đang có ở số {k + 1}. {live[k].Part}? (phần vẫn giữ trong thứ tự lễ)"
-            : "BỎ HẾT bài ở mọi phần của thứ tự lễ? (các phần vẫn giữ nguyên)";
+            ? Loc.TF("BỎ file đang có ở số {0}. {1}? (phần vẫn giữ trong thứ tự lễ)", k + 1, Loc.T(live[k].Part))
+            : Loc.T("BỎ HẾT bài ở mọi phần của thứ tự lễ? (các phần vẫn giữ nguyên)");
         Warn(what, () =>
         {
             if (_order != null)   // cả bản đang hiển thị trên màn chiếu, để chắc chắn bài cũ không quay lại
@@ -96,12 +96,12 @@ public partial class ShowView
         {
             int idx = i;
             var slot = slots[i];
-            var text = new TextBlock { Text = $"⠿ {i + 1}. {slot.Part}" + (slot.Empty ? "" : "\n" + slot.Title), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var text = new TextBlock { Text = $"⠿ {i + 1}. {Loc.T(slot.Part)}" + (slot.Empty ? "" : "\n" + slot.Title), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             var del = new Button { Content = "✕", Foreground = Brushes.Red, FontWeight = FontWeight.Bold };
-            del.Click += (_, _) => Warn($"XOÁ số {idx + 1}. {slot.Part} khỏi thứ tự lễ?", () => ChangeOrder(o => o.Slots.Remove(slot)));
+            del.Click += (_, _) => Warn(Loc.TF("XOÁ số {0}. {1} khỏi thứ tự lễ?", idx + 1, Loc.T(slot.Part)), () => ChangeOrder(o => o.Slots.Remove(slot)));
             var reset = new Button { Content = "↻", FontWeight = FontWeight.Bold, IsEnabled = !slot.Empty };
-            ToolTip.SetTip(reset, "Reset phần này: bỏ file đang có để nhập bài mới");
-            reset.Click += (_, _) => Warn($"BỎ file đang có ở số {idx + 1}. {slot.Part}? (phần vẫn giữ trong thứ tự lễ)", () => ChangeOrder(o => OrderStore.Assign(slot, 0, "", "")));
+            ToolTip.SetTip(reset, Loc.T("Reset phần này: bỏ file đang có để nhập bài mới"));
+            reset.Click += (_, _) => Warn(Loc.TF("BỎ file đang có ở số {0}. {1}? (phần vẫn giữ trong thứ tự lễ)", idx + 1, Loc.T(slot.Part)), () => ChangeOrder(o => OrderStore.Assign(slot, 0, "", "")));
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { text, reset, del } };
             Grid.SetColumn(reset, 1); Grid.SetColumn(del, 2);
             var row = new Border { Child = grid, Padding = new Thickness(8), BorderThickness = new Thickness(2), BorderBrush = Brushes.Gray, CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand) };
@@ -125,27 +125,27 @@ public partial class ShowView
                 if (e.Data.Get(OrderDrag) is not OrderSlot from) return;
                 e.Handled = true;
                 if (from == slot) { BuildOrderEditor(); return; }
-                Warn($"CHUYỂN \"{from.Part}\" sang vị trí số {idx + 1}?", () => ChangeOrder(o => { o.Slots.Remove(from); o.Slots.Insert(Math.Min(idx, o.Slots.Count), from); }));
+                Warn(Loc.TF("CHUYỂN \"{0}\" sang vị trí số {1}?", Loc.T(from.Part), idx + 1), () => ChangeOrder(o => { o.Slots.Remove(from); o.Slots.Insert(Math.Min(idx, o.Slots.Count), from); }));
             });
             OrderList.Children.Add(row);
         }
 
-        var part = new ComboBox { ItemsSource = OrderStore.KnownParts(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var add = new Button { Content = "+ Thêm thứ tự" };
+        var part = new ComboBox { ItemsSource = OrderStore.KnownParts(), ItemTemplate = Loc.Items, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var add = new Button { Content = Loc.T("+ Thêm thứ tự") };
         add.Classes.Add("chip");
         add.Click += (_, _) => ChangeOrder(o => o.Slots.Add(new OrderSlot { Part = part.SelectedItem as string ?? "Khác" }));
 
-        var sets = new ComboBox { ItemsSource = OrderStore.Instance.Templates().Select(t => t.Name).ToList(), PlaceholderText = "Bộ lễ có sẵn", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var sets = new ComboBox { ItemsSource = OrderStore.Instance.Templates().Select(t => t.Name).ToList(), ItemTemplate = Loc.Items, PlaceholderText = Loc.T("Bộ lễ có sẵn"), HorizontalAlignment = HorizontalAlignment.Stretch };
         sets.SelectedItem = w.CurrentOrder.Template;
-        var save = new Button { Content = "Lưu vào bộ lễ này" };
+        var save = new Button { Content = Loc.T("Lưu vào bộ lễ này") };
         save.Classes.Add("chip");
         save.Click += (_, _) =>
         {
             if (sets.SelectedItem is not string name) { w.Toast("Hãy chọn một bộ lễ"); return; }
-            Warn($"GHI ĐÈ bộ lễ \"{name}\" bằng thứ tự đang sửa?", () => SaveSet(name, false));
+            Warn(Loc.TF("GHI ĐÈ bộ lễ \"{0}\" bằng thứ tự đang sửa?", name), () => SaveSet(name, false));
         };
-        var newName = new TextBox { Watermark = "Tên bộ lễ mới" };
-        var saveNew = new Button { Content = "Lưu tên mới" };
+        var newName = new TextBox { Watermark = Loc.T("Tên bộ lễ mới") };
+        var saveNew = new Button { Content = Loc.T("Lưu tên mới") };
         saveNew.Classes.Add("chip");
         saveNew.Click += (_, _) =>
         {
@@ -153,11 +153,11 @@ public partial class ShowView
             if (name.Length == 0) { w.Toast("Hãy gõ tên bộ lễ mới"); return; }
             if (OrderStore.Instance.Templates().Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) { w.Toast("Tên này đã có, hãy chọn nó ở danh sách bộ lễ để ghi đè"); return; }
             try { SaveSet(name, true); }
-            catch (Exception ex) { Logger.Error("Lưu bộ lễ lỗi", ex); w.Toast("Không lưu được: " + ex.Message); }
+            catch (Exception ex) { Logger.Error("Lưu bộ lễ lỗi", ex); w.Toast(Loc.T("Không lưu được: ") + ex.Message); }
         };
-        var resetAll = new Button { Content = "↻ Reset tất cả để nhập mới từ đầu" };
+        var resetAll = new Button { Content = Loc.T("↻ Reset tất cả để nhập mới từ đầu") };
         resetAll.Classes.Add("chip");
-        resetAll.Click += (_, _) => Warn("BỎ HẾT bài ở mọi phần của thứ tự lễ? (các phần vẫn giữ nguyên)", () => ChangeOrder(o => { foreach (var x in o.Slots) OrderStore.Assign(x, 0, "", ""); }));
+        resetAll.Click += (_, _) => Warn(Loc.T("BỎ HẾT bài ở mọi phần của thứ tự lễ? (các phần vẫn giữ nguyên)"), () => ChangeOrder(o => { foreach (var x in o.Slots) OrderStore.Assign(x, 0, "", ""); }));
         foreach (Control c in new Control[] { resetAll, part, add, sets, save, newName, saveNew }) OrderList.Children.Add(c);
     }
 
@@ -170,6 +170,6 @@ public partial class ShowView
             else OrderStore.Instance.OverwriteTemplate(name, parts);
             o.Template = name;
         });
-        MainWindow.Current?.Toast("Đã lưu bộ lễ " + name);
+        MainWindow.Current?.Toast(Loc.T("Đã lưu bộ lễ ") + name);
     }
 }

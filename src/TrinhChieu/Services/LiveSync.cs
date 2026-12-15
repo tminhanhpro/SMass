@@ -24,9 +24,9 @@ public static class LiveSync
     /// <summary>"" nếu đo được: cần có cả máy quay và micro (hoặc tiếng từ điện thoại).</summary>
     public static string CanMeasure(LiveSetup.Config c, LiveStream.Hooks? h = null)
     {
-        if (h?.CameraInput == null && !LiveSetup.HasVideo(c)) return "Chưa chọn máy quay nên không có gì để đo.";
+        if (h?.CameraInput == null && !LiveSetup.HasVideo(c)) return Loc.T("Chưa chọn máy quay nên không có gì để đo.");
         if (h?.AudioInput == null && c.AudioName.Length == 0 && c.AudioAlt.Length == 0 && !(c.NetAudio && c.NetUrl.Length > 0))
-            return "Chưa chọn micro nên không có gì để đo.";
+            return Loc.T("Chưa chọn micro nên không có gì để đo.");
         return "";
     }
 
@@ -84,16 +84,16 @@ public static class LiveSync
             FfmpegInfo.RunArgsWithCode(exe, new[] { "-hide_banner", "-loglevel", "error", "-y", "-i", clip, "-map", "0:a",
                 "-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", SampleRate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", pcm }, 30000);
             double? heard = File.Exists(pcm) ? FindClap(File.ReadAllBytes(pcm), SampleRate) : null;
-            if (heard is not double at) return Fail("Không nghe thấy tiếng vỗ tay nổi rõ. Vỗ một cái thật to gần micro rồi đo lại.");
+            if (heard is not double at) return Fail(Loc.T("Không nghe thấy tiếng vỗ tay nổi rõ. Vỗ một cái thật to gần micro rồi đo lại."));
             // khung hình từ 0,7 giây trước tới 0,7 giây sau tiếng vỗ
             int first = Math.Max(0, (int)((at - 0.7) * FrameRate)), last = (int)((at + 0.7) * FrameRate);
             FfmpegInfo.RunArgsWithCode(exe, new[] { "-hide_banner", "-loglevel", "error", "-y", "-i", clip, "-map", "0:v",
                 "-vf", $"fps={FrameRate}:start_time=0,select='between(n,{first},{last})'", "-fps_mode", "vfr", Path.Combine(workDir, "k%03d.png") }, 30000);
             var frames = Directory.GetFiles(workDir, "k*.png").OrderBy(x => x, StringComparer.Ordinal)
                 .Select((p, i) => new Frame((first + i) / (double)FrameRate, p)).ToArray();
-            if (frames.Length == 0) return Fail("Máy quay không có hình ở đúng lúc vỗ tay. Đo lại.");
+            if (frames.Length == 0) return Fail(Loc.T("Máy quay không có hình ở đúng lúc vỗ tay. Đo lại."));
             return new Result("", at, frames);
         }
-        catch (Exception ex) { Logger.Error("Đo lệch tiếng/hình lỗi", ex); return Fail("Đo không được. Chi tiết đã ghi vào nhật ký."); }
+        catch (Exception ex) { Logger.Error("Đo lệch tiếng/hình lỗi", ex); return Fail(Loc.T("Đo không được. Chi tiết đã ghi vào nhật ký.")); }
     }
 }

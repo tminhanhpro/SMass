@@ -13,7 +13,7 @@ public partial class ShowView
         // 9.4b: không ghi được bản dự phòng thì báo to, kể cả khi hộp phát đã đóng
         SelfLive.RecordWarned += msg => Dispatcher.UIThread.Post(() => MainWindow.Current?.Toast(msg, 10));
         // 9.5: máy yếu: báo to cho người chiếu biết, kể cả khi hộp phát đã đóng
-        SelfLive.QualityLowered += msg => Dispatcher.UIThread.Post(() => MainWindow.Current?.Toast("LIVESTREAM ĐÃ HẠ XUỐNG 720p. " + msg, 12));
+        SelfLive.QualityLowered += msg => Dispatcher.UIThread.Post(() => MainWindow.Current?.Toast(Loc.T("LIVESTREAM ĐÃ HẠ XUỐNG 720p. ") + msg, 12));
         SelfLive.LoadWarned += msg => Dispatcher.UIThread.Post(() => MainWindow.Current?.Toast(msg, 12));
         SelfLive.StateChanged += (st, msg) => Dispatcher.UIThread.Post(() =>
         {
@@ -23,7 +23,7 @@ public partial class ShowView
                 if (st == LiveStreamer.State.Reconnecting)
                 {
                     // 9.4a: đồng hồ livestream vẫn chạy (buổi phát chưa kết thúc); chỉ báo to cho người chiếu biết
-                    MainWindow.Current?.Toast("MẤT KẾT NỐI LIVESTREAM. " + msg, 8);
+                    MainWindow.Current?.Toast(Loc.T("MẤT KẾT NỐI LIVESTREAM. ") + msg, 8);
                 }
                 else if (st == LiveStreamer.State.Live && _selfLiveWasOn)
                 {
@@ -39,10 +39,10 @@ public partial class ShowView
                 {
                     _selfLiveWasOn = false;
                     _liveTimer.Stop(); UpdateClock();
-                    MainWindow.Current?.Toast(st == LiveStreamer.State.Failed ? "PHÁT BỊ NGẮT: " + msg : "Đã dừng phát", st == LiveStreamer.State.Failed ? 10 : 2.8);
+                    MainWindow.Current?.Toast(st == LiveStreamer.State.Failed ? Loc.T("PHÁT BỊ NGẮT: ") + msg : Loc.T("Đã dừng phát"), st == LiveStreamer.State.Failed ? 10 : 2.8);
                 }
                 else if (st == LiveStreamer.State.Failed)
-                    MainWindow.Current?.Toast("Phát không được: " + msg, 10);
+                    MainWindow.Current?.Toast(Loc.T("Phát không được: ") + msg, 10);
             }
             catch (Exception ex) { Logger.Error("Cập nhật màn chiếu theo trạng thái phát lỗi", ex); }
         });

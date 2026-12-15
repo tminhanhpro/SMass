@@ -24,7 +24,7 @@ public partial class ShowView
         var modes = new WrapPanel();
         foreach (var (key, name) in new[] { ("Windows", "Theo máy"), ("Sang", "Sáng"), ("Toi", "Tối") })
         {
-            var b = new Button { Content = name };
+            var b = new Button { Content = Loc.T(name) };
             b.Classes.Add("chip");
             b.Classes.Set("active", ThemeService.Settings.Mode == key);
             b.Click += (_, _) => { ThemeService.SetMode(key); FillLook(body); };
@@ -36,7 +36,7 @@ public partial class ShowView
         foreach (var t in ThemeService.All) colors.Children.Add(Swatch(body, t.Key, t.Name, t.Accent));
         body.Children.Add(colors);
 
-        var auto = new Button { Content = "Tự đổi theo lịch phụng vụ", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var auto = new Button { Content = Loc.T("Tự đổi theo lịch phụng vụ"), HorizontalAlignment = HorizontalAlignment.Stretch };
         auto.Classes.Add("chip");
         auto.Classes.Set("active", ThemeService.Settings.Theme == "Auto");
         auto.Click += (_, _) => { ThemeService.SetTheme("Auto"); FillLook(body); };
@@ -56,8 +56,8 @@ public partial class ShowView
         b.Classes.Add("chip");
         b.Classes.Add("icon");
         b.Classes.Set("active", on);
-        ToolTip.SetTip(b, name);
-        Avalonia.Automation.AutomationProperties.SetName(b, "Màu " + name);
+        ToolTip.SetTip(b, Loc.T(name));
+        Avalonia.Automation.AutomationProperties.SetName(b, Loc.T("Màu ") + Loc.T(name));
         b.Click += (_, _) => { ThemeService.SetTheme(key); FillLook(body); };
         return b;
     }

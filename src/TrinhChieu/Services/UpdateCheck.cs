@@ -89,10 +89,10 @@ public static class UpdateCheck
     /// <summary>So bản mới nhất (đã đọc) với bản đang chạy.</summary>
     public static Result Compare(Release? latest, string current)
     {
-        if (latest == null) return new Result(Kind.Error, null, "Chưa có bản phát hành nào để so (hoặc bản mới nhất chưa đọc được).");
+        if (latest == null) return new Result(Kind.Error, null, Loc.T("Chưa có bản phát hành nào để so (hoặc bản mới nhất chưa đọc được)."));
         return IsNewer(latest.Tag, current)
-            ? new Result(Kind.Newer, latest, $"Có bản mới {latest.Tag} (đang dùng {current}).")
-            : new Result(Kind.UpToDate, latest, $"Đang dùng bản mới nhất ({current}).");
+            ? new Result(Kind.Newer, latest, Loc.TF("Có bản mới {0} (đang dùng {1}).", latest.Tag, current))
+            : new Result(Kind.UpToDate, latest, Loc.TF("Đang dùng bản mới nhất ({0}).", current));
     }
 
     /// <summary>Hỏi GitHub bản phát hành mới nhất. Lỗi mạng chỉ trả về Kind.Error kèm câu tiếng Việt, không ném lỗi.</summary>
@@ -102,16 +102,16 @@ public static class UpdateCheck
         {
             using var res = await Http.GetAsync($"https://api.github.com/repos/{Repo}/releases/latest");
             if (res.StatusCode == System.Net.HttpStatusCode.NotFound)
-                return new Result(Kind.Error, null, "Chưa có bản phát hành nào trên GitHub (hoặc kho đang ở chế độ riêng tư).");
+                return new Result(Kind.Error, null, Loc.T("Chưa có bản phát hành nào trên GitHub (hoặc kho đang ở chế độ riêng tư)."));
             if (res.StatusCode == System.Net.HttpStatusCode.Forbidden || (int)res.StatusCode == 429)
-                return new Result(Kind.Error, null, "GitHub tạm từ chối vì hỏi quá nhiều lần. Thử lại sau ít phút.");
+                return new Result(Kind.Error, null, Loc.T("GitHub tạm từ chối vì hỏi quá nhiều lần. Thử lại sau ít phút."));
             if (!res.IsSuccessStatusCode)
-                return new Result(Kind.Error, null, $"GitHub trả lỗi {(int)res.StatusCode}. Thử lại sau.");
+                return new Result(Kind.Error, null, Loc.TF("GitHub trả lỗi {0}. Thử lại sau.", (int)res.StatusCode));
             return Compare(ParseRelease(await res.Content.ReadAsStringAsync()), Current);
         }
-        catch (TaskCanceledException) { return new Result(Kind.Error, null, "Quá thời gian chờ GitHub. Kiểm tra mạng rồi thử lại."); }
-        catch (HttpRequestException ex) { Logger.Info("Kiểm tra bản mới: không nối được mạng: " + ex.Message); return new Result(Kind.Error, null, "Không nối được Internet nên chưa kiểm tra được. App vẫn dùng bình thường."); }
-        catch (Exception ex) { Logger.Error("Kiểm tra bản mới lỗi", ex); return new Result(Kind.Error, null, "Không đọc được thông tin bản mới: " + ex.Message); }
+        catch (TaskCanceledException) { return new Result(Kind.Error, null, Loc.T("Quá thời gian chờ GitHub. Kiểm tra mạng rồi thử lại.")); }
+        catch (HttpRequestException ex) { Logger.Info("Kiểm tra bản mới: không nối được mạng: " + ex.Message); return new Result(Kind.Error, null, Loc.T("Không nối được Internet nên chưa kiểm tra được. App vẫn dùng bình thường.")); }
+        catch (Exception ex) { Logger.Error("Kiểm tra bản mới lỗi", ex); return new Result(Kind.Error, null, Loc.T("Không đọc được thông tin bản mới: ") + ex.Message); }
     }
 
     /// <summary>Có nên tự kiểm tra lúc mở app không: bật tự kiểm, chưa kiểm trong 20 giờ qua, và KHÔNG đang trong giờ lễ.</summary>

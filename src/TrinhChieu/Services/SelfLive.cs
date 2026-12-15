@@ -49,7 +49,7 @@ public static class SelfLive
         string? slide;
         lock (Gate)
         {
-            if (_s != null && _s.IsRunning) return "Đang phát rồi.";
+            if (_s != null && _s.IsRunning) return Loc.T("Đang phát rồi.");
             try { _s?.Dispose(); } catch { /* bộ cũ đã dừng */ }
             s = new LiveStreamer(ffmpegExe);
             s.StateChanged += (st, msg) =>

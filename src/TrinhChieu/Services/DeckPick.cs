@@ -25,7 +25,7 @@ public static class DeckPick
         var targets = Targets(Load(zip, "ppt/_rels/presentation.xml.rels"));
         return Load(zip, "ppt/presentation.xml").Descendants(P + "sldId").Select((s, i) =>
         {
-            var entry = zip.GetEntry(targets[(string)s.Attribute(R + "id")!]) ?? throw new InvalidDataException("File thiếu slide");
+            var entry = zip.GetEntry(targets[(string)s.Attribute(R + "id")!]) ?? throw new InvalidDataException(Loc.T("File thiếu slide"));
             string text = DeckText.SlideText(entry, theme);
             return new Slide(i, (int)s.Attribute("id")!, text, RefrainStore.LooksLikeRefrain(text));
         }).ToList();
@@ -61,7 +61,7 @@ public static class DeckPick
     /// <summary>Ghi bản sao chỉ gồm các slide theo order (được lặp). Trả về SlideID của từng slide trong bản mới.</summary>
     public static List<int> Create(string source, IReadOnlyList<int> order, string dest)
     {
-        if (order.Count == 0) throw new ArgumentException("Chưa chọn slide nào");
+        if (order.Count == 0) throw new ArgumentException(Loc.T("Chưa chọn slide nào"));
         File.Copy(source, dest, false);
         try
         {
@@ -151,7 +151,7 @@ public static class DeckPick
 
     static byte[] Bytes(ZipArchive zip, string name)
     {
-        using var s = (zip.GetEntry(name) ?? throw new InvalidDataException("File thiếu " + name)).Open();
+        using var s = (zip.GetEntry(name) ?? throw new InvalidDataException(Loc.T("File thiếu ") + name)).Open();
         var m = new MemoryStream();
         s.CopyTo(m);
         return m.ToArray();

@@ -11,12 +11,12 @@ public sealed class KeysDialog : Window
 {
     public KeysDialog()
     {
-        Title = "Phím tắt";
+        Title = Loc.T("Phím tắt");
         Width = 560; Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var list = new StackPanel { Spacing = 6, Margin = new Thickness(20) };
-        void Group(string name) => list.Children.Add(new TextBlock { Text = name, FontSize = 18, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 8, 0, 4) });
-        void Row(string key, string what) => list.Children.Add(new TextBlock { Text = $"{key}:  {what}", FontSize = 16, TextWrapping = TextWrapping.Wrap });
+        void Group(string name) => list.Children.Add(new TextBlock { Text = Loc.T(name), FontSize = 18, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 8, 0, 4) });
+        void Row(string key, string what) => list.Children.Add(new TextBlock { Text = $"{Loc.T(key)}:  {Loc.T(what)}", FontSize = 16, TextWrapping = TextWrapping.Wrap });
 
         Group("Khi chiếu");
         Row("→ / ←", "slide kế / slide trước");

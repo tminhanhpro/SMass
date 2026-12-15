@@ -28,9 +28,9 @@ public static class VideoSlide
     public static string CheckFile(string name, long length)
     {
         string ext = Path.GetExtension(name ?? "");
-        if (!Types.ContainsKey(ext)) return "Chỉ nhận video .mp4 (khuyên dùng), .m4v, .mov, .wmv, .avi.";
-        if (length <= 0) return "File video rỗng.";
-        if (length > MaxBytes) return $"Video quá lớn ({length / 1024 / 1024} MB, tối đa {MaxBytes / 1024 / 1024} MB). Hãy nén video nhỏ lại.";
+        if (!Types.ContainsKey(ext)) return Loc.T("Chỉ nhận video .mp4 (khuyên dùng), .m4v, .mov, .wmv, .avi.");
+        if (length <= 0) return Loc.T("File video rỗng.");
+        if (length > MaxBytes) return Loc.TF("Video quá lớn ({0} MB, tối đa {1} MB). Hãy nén video nhỏ lại.", length / 1024 / 1024, MaxBytes / 1024 / 1024);
         return "";
     }
 
@@ -38,8 +38,8 @@ public static class VideoSlide
     public static string Advice(string name, long length)
     {
         var l = new List<string>();
-        if (length > WarnBytes) l.Add($"Video nặng ({length / 1024 / 1024} MB): file lễ và gói lễ sẽ rất lớn, nên nén xuống dưới {WarnBytes / 1024 / 1024} MB.");
-        if (!Path.GetExtension(name ?? "").Equals(".mp4", StringComparison.OrdinalIgnoreCase)) l.Add("Nên dùng .mp4 (H.264 và AAC) vì PowerPoint phát ổn định nhất.");
+        if (length > WarnBytes) l.Add(Loc.TF("Video nặng ({0} MB): file lễ và gói lễ sẽ rất lớn, nên nén xuống dưới {1} MB.", length / 1024 / 1024, WarnBytes / 1024 / 1024));
+        if (!Path.GetExtension(name ?? "").Equals(".mp4", StringComparison.OrdinalIgnoreCase)) l.Add(Loc.T("Nên dùng .mp4 (H.264 và AAC) vì PowerPoint phát ổn định nhất."));
         return string.Join(" ", l);
     }
 
@@ -91,7 +91,7 @@ public static class VideoSlide
 
     static string ReadDelete(ZipArchive zip, string name)
     {
-        var e = zip.GetEntry(name) ?? throw new InvalidDataException("File .pptx thiếu " + name);
+        var e = zip.GetEntry(name) ?? throw new InvalidDataException(Loc.T("File .pptx thiếu ") + name);
         string text;
         using (var r = new StreamReader(e.Open(), Encoding.UTF8)) text = r.ReadToEnd();
         e.Delete();
@@ -116,7 +116,7 @@ public static class VideoSlide
             "<p:blipFill><a:blip r:embed=\"rId4\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>" +
             "<p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"12192000\" cy=\"6858000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>";
         int i = slideXml.LastIndexOf("</p:spTree>", StringComparison.Ordinal);
-        if (i < 0) throw new InvalidDataException("Slide không có spTree");
+        if (i < 0) throw new InvalidDataException(Loc.T("Slide không có spTree"));
         return slideXml.Insert(i, pic);
     }
 
@@ -137,7 +137,7 @@ public static class VideoSlide
             "<p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>" +
             "</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>";
         int i = slideXml.LastIndexOf("</p:sld>", StringComparison.Ordinal);
-        if (i < 0) throw new InvalidDataException("Slide không có thẻ đóng");
+        if (i < 0) throw new InvalidDataException(Loc.T("Slide không có thẻ đóng"));
         return slideXml.Insert(i, timing);
     }
 
@@ -148,7 +148,7 @@ public static class VideoSlide
             $"<Relationship Id=\"rId3\" Type=\"{NsR}/video\" Target=\"../media/media1{ext}\"/>" +
             $"<Relationship Id=\"rId4\" Type=\"{NsR}/image\" Target=\"../media/poster.png\"/>";
         int i = relsXml.LastIndexOf("</Relationships>", StringComparison.Ordinal);
-        if (i < 0) throw new InvalidDataException("Quan hệ của slide hỏng");
+        if (i < 0) throw new InvalidDataException(Loc.T("Quan hệ của slide hỏng"));
         return relsXml.Insert(i, add);
     }
 
@@ -159,7 +159,7 @@ public static class VideoSlide
         if (!typesXml.Contains($"Extension=\"{e}\"", StringComparison.OrdinalIgnoreCase)) add += $"<Default Extension=\"{e}\" ContentType=\"{Types[ext]}\"/>";
         if (!typesXml.Contains("Extension=\"png\"", StringComparison.OrdinalIgnoreCase)) add += "<Default Extension=\"png\" ContentType=\"image/png\"/>";
         int i = typesXml.IndexOf("<Override", StringComparison.Ordinal);
-        if (i < 0) throw new InvalidDataException("[Content_Types].xml hỏng");
+        if (i < 0) throw new InvalidDataException(Loc.T("[Content_Types].xml hỏng"));
         return typesXml.Insert(i, add);
     }
 

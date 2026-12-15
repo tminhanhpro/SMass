@@ -48,10 +48,10 @@ public static class ReadingImport
     public static string ReadFile(string path)
     {
         var fi = new FileInfo(path);
-        if (!fi.Exists) throw new FileNotFoundException("Không thấy file: " + path);
-        if (fi.Length > MaxFileBytes) throw new InvalidDataException("File quá lớn (quá 5 MB). Hãy chia thành nhiều file nhỏ hơn.");
+        if (!fi.Exists) throw new FileNotFoundException(Loc.T("Không thấy file: ") + path);
+        if (fi.Length > MaxFileBytes) throw new InvalidDataException(Loc.T("File quá lớn (quá 5 MB). Hãy chia thành nhiều file nhỏ hơn."));
         try { return new UTF8Encoding(false, true).GetString(File.ReadAllBytes(path)).TrimStart('\uFEFF'); }
-        catch (DecoderFallbackException) { throw new InvalidDataException("File không phải mã UTF-8. Hãy mở bằng Notepad, chọn Lưu thành, mã hoá UTF-8."); }
+        catch (DecoderFallbackException) { throw new InvalidDataException(Loc.T("File không phải mã UTF-8. Hãy mở bằng Notepad, chọn Lưu thành, mã hoá UTF-8.")); }
     }
 
     public const long MaxPptxBytes = 50L * 1024 * 1024;
@@ -61,14 +61,14 @@ public static class ReadingImport
     public static string ReadPptx(string path)
     {
         var fi = new FileInfo(path);
-        if (!fi.Exists) throw new FileNotFoundException("Không thấy file: " + path);
-        if (fi.Length > MaxPptxBytes) throw new InvalidDataException("File quá lớn (quá 50 MB).");
+        if (!fi.Exists) throw new FileNotFoundException(Loc.T("Không thấy file: ") + path);
+        if (fi.Length > MaxPptxBytes) throw new InvalidDataException(Loc.T("File quá lớn (quá 50 MB)."));
         var r = DeckText.Extract(path);
         switch (r.Status)
         {
-            case "ppt": throw new InvalidDataException("Chưa đọc được file .ppt cũ. Hãy mở bằng PowerPoint và lưu thành .pptx.");
-            case "empty": throw new InvalidDataException("File không có chữ nào để nhập.");
-            case "error": throw new InvalidDataException("Không đọc được file (hỏng hoặc không phải .pptx).");
+            case "ppt": throw new InvalidDataException(Loc.T("Chưa đọc được file .ppt cũ. Hãy mở bằng PowerPoint và lưu thành .pptx."));
+            case "empty": throw new InvalidDataException(Loc.T("File không có chữ nào để nhập."));
+            case "error": throw new InvalidDataException(Loc.T("Không đọc được file (hỏng hoặc không phải .pptx)."));
         }
         return FixDashes(r.Body);
     }
@@ -93,13 +93,13 @@ public static class ReadingImport
     {
         var items = new List<Reading>();
         var problems = new List<string>();
-        void Problem(int line, string msg) { if (problems.Count < MaxProblems) problems.Add($"Dòng {line}: {msg}"); else if (problems.Count == MaxProblems) problems.Add("… còn nhiều lỗi nữa, hãy sửa các lỗi trên rồi nhập lại."); }
+        void Problem(int line, string msg) { if (problems.Count < MaxProblems) problems.Add(Loc.TF("Dòng {0}: {1}", line, msg)); else if (problems.Count == MaxProblems) problems.Add(Loc.T("… còn nhiều lỗi nữa, hãy sửa các lỗi trên rồi nhập lại.")); }
 
         var seen = new HashSet<(string, string)>();
         string? date = null; DateOnly? dateVal = null;
         string? part = null; string pref = ""; int partLine = 0;
         var buf = new List<string>();
-        bool skipPart = false, seenDate = false;
+        bool skipPart = false, seenDate = false, badDate = false;
 
         void Flush()
         {
@@ -108,10 +108,10 @@ public static class ReadingImport
             buf.Clear();
             string p = part; part = null;
             if (skipPart) { skipPart = false; return; }
-            if (pref.Length == 0 && body.Length == 0) { Problem(partLine, $"phần \"{p}\" ngày {dateVal:dd/MM/yyyy} để trống, bỏ qua."); return; }
-            if (body.Length > ReadingFetcher.MaxPartChars) { Problem(partLine, $"phần \"{p}\" dài quá {ReadingFetcher.MaxPartChars:N0} ký tự, bỏ qua (có thiếu dòng \"--\" hay \"==\" không?)."); return; }
-            if (pref.Length > 200) { Problem(partLine, $"tham chiếu của \"{p}\" dài quá 200 ký tự, bỏ qua."); return; }
-            if (!seen.Add((date, p))) { Problem(partLine, $"phần \"{p}\" ngày {dateVal:dd/MM/yyyy} bị ghi hai lần, lấy lần đầu."); return; }
+            if (pref.Length == 0 && body.Length == 0) { Problem(partLine, Loc.TF("phần \"{0}\" ngày {1} để trống, bỏ qua.", p, dateVal?.ToString("dd/MM/yyyy"))); return; }
+            if (body.Length > ReadingFetcher.MaxPartChars) { Problem(partLine, Loc.TF("phần \"{0}\" dài quá {1} ký tự, bỏ qua (có thiếu dòng \"--\" hay \"==\" không?).", p, ReadingFetcher.MaxPartChars.ToString("N0"))); return; }
+            if (pref.Length > 200) { Problem(partLine, Loc.TF("tham chiếu của \"{0}\" dài quá 200 ký tự, bỏ qua.", p)); return; }
+            if (!seen.Add((date, p))) { Problem(partLine, Loc.TF("phần \"{0}\" ngày {1} bị ghi hai lần, lấy lần đầu.", p, dateVal?.ToString("dd/MM/yyyy"))); return; }
             items.Add(new Reading(date, p, pref, body));
         }
 
@@ -120,15 +120,15 @@ public static class ReadingImport
         {
             int no = i + 1;
             string raw = lines[i].TrimEnd();
-            if (raw.Contains('\0')) { Problem(no, "có ký tự lạ (file nhị phân?), bỏ dòng này."); continue; }
+            if (raw.Contains('\0')) { Problem(no, Loc.T("có ký tự lạ (file nhị phân?), bỏ dòng này.")); continue; }
             string t = raw.TrimStart();
             if (t.StartsWith("=="))
             {
                 Flush(); seenDate = true;
                 string d = t.Substring(2).Trim();
                 if (DateOnly.TryParseExact(d, DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dv))
-                { date = dv.ToString("yyyy-MM-dd"); dateVal = dv; }
-                else { date = null; dateVal = null; Problem(no, $"không hiểu ngày \"{d}\" (viết như 20/12/2026 hoặc 2026-12-20, phải có đủ năm); bỏ cả ngày này."); }
+                { date = dv.ToString("yyyy-MM-dd"); dateVal = dv; badDate = false; }
+                else { date = null; dateVal = null; badDate = true; Problem(no, Loc.TF("không hiểu ngày \"{0}\" (viết như 20/12/2026 hoặc 2026-12-20, phải có đủ năm); bỏ cả ngày này.", d)); }
                 continue;
             }
             if (t.StartsWith("--"))
@@ -139,20 +139,18 @@ public static class ReadingImport
                 int bar = head.IndexOf('|');
                 if (bar >= 0) { name = head.Substring(0, bar).Trim(); rf = head.Substring(bar + 1).Trim(); }
                 string? p = PartOf(name);
-                if (date == null) { if (dateVal == null && !HasDateAbove(items, problems)) Problem(no, "phần này nằm trước dòng \"==\" ngày nào; bỏ qua."); skipPart = true; part = p ?? name; partLine = no; continue; }
-                if (p == null) { Problem(no, $"tên phần \"{name}\" không đúng (dùng: Bài đọc 1, Đáp ca, Bài đọc 2, Alleluia, Tin Mừng); bỏ phần này."); skipPart = true; part = name; partLine = no; continue; }
+                if (date == null) { if (dateVal == null && !badDate) Problem(no, Loc.T("phần này nằm trước dòng \"==\" ngày nào; bỏ qua.")); skipPart = true; part = p ?? name; partLine = no; continue; }
+                if (p == null) { Problem(no, Loc.TF("tên phần \"{0}\" không đúng (dùng: Bài đọc 1, Đáp ca, Bài đọc 2, Alleluia, Tin Mừng); bỏ phần này.", name)); skipPart = true; part = name; partLine = no; continue; }
                 part = p; pref = rf; partLine = no; skipPart = false;
                 continue;
             }
             if (part != null) buf.Add(raw);
-            else if (raw.Length > 0 && seenDate) Problem(no, "chữ này không thuộc phần nào (thiếu dòng \"-- Tên phần\" ở trên); bỏ qua.");
+            else if (raw.Length > 0 && seenDate) Problem(no, Loc.T("chữ này không thuộc phần nào (thiếu dòng \"-- Tên phần\" ở trên); bỏ qua."));
         }
         Flush();
         return new ReadingImportResult(items, problems);
     }
 
-    // Báo "nằm trước dòng ==" chỉ khi ngày trước đó không phải là ngày đã bị báo lỗi (tránh báo hai lần cho cùng một ngày hỏng).
-    static bool HasDateAbove(List<Reading> items, List<string> problems) => problems.Count > 0 && problems[^1].Contains("không hiểu ngày");
 
     public static void SelfTest(Action<string, bool> check)
     {

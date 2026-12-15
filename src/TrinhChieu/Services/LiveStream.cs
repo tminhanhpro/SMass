@@ -42,21 +42,21 @@ public static class LiveStream
     public static string ValidateTarget(string url, string key)
     {
         url = (url ?? "").Trim(); key = (key ?? "").Trim();
-        if (url.Length == 0) return "Chưa có địa chỉ máy chủ phát. Chọn YouTube hoặc Facebook, hoặc dán địa chỉ bắt đầu bằng rtmps://";
-        if (url.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch))) return "Địa chỉ máy chủ không được có dấu cách hay ký tự lạ. Chép lại đúng từ trang của YouTube hoặc Facebook.";
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return "Địa chỉ máy chủ chưa đúng. Ví dụ: rtmps://a.rtmps.youtube.com:443/live2";
-        if (!Schemes.Contains(u.Scheme.ToLowerInvariant())) return "Địa chỉ máy chủ phải bắt đầu bằng rtmps:// (hoặc rtmp://).";
-        if (u.Host.Length == 0) return "Thiếu tên máy chủ trong địa chỉ.";
-        if (key.Length == 0) return "Chưa có khoá luồng. Lấy khoá trên trang tạo buổi phát của YouTube hoặc Facebook.";
-        if (key.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch))) return "Khoá luồng không được có dấu cách hay xuống dòng. Chép lại cho đủ, đừng chép thừa.";
-        if (key.Contains("://")) return "Ô khoá luồng đang chứa cả địa chỉ. Khoá luồng chỉ là chuỗi chữ và số (vd abcd-efgh-ijkl-mnop).";
+        if (url.Length == 0) return Loc.T("Chưa có địa chỉ máy chủ phát. Chọn YouTube hoặc Facebook, hoặc dán địa chỉ bắt đầu bằng rtmps://");
+        if (url.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch))) return Loc.T("Địa chỉ máy chủ không được có dấu cách hay ký tự lạ. Chép lại đúng từ trang của YouTube hoặc Facebook.");
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return Loc.T("Địa chỉ máy chủ chưa đúng. Ví dụ: rtmps://a.rtmps.youtube.com:443/live2");
+        if (!Schemes.Contains(u.Scheme.ToLowerInvariant())) return Loc.T("Địa chỉ máy chủ phải bắt đầu bằng rtmps:// (hoặc rtmp://).");
+        if (u.Host.Length == 0) return Loc.T("Thiếu tên máy chủ trong địa chỉ.");
+        if (key.Length == 0) return Loc.T("Chưa có khoá luồng. Lấy khoá trên trang tạo buổi phát của YouTube hoặc Facebook.");
+        if (key.Any(ch => char.IsWhiteSpace(ch) || char.IsControl(ch))) return Loc.T("Khoá luồng không được có dấu cách hay xuống dòng. Chép lại cho đủ, đừng chép thừa.");
+        if (key.Contains("://")) return Loc.T("Ô khoá luồng đang chứa cả địa chỉ. Khoá luồng chỉ là chuỗi chữ và số (vd abcd-efgh-ijkl-mnop).");
         return "";
     }
 
     /// <summary>Cảnh báo (không cấm): rtmp:// không mã hoá nên khoá luồng đi trên mạng dưới dạng rõ.</summary>
     public static string Warn(string url) =>
         url != null && url.TrimStart().StartsWith("rtmp://", StringComparison.OrdinalIgnoreCase)
-            ? "Địa chỉ rtmp:// không mã hoá: khoá luồng đi trên mạng dưới dạng rõ. Nên dùng rtmps:// nếu nơi phát có."
+            ? Loc.T("Địa chỉ rtmp:// không mã hoá: khoá luồng đi trên mạng dưới dạng rõ. Nên dùng rtmps:// nếu nơi phát có.")
             : "";
 
     /// <summary>Địa chỉ đầy đủ FFmpeg phát tới: máy chủ + "/" + khoá. CÓ KHOÁ, không được ghi ra nhật ký.</summary>
@@ -246,24 +246,22 @@ public static class LiveStream
     {
         string l = (log ?? "").ToLowerInvariant();
         if (l.Contains("certificate") || l.Contains("ssl") && l.Contains("verif") || l.Contains("tls") && l.Contains("verif") || l.Contains("sec_e_untrusted_root") || l.Contains("unable to get local issuer"))
-            return "Không xác minh được chứng chỉ của máy chủ phát (RTMPS). Kiểm tra giờ và ngày của máy tính cho đúng. Nếu vẫn lỗi, bản FFmpeg này thiếu chứng chỉ gốc: dùng bản build của gyan.dev, hoặc tắt \"Kiểm tra chứng chỉ\" trong hộp phát (chỉ khi chắc địa chỉ đúng).";
+            return Loc.T("Không xác minh được chứng chỉ của máy chủ phát (RTMPS). Kiểm tra giờ và ngày của máy tính cho đúng. Nếu vẫn lỗi, bản FFmpeg này thiếu chứng chỉ gốc: dùng bản build của gyan.dev, hoặc tắt \"Kiểm tra chứng chỉ\" trong hộp phát (chỉ khi chắc địa chỉ đúng).");
         if (l.Contains("403") || l.Contains("forbidden") || l.Contains("authentication") || l.Contains("publish") && l.Contains("denied") || l.Contains("rtmp_publish") || l.Contains("netstream.publish.badname") || l.Contains("badname"))
-            return "Máy chủ từ chối khoá luồng. Khoá sai, đã hết hạn, hoặc buổi phát chưa được tạo. Facebook: khoá chỉ dùng được một lần, hãy lấy khoá mới; YouTube: kiểm tra đã tạo buổi phát và chép đúng khoá.";
+            return Loc.T("Máy chủ từ chối khoá luồng. Khoá sai, đã hết hạn, hoặc buổi phát chưa được tạo. Facebook: khoá chỉ dùng được một lần, hãy lấy khoá mới; YouTube: kiểm tra đã tạo buổi phát và chép đúng khoá.");
         if (l.Contains("connection refused") || l.Contains("connection timed out") || l.Contains("network is unreachable") || l.Contains("no route to host") || l.Contains("timed out") || l.Contains("could not resolve") || l.Contains("name or service not known") || l.Contains("failed to resolve") || l.Contains("nodename nor servname"))
-            return "Không nối được tới máy chủ phát. Kiểm tra mạng có internet không, địa chỉ máy chủ có đúng không, và tường lửa hay modem có chặn cổng 443 (hoặc 1935) không.";
+            return Loc.T("Không nối được tới máy chủ phát. Kiểm tra mạng có internet không, địa chỉ máy chủ có đúng không, và tường lửa hay modem có chặn cổng 443 (hoặc 1935) không.");
         if (l.Contains("broken pipe") || l.Contains("connection reset") || l.Contains("error writing trailer") || l.Contains("io error") && l.Contains("rtmp"))
-            return "Máy chủ ngắt kết nối giữa chừng. Thường do mạng yếu hoặc buổi phát đã bị kết thúc phía YouTube/Facebook.";
+            return Loc.T("Máy chủ ngắt kết nối giữa chừng. Thường do mạng yếu hoặc buổi phát đã bị kết thúc phía YouTube/Facebook.");
         if (l.Contains("no nvenc capable devices") || l.Contains("cannot load nvcuda") || l.Contains("openencodesessionex failed") || l.Contains("nvenc") && l.Contains("error"))
-            return "Card NVIDIA không chạy được bộ mã hoá (NVENC). Cập nhật driver card, hoặc dùng mã hoá bằng CPU.";
+            return Loc.T("Card NVIDIA không chạy được bộ mã hoá (NVENC). Cập nhật driver card, hoặc dùng mã hoá bằng CPU.");
         if (l.Contains("mfx") && (l.Contains("error") || l.Contains("failed")) || l.Contains("qsv") && l.Contains("error"))
-            return "Card Intel không chạy được bộ mã hoá (QSV). Cập nhật driver đồ hoạ, hoặc dùng mã hoá bằng CPU.";
+            return Loc.T("Card Intel không chạy được bộ mã hoá (QSV). Cập nhật driver đồ hoạ, hoặc dùng mã hoá bằng CPU.");
         if (l.Contains("amf") && (l.Contains("error") || l.Contains("failed") || l.Contains("dll")))
-            return "Card AMD không chạy được bộ mã hoá (AMF). Cập nhật driver card, hoặc dùng mã hoá bằng CPU.";
+            return Loc.T("Card AMD không chạy được bộ mã hoá (AMF). Cập nhật driver card, hoặc dùng mã hoá bằng CPU.");
         if (l.Contains("unknown encoder") || l.Contains("encoder not found"))
-            return "Bản FFmpeg này không có bộ mã hoá H.264 cần dùng. Dùng bản FFmpeg đầy đủ (gyan.dev, bản \"full\" hoặc \"essentials\").";
-        string cam = LiveSetup.ExplainError(log ?? "", "máy quay hoặc micro");
-        if (!cam.StartsWith("Không dùng được")) return cam;
-        return "Phát không được. Chi tiết đã ghi vào nhật ký.";
+            return Loc.T("Bản FFmpeg này không có bộ mã hoá H.264 cần dùng. Dùng bản FFmpeg đầy đủ (gyan.dev, bản \"full\" hoặc \"essentials\").");
+        return LiveSetup.ExplainKnown(log ?? "", "máy quay hoặc micro") ?? Loc.T("Phát không được. Chi tiết đã ghi vào nhật ký.");
     }
 
     /// <summary>Lỗi do bộ mã hoá phần cứng (đáng thử lại bằng CPU), khác lỗi mạng hay khoá (thử lại bằng CPU cũng vô ích).</summary>

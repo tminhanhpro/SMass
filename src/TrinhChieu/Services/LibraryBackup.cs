@@ -140,7 +140,7 @@ public static partial class LibraryBackup
             {
                 var di = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(root))!);
                 if (di.IsReady && di.AvailableFreeSpace < need)
-                    throw new IOException($"Ổ đích không đủ chỗ: cần khoảng {Mb(need)} MB, còn {Mb(di.AvailableFreeSpace)} MB.");
+                    throw new IOException(Loc.TF("Ổ đích không đủ chỗ: cần khoảng {0} MB, còn {1} MB.", Mb(need), Mb(di.AvailableFreeSpace)));
             }
             catch (IOException) { throw; }
             catch { /* không đọc được dung lượng trống (ví dụ ổ mạng) thì cứ ghi, lỗi đầy ổ sẽ báo sau */ }
@@ -172,7 +172,7 @@ public static partial class LibraryBackup
 
             // Đọc lại ngay: hỏng thì báo luôn, không để người dùng tin là đã có bản sao lưu
             var back = Inspect(tmpZip, _ => new DbCheck(true, schema, songs, ""), int.MaxValue, verifyDb: false);
-            if (!back.Ok) throw new InvalidDataException("Gói vừa ghi đọc lại không khớp: " + back.Problems[0]);
+            if (!back.Ok) throw new InvalidDataException(Loc.T("Gói vừa ghi đọc lại không khớp: ") + back.Problems[0]);
 
             File.Move(tmpZip, final);
             Logger.Info($"Đã sao lưu thư viện ({songs} bài) -> {final}");
@@ -257,26 +257,26 @@ public static partial class LibraryBackup
         {
             using var zip = ZipFile.OpenRead(zipPath);
             var me = zip.GetEntry(Manifest);
-            if (me == null) problems.Add("Đây không phải gói sao lưu của SMass (thiếu manifest.json).");
+            if (me == null) problems.Add(Loc.T("Đây không phải gói sao lưu của SMass (thiếu manifest.json)."));
             else
             {
                 try { using var s = me.Open(); man = JsonSerializer.Deserialize<ManifestFile>(s); }
-                catch { problems.Add("manifest.json trong gói bị hỏng."); }
+                catch { problems.Add(Loc.T("manifest.json trong gói bị hỏng.")); }
             }
             if (man != null)
             {
-                if (man.Format > FormatVersion) problems.Add("Gói này tạo bởi bản SMass mới hơn, hãy cập nhật app rồi thử lại.");
-                if (man.Schema > currentSchema) problems.Add("Thư viện trong gói thuộc bản app mới hơn bản đang chạy, hãy cập nhật app rồi thử lại.");
-                if (!man.Sha256.ContainsKey(DbEntry)) problems.Add("Gói thiếu cơ sở dữ liệu thư viện (library.db).");
+                if (man.Format > FormatVersion) problems.Add(Loc.T("Gói này tạo bởi bản SMass mới hơn, hãy cập nhật app rồi thử lại."));
+                if (man.Schema > currentSchema) problems.Add(Loc.T("Thư viện trong gói thuộc bản app mới hơn bản đang chạy, hãy cập nhật app rồi thử lại."));
+                if (!man.Sha256.ContainsKey(DbEntry)) problems.Add(Loc.T("Gói thiếu cơ sở dữ liệu thư viện (library.db)."));
                 foreach (var (name, want) in man.Sha256)
                 {
-                    if (!SafeEntryName(name)) { problems.Add("Tên file lạ trong gói: " + name); continue; }
+                    if (!SafeEntryName(name)) { problems.Add(Loc.T("Tên file lạ trong gói: ") + name); continue; }
                     var e = zip.GetEntry(name);
-                    if (e == null) { problems.Add("Gói thiếu file " + name); continue; }
+                    if (e == null) { problems.Add(Loc.T("Gói thiếu file ") + name); continue; }
                     string got;
                     try { using var s = e.Open(); got = Sha(s); }
-                    catch (Exception ex) { problems.Add($"Không đọc được {name}: {ex.Message}"); continue; }
-                    if (got != want) problems.Add($"File {name} trong gói bị hỏng hoặc bị sửa (dấu vân tay không khớp).");
+                    catch (Exception ex) { problems.Add(Loc.TF("Không đọc được {0}: {1}", name, ex.Message)); continue; }
+                    if (got != want) problems.Add(Loc.TF("File {0} trong gói bị hỏng hoặc bị sửa (dấu vân tay không khớp).", name));
                     else items.Add(name);
                 }
                 if (verifyDb && problems.Count == 0)
@@ -285,10 +285,10 @@ public static partial class LibraryBackup
                     string dbTmp = Path.Combine(tmp, DbEntry);
                     zip.GetEntry(DbEntry)!.ExtractToFile(dbTmp, true);
                     var chk = checkDb(dbTmp);
-                    if (!chk.Ok) problems.Add("Cơ sở dữ liệu trong gói không mở được hoặc bị lỗi: " + chk.Message);
+                    if (!chk.Ok) problems.Add(Loc.T("Cơ sở dữ liệu trong gói không mở được hoặc bị lỗi: ") + chk.Message);
                     else
                     {
-                        if (chk.Schema > currentSchema) problems.Add("Thư viện trong gói thuộc bản app mới hơn bản đang chạy.");
+                        if (chk.Schema > currentSchema) problems.Add(Loc.T("Thư viện trong gói thuộc bản app mới hơn bản đang chạy."));
                         man.Songs = chk.Songs;   // số bài thật đọc từ cơ sở dữ liệu, không tin con số ghi tay
                     }
                 }
@@ -296,7 +296,7 @@ public static partial class LibraryBackup
         }
         catch (Exception ex)
         {
-            problems.Add("Không mở được file sao lưu: " + ex.Message);
+            problems.Add(Loc.T("Không mở được file sao lưu: ") + ex.Message);
         }
         finally { try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { } }
 
@@ -322,14 +322,14 @@ public static partial class LibraryBackup
     /// <summary>Mô tả ngắn một gói để hiện cho người dùng.</summary>
     public static string Describe(BackupInfo i)
     {
-        string when = i.CreatedLocal == DateTime.MinValue ? "không rõ ngày" : i.CreatedLocal.ToString("dd/MM/yyyy HH:mm");
-        string orders = i.Items.Count(x => x.StartsWith("orders/", StringComparison.Ordinal)) is var n and > 0 ? $", {n} file thứ tự lễ" : "";
-        string from = i.Machine.Length > 0 ? $" · máy {i.Machine}" : "";
-        string ver = i.AppVersion.Length > 0 ? $" · bản SMass {i.AppVersion}" : "";
-        return $"{when}{from}{ver}\n{i.Songs} bài trong thư viện{orders}" +
-               (i.Items.Contains("settings.json") ? ", có cài đặt" : "") + (i.Items.Contains("refrain.json") ? ", có điệp khúc đã đánh dấu" : "") + "." +
+        string when = i.CreatedLocal == DateTime.MinValue ? Loc.T("không rõ ngày") : i.CreatedLocal.ToString("dd/MM/yyyy HH:mm");
+        string orders = i.Items.Count(x => x.StartsWith("orders/", StringComparison.Ordinal)) is var n and > 0 ? Loc.TF(", {0} file thứ tự lễ", n) : "";
+        string from = i.Machine.Length > 0 ? Loc.TF(" · máy {0}", i.Machine) : "";
+        string ver = i.AppVersion.Length > 0 ? Loc.TF(" · bản SMass {0}", i.AppVersion) : "";
+        return $"{when}{from}{ver}\n" + Loc.TF("{0} bài trong thư viện", i.Songs) + orders +
+               (i.Items.Contains("settings.json") ? Loc.T(", có cài đặt") : "") + (i.Items.Contains("refrain.json") ? Loc.T(", có điệp khúc đã đánh dấu") : "") + "." +
                (i.Items.Count(x => x.StartsWith(FilesPrefix, StringComparison.Ordinal)) is var f and > 0
-                   ? $"\nCó kèm {f} file PowerPoint." : "\nKhông kèm file PowerPoint.");
+                   ? Loc.TF("\nCó kèm {0} file PowerPoint.", f) : Loc.T("\nKhông kèm file PowerPoint."));
     }
 
     // ---------- Khôi phục ----------
@@ -374,7 +374,7 @@ public static partial class LibraryBackup
         ManifestFile man;
         using (var s = zip.GetEntry(Manifest)!.Open()) man = JsonSerializer.Deserialize<ManifestFile>(s)!;
         if (man.Files.Count == 0) return;
-        if (remapDb == null) throw new InvalidOperationException("Gói có kèm file nhưng không đổi được đường dẫn.");
+        if (remapDb == null) throw new InvalidOperationException(Loc.T("Gói có kèm file nhưng không đổi được đường dẫn."));
         string dest = Path.Combine(filesRoot, "Khoi-phuc-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..4]);
         var map = new Dictionary<string, string>();
         try
@@ -485,7 +485,7 @@ public static partial class LibraryBackup
             catch { /* chỉ để hiện thông báo */ }
             try { Directory.Delete(pend, true); } catch { }
             PruneBefore(dataDir);
-            string msg = $"Đã khôi phục thư viện{(when.Length > 0 ? " từ bản sao lưu " + when : "")} ({songs} bài). Dữ liệu cũ của máy này được giữ ở {before}.";
+            string msg = Loc.T("Đã khôi phục thư viện") + (when.Length > 0 ? Loc.TF(" từ bản sao lưu {0}", when) : "") + Loc.TF(" ({0} bài). Dữ liệu cũ của máy này được giữ ở {1}.", songs, before);
             Logger.Info(msg);
             return msg;
         }
@@ -507,7 +507,7 @@ public static partial class LibraryBackup
                 catch (Exception ex2) { Logger.Error("Không trả được " + moved[i].From, ex2); }
             }
             try { Directory.Delete(pend, true); } catch { }   // bỏ gói chờ để lần sau không lặp lại lỗi; chọn lại từ USB nếu muốn thử nữa
-            return "Khôi phục không thành công, thư viện cũ của máy được giữ nguyên. Lý do: " + FriendlyError(ex);
+            return Loc.T("Khôi phục không thành công, thư viện cũ của máy được giữ nguyên. Lý do: ") + FriendlyError(ex);
         }
     }
 
@@ -538,11 +538,11 @@ public static partial class LibraryBackup
     public static string FriendlyError(Exception ex)
     {
         var e = ex.GetBaseException();
-        if (e is UnauthorizedAccessException) return "không ghi được vào ổ này (USB bị khóa ghi hoặc không đủ quyền). Gạt khóa ghi trên USB hoặc chọn nơi khác.";
-        if (e is DirectoryNotFoundException or DriveNotFoundException) return "không thấy ổ USB, có thể đã rút ra. Cắm lại rồi thử lại.";
+        if (e is UnauthorizedAccessException) return Loc.T("không ghi được vào ổ này (USB bị khóa ghi hoặc không đủ quyền). Gạt khóa ghi trên USB hoặc chọn nơi khác.");
+        if (e is DirectoryNotFoundException or DriveNotFoundException) return Loc.T("không thấy ổ USB, có thể đã rút ra. Cắm lại rồi thử lại.");
         if (e is InvalidDataException) return e.Message;
-        if (e is IOException big && (big.HResult & 0xFFFF) == 223) return "gói lớn hơn 4 GB nên USB định dạng FAT32 không chứa được. Dùng USB exFAT/NTFS, hoặc bỏ chọn \"Kèm file PowerPoint\".";
-        if (e is IOException io && (io.HResult & 0xFFFF) is 112 or 39) return "ổ đích đã đầy. Xóa bớt file trong USB hoặc dùng USB khác.";
+        if (e is IOException big && (big.HResult & 0xFFFF) == 223) return Loc.T("gói lớn hơn 4 GB nên USB định dạng FAT32 không chứa được. Dùng USB exFAT/NTFS, hoặc bỏ chọn \"Kèm file PowerPoint\".");
+        if (e is IOException io && (io.HResult & 0xFFFF) is 112 or 39) return Loc.T("ổ đích đã đầy. Xóa bớt file trong USB hoặc dùng USB khác.");
         return e.Message;
     }
 }

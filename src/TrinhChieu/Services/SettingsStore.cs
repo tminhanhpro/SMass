@@ -4,6 +4,7 @@ namespace TrinhChieu.Services;
 
 public sealed class AppSettings
 {
+    public string Lang { get; set; } = "vi";         // Phần 1 đa ngôn ngữ: vi | en
     public string Mode { get; set; } = "Toi";        // Toi | Sang | Windows
     public string Theme { get; set; } = "Tim";       // Auto | Tim | Hong | TrangVang | XanhLa | Do | XanhDuong | Den
     public string FontSize { get; set; } = "Vua";    // Vua | Lon | RatLon

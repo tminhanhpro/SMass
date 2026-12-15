@@ -81,7 +81,7 @@ public static class LyricSplitter
         {
             string first = blocks[0];
             if (IsRefrainText(first))
-                notes.Add("Đoạn đầu là điệp khúc nên chưa có tựa bài; app không tạo slide tựa. Muốn có tựa, thêm một đoạn tựa lên đầu.");
+                notes.Add(Loc.T("Đoạn đầu là điệp khúc nên chưa có tựa bài; app không tạo slide tựa. Muốn có tựa, thêm một đoạn tựa lên đầu."));
             else
             {
                 slides.Add(new Slide("Tựa bài", first, false));
@@ -100,7 +100,7 @@ public static class LyricSplitter
             {
                 var parts = Chunk(blocks[i], t.MaxLines);
                 if (refrain.Count == 0) refrain.AddRange(parts);
-                else notes.Add("Có nhiều hơn một đoạn điệp khúc; đoạn đầu được dùng để chèn lại, các đoạn sau giữ nguyên chỗ.");
+                else notes.Add(Loc.T("Có nhiều hơn một đoạn điệp khúc; đoạn đầu được dùng để chèn lại, các đoạn sau giữ nguyên chỗ."));
                 foreach (var p in parts) body.Add((p, true, 0));
             }
             else
@@ -112,7 +112,7 @@ public static class LyricSplitter
 
         bool repeat = t.RepeatRefrain && refrain.Count > 0;
         if (t.RepeatRefrain && refrain.Count == 0 && verse > 0)
-            notes.Add("Không thấy đoạn điệp khúc (bắt đầu bằng ĐK hoặc Điệp khúc) nên không chèn lại điệp khúc sau mỗi câu.");
+            notes.Add(Loc.T("Không thấy đoạn điệp khúc (bắt đầu bằng ĐK hoặc Điệp khúc) nên không chèn lại điệp khúc sau mỗi câu."));
 
         int shownRefrain = 0;
         for (int i = 0; i < body.Count; i++)
@@ -136,7 +136,7 @@ public static class LyricSplitter
                 foreach (var r in refrain) slides.Add(new Slide("Điệp khúc", r, true));
         }
 
-        if (slides.Count > 200) notes.Add($"Có {slides.Count} slide, hơi nhiều: kiểm tra lại các dòng trống trong lời dán.");
+        if (slides.Count > 200) notes.Add(Loc.TF("Có {0} slide, hơi nhiều: kiểm tra lại các dòng trống trong lời dán.", slides.Count));
         return new Result(slides, title, notes);
     }
 }

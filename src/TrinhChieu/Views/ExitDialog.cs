@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using TrinhChieu.Services;
 
 namespace TrinhChieu.Views;
 
@@ -10,24 +11,24 @@ public sealed class ExitDialog : Window
 {
     ExitDialog()
     {
-        Title = "Cảnh báo thoát";
+        Title = Loc.T("Cảnh báo thoát");
         Width = 560;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         this.Bind(BackgroundProperty, this.GetResourceObservable("BgBrush"));   // cùng màu nền với app ở từng chế độ
 
-        var stay = Make("TIẾP TỤC SỬ DỤNG", "#2E7D32", "#FFFFFF");
+        var stay = Make(Loc.T("TIẾP TỤC SỬ DỤNG"), "#2E7D32", "#FFFFFF");
         stay.IsDefault = true;
         stay.IsCancel = true;          // Enter hoặc Esc đều ở lại
         stay.Click += (_, _) => Close(false);
-        var exit = Make("THOÁT APP", "#C62828", "#FFFFFF");
+        var exit = Make(Loc.T("THOÁT APP"), "#C62828", "#FFFFFF");
         exit.Click += (_, _) => Close(true);
 
         var panel = new StackPanel { Margin = new Thickness(24), Spacing = 18 };
-        panel.Children.Add(Text("⚠ BẠN MUỐN TẮT APP?", 30, true));
-        panel.Children.Add(Text("Nếu đang trong giờ lễ, hãy bấm TIẾP TỤC SỬ DỤNG.", 18));
-        if (TrinhChieu.Services.SelfLive.IsRunning) panel.Children.Add(Text("App đang PHÁT TRỰC TIẾP. Thoát app là ngắt livestream.", 18, true));
+        panel.Children.Add(Text(Loc.T("⚠ BẠN MUỐN TẮT APP?"), 30, true));
+        panel.Children.Add(Text(Loc.T("Nếu đang trong giờ lễ, hãy bấm TIẾP TỤC SỬ DỤNG."), 18));
+        if (TrinhChieu.Services.SelfLive.IsRunning) panel.Children.Add(Text(Loc.T("App đang PHÁT TRỰC TIẾP. Thoát app là ngắt livestream."), 18, true));
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         row.Children.Add(exit);            // trái: thoát (đỏ)
         row.Children.Add(stay);            // phải: tiếp tục (xanh lá)

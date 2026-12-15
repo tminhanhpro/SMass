@@ -12,18 +12,18 @@ public sealed class AvSyncDialog : Window
 {
     readonly TextBlock _say = new() { TextWrapping = TextWrapping.Wrap };
     readonly WrapPanel _frames = new() { Orientation = Orientation.Horizontal };
-    readonly Button _start = new() { Content = "Bắt đầu đo", Padding = new Thickness(16, 10) };
-    readonly Button _use = new() { Content = "Dùng số này", IsEnabled = false };
+    readonly Button _start = new() { Content = Loc.T("Bắt đầu đo"), Padding = new Thickness(16, 10) };
+    readonly Button _use = new() { Content = Loc.T("Dùng số này"), IsEnabled = false };
     readonly string _work = Path.Combine(Path.GetTempPath(), "TrinhChieu-do-" + Guid.NewGuid().ToString("N")[..8]);
     int _delay;
 
     public AvSyncDialog()
     {
-        Title = "Đo lệch tiếng và hình";
+        Title = Loc.T("Đo lệch tiếng và hình");
         Width = 720; Height = 600;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _say.Text = "Đứng trước máy quay, gần micro. Bấm \"Bắt đầu đo\", đợi 3 giây rồi vỗ tay MỘT cái thật to, hai tay nằm trong khung hình. Đo mất khoảng 15 giây.";
-        var close = new Button { Content = "Đóng" };
+        _say.Text = Loc.T("Đứng trước máy quay, gần micro. Bấm \"Bắt đầu đo\", đợi 3 giây rồi vỗ tay MỘT cái thật to, hai tay nằm trong khung hình. Đo mất khoảng 15 giây.");
+        var close = new Button { Content = Loc.T("Đóng") };
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _start, _use, close } };
         var root = new DockPanel { Margin = new Thickness(16) };
         DockPanel.SetDock(_say, Dock.Top); DockPanel.SetDock(bottom, Dock.Bottom);
@@ -42,13 +42,13 @@ public sealed class AvSyncDialog : Window
         try
         {
             Cleanup();
-            _say.Text = "Đang thu... đợi 3 giây rồi vỗ tay một cái.";
+            _say.Text = Loc.T("Đang thu... đợi 3 giây rồi vỗ tay một cái.");
             var probe = await Task.Run(FfmpegInfo.Check);
             if (probe.Path == null) { _say.Text = probe.Note; return; }
             var cfg = LiveSetup.Load();
             var r = await Task.Run(() => LiveSync.Measure(probe.Path, cfg, _work));
             if (r.Error.Length > 0) { _say.Text = r.Error; return; }
-            _say.Text = "Bấm vào khung hình ĐẦU TIÊN mà hai bàn tay đã chạm nhau.";
+            _say.Text = Loc.T("Bấm vào khung hình ĐẦU TIÊN mà hai bàn tay đã chạm nhau.");
             foreach (var f in r.Frames)
             {
                 var frame = f;
@@ -59,15 +59,15 @@ public sealed class AvSyncDialog : Window
                     _use.IsEnabled = true;
                     foreach (var other in _frames.Children.OfType<Button>()) other.BorderThickness = new Thickness(0);
                     b.BorderThickness = new Thickness(3); b.BorderBrush = Brushes.Orange;
-                    _say.Text = _delay == 0 ? "Tiếng và hình khớp nhau."
-                        : _delay > 0 ? $"Hình chậm hơn tiếng {_delay} ms: khi phát sẽ làm trễ tiếng {_delay} ms."
-                        : $"Tiếng chậm hơn hình {-_delay} ms: khi phát sẽ cho tiếng sớm lên {-_delay} ms.";
+                    _say.Text = _delay == 0 ? Loc.T("Tiếng và hình khớp nhau.")
+                        : _delay > 0 ? Loc.TF("Hình chậm hơn tiếng {0} ms: khi phát sẽ làm trễ tiếng {0} ms.", _delay)
+                        : Loc.TF("Tiếng chậm hơn hình {0} ms: khi phát sẽ cho tiếng sớm lên {0} ms.", -_delay);
                 };
                 _frames.Children.Add(b);
             }
         }
-        catch (Exception ex) { Logger.Error("Hộp đo lệch tiếng/hình lỗi", ex); _say.Text = "Lỗi: " + ex.Message; }
-        finally { _start.IsEnabled = true; _start.Content = "Đo lại"; }
+        catch (Exception ex) { Logger.Error("Hộp đo lệch tiếng/hình lỗi", ex); _say.Text = Loc.T("Lỗi: ") + ex.Message; }
+        finally { _start.IsEnabled = true; _start.Content = Loc.T("Đo lại"); }
     }
 
     void Cleanup()

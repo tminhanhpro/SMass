@@ -48,13 +48,15 @@ public partial class ShowView : UserControl
         WorkCopy.AutoCommitted += OnAutoCommitted;   // 13.3
         InitInline();
         var sunday = LiturgyCalendar.NextSunday(DateOnly.FromDateTime(DateTime.Today));
-        LeTitle.Text = LiturgyCalendar.Describe(sunday).Label;
+        LeTitle.Text = LiturgyCalendar.Describe(sunday).Display;
         BuildOrder();
         LoadItem(_item, 2);
         SetMode(true);
         Clock.Background = Brushes.Transparent;
         Clock.Cursor = new Cursor(StandardCursorType.Hand);
-        ToolTip.SetTip(Clock, "Bấm để bắt đầu / dừng đếm thời lượng livestream");
+        ToolTip.SetTip(Clock, Loc.T("Bấm để bắt đầu / dừng đếm thời lượng livestream"));
+        Loc.Changed += OnLangChanged;
+        RefreshLang();
         Clock.PointerPressed += OnLiveTimer;
         UpdateClock();
         TryDelete(Path.Combine(Path.GetTempPath(), "SMass", "slides"));   // dọn ảnh slide của lần chạy trước
@@ -75,7 +77,7 @@ public partial class ShowView : UserControl
         var t = _liveTimer.Elapsed;
         string live = t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
         var now = DateTime.Now;
-        string[] thu = { "CN", "T2", "T3", "T4", "T5", "T6", "T7" };
+        string[] thu = Loc.IsEn ? new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" } : new[] { "CN", "T2", "T3", "T4", "T5", "T6", "T7" };
         Clock.Text = $"{thu[(int)now.DayOfWeek]} {now:dd/MM} · {now:HH:mm} · {(_liveTimer.IsRunning ? "● " : "")}Live {live}";
         bool onAir = _liveTimer.IsRunning || SelfLive.IsRunning;   // đang phát: đỏ, không phát: xanh lá
         LiveBtn.Classes.Set("danger", onAir);
@@ -95,13 +97,13 @@ public partial class ShowView : UserControl
         try
         {
             // sang ngày mới: tên lễ và tiêu đề tự đổi theo, không cần mở lại app
-            LeTitle.Text = LiturgyCalendar.Describe(LiturgyCalendar.NextSunday(today)).Label;
+            LeTitle.Text = LiturgyCalendar.Describe(LiturgyCalendar.NextSunday(today)).Display;
             MainWindow.Current?.RefreshAutoOrderName();
             RefreshOrderBar();
             var d = LiturgyDay.Get(today);
             DayDot.Background = new SolidColorBrush(CalendarDialog.VestmentColor(d.Color));
-            DayText.Text = d.Title;
-            string tip = $"Hôm nay: {d.Title}, áo lễ màu {d.Color}, {d.Rank}. Bấm để mở Lịch phụng vụ.";
+            DayText.Text = d.TitleText;
+            string tip = Loc.TF("Hôm nay: {0}, áo lễ màu {1}, {2}. Bấm để mở Lịch phụng vụ.", d.TitleText, d.ColorText, d.RankText);
             ToolTip.SetTip(DayChip, tip);
             Avalonia.Automation.AutomationProperties.SetName(DayChip, tip);
         }
@@ -111,7 +113,7 @@ public partial class ShowView : UserControl
     void OnDayChip(object? s, RoutedEventArgs e)
     {
         try { if (TopLevel.GetTopLevel(this) is Window top) CalendarDialog.Open(top); }
-        catch (Exception ex) { Logger.Error("Mở lịch phụng vụ lỗi", ex); MainWindow.Current?.Toast("Không mở được lịch: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở lịch phụng vụ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được lịch: ") + ex.Message); }
     }
 
     // 5.9: thời lượng livestream, bấm tay vào đồng hồ (tới Giai đoạn 8 sẽ tự chạy theo OBS). Chỉ hiện trên màn điều khiển.
@@ -142,7 +144,7 @@ public partial class ShowView : UserControl
             int idx = i;
             var b = new Button
             {
-                Content = $"{i + 1}. {_parts[i]}",
+                Content = $"{i + 1}. {Loc.T(_parts[i])}",
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
             };
@@ -153,7 +155,7 @@ public partial class ShowView : UserControl
             {
                 var reset = new Button { Content = "↻", FontWeight = FontWeight.Bold, MinWidth = 40, Margin = new Avalonia.Thickness(6, 0, 0, 0) };
                 reset.Classes.Add("chip");
-                ToolTip.SetTip(reset, "Reset phần này: bỏ file hiện có rồi mở Thư viện để chọn bài mới");
+                ToolTip.SetTip(reset, Loc.T("Reset phần này: bỏ file hiện có rồi mở Thư viện để chọn bài mới"));
                 reset.Click += (_, _) => ResetFromList(idx);
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { b, reset } };
                 Grid.SetColumn(reset, 1);
@@ -162,9 +164,9 @@ public partial class ShowView : UserControl
             else OrderList.Children.Add(b);
         }
         {
-            var all = new Button { Content = "↻ Reset tất cả", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var all = new Button { Content = Loc.T("↻ Reset tất cả"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
             all.Classes.Add("chip");
-            ToolTip.SetTip(all, "Bỏ hết bài ở mọi phần để nhập mới từ đầu");
+            ToolTip.SetTip(all, Loc.T("Bỏ hết bài ở mọi phần để nhập mới từ đầu"));
             all.Click += (_, _) => ResetFromList(null);
             OrderList.Children.Add(all);
         }
@@ -203,9 +205,9 @@ public partial class ShowView : UserControl
             LoadItem(0, 0);   // 12.15: dựng dải trang cả lễ
             SaveResume();
             MainWindow.Current?.Toast(missing.Count == 0 ? "Đã nạp lễ. Bấm GO để chiếu"
-                : "CHƯA NẠP ĐƯỢC: " + string.Join(", ", missing), 10);
+                : Loc.T("CHƯA NẠP ĐƯỢC: ") + string.Join(", ", missing), 10);
         }
-        catch (Exception ex) { Logger.Error("Nạp lễ lên màn chiếu lỗi", ex); MainWindow.Current?.Toast("Không nạp được lễ: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Nạp lễ lên màn chiếu lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không nạp được lễ: ") + ex.Message); }
         finally { _loadingOrder = false; }
     }
 
@@ -218,7 +220,7 @@ public partial class ShowView : UserControl
         {
             var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Chọn bài đột xuất",
+                Title = Loc.T("Chọn bài đột xuất"),
                 FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.ppsx", "*.pps" } } }
             });
             if (picked.Count == 0) return;
@@ -242,7 +244,7 @@ public partial class ShowView : UserControl
             }
             BuildOrder();
         }
-        catch (Exception ex) { Logger.Error("Chèn bài đột xuất lỗi", ex); MainWindow.Current?.Toast("Không chèn được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Chèn bài đột xuất lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không chèn được: ") + ex.Message); }
         finally { _loadingOrder = false; }
     }
 
@@ -306,11 +308,11 @@ public partial class ShowView : UserControl
         RefreshToolbar();
         RefreshStripPath();
         string name = _deckName.TryGetValue(_item, out var fn) ? fn : _parts[_item];
-        string head = _go ? "XEM TRƯỚC" : "ĐANG SOẠN";
-        PreviewTitle.Text = $"{head} · {name.ToUpperInvariant()} · SLIDE {_sel + 1}/{_slides.Length}" + (IsRefrain(_item, _sel) ? " · ĐK" : "")
-            + (_order != null ? $" · {_parts[_item].ToUpperInvariant()} · TRANG {_pageBefore + _sel + 1}/{_pageTotal}" : "");
+        string head = Loc.T(_go ? "XEM TRƯỚC" : "ĐANG SOẠN");
+        PreviewTitle.Text = Loc.TF("{0} · {1} · SLIDE {2}/{3}", head, Loc.T(name).ToUpperInvariant(), _sel + 1, _slides.Length) + (IsRefrain(_item, _sel) ? Loc.T(" · ĐK") : "")
+            + (_order != null ? Loc.TF(" · {0} · TRANG {1}/{2}", Loc.T(_parts[_item]).ToUpperInvariant(), _pageBefore + _sel + 1, _pageTotal) : "");
         for (int i = 0; i < _thumbBadges.Count; i++) _thumbBadges[i].IsVisible = IsRefrain(_item, i);
-        Preview.Text = _slides[_sel].Text;
+        Preview.Text = Loc.T(_slides[_sel].Text);
         // đang chờ xuất lại ảnh sau khi sửa chữ: không chồng ảnh cũ lên chữ mới
         if (_ghost != null && _spot != (_item, _sel)) { _overlay.Children.Remove(_ghost); _ghost = null; }
         if (_ghost == null) Preview.ImagePath = _inline != null && _inlineBg != null && _spot == (_item, _sel) ? _inlineBg : _slides[_sel].Image;
@@ -318,15 +320,15 @@ public partial class ShowView : UserControl
         if (_go || _liveSlide == null)
         {
             _liveSlide = _slides[_sel];
-            _liveInfo = $"Slide {_sel + 1}/{_slides.Length} · {name}" + (IsRefrain(_item, _sel) ? " · ĐK" : "");
+            _liveInfo = Loc.TF("Slide {0}/{1} · {2}", _sel + 1, _slides.Length, Loc.T(name)) + (IsRefrain(_item, _sel) ? Loc.T(" · ĐK") : "");
         }
         LiveInfo.Text = _liveInfo;
-        Live.Text = _liveSlide.Text;
+        Live.Text = Loc.T(_liveSlide.Text);
         Live.ImagePath = _liveSlide.Image;
         LiveBadge.Classes.Set("go", _go);
         LiveBadge.Classes.Set("edit", !_go);
         string cover = ApplyCover();
-        LiveBadgeText.Text = (_rehearsing ? "★ TẬP DƯỢT · " : "") + (_go ? "●  ĐANG CHIẾU" : "ĐỨNG HÌNH · khán giả vẫn thấy slide này") + cover;
+        LiveBadgeText.Text = (_rehearsing ? Loc.T("★ TẬP DƯỢT · ") : "") + Loc.T(_go ? "●  ĐANG CHIẾU" : "ĐỨNG HÌNH · khán giả vẫn thấy slide này") + cover;
         for (int i = 0; i < _thumbs.Count; i++) _thumbs[i].Classes.Set("active", i == _sel);
         UpdateOutput();
         SaveResume();
@@ -335,9 +337,9 @@ public partial class ShowView : UserControl
         // 2.9: slide kế tiếp và số slide; cuối bài thì hiện bài sau (ảnh slide đầu nếu bài sau đã gắn file)
         if (_sel + 1 < _slides.Length)
         {
-            NextPreview.Text = _slides[_sel + 1].Label;
+            NextPreview.Text = Loc.T(_slides[_sel + 1].Label);
             NextPreview.ImagePath = _slides[_sel + 1].Image;
-            NextInfo.Text = $"Kế tiếp · slide {_sel + 2}/{_slides.Length}";
+            NextInfo.Text = Loc.TF("Kế tiếp · slide {0}/{1}", _sel + 2, _slides.Length);
         }
         else if (_item + 1 < _parts.Length)
         {
@@ -345,22 +347,22 @@ public partial class ShowView : UserControl
             string nn = _deckName.TryGetValue(ni, out var dn) ? dn : _parts[ni];
             if (_deck.TryGetValue(ni, out var nd) && nd.Length > 0)
             {
-                NextPreview.Text = nd[0].Label;
+                NextPreview.Text = Loc.T(nd[0].Label);
                 NextPreview.ImagePath = nd[0].Image;
-                NextInfo.Text = $"Hết bài · Bài sau: {nn} ({nd.Length} slide)";
+                NextInfo.Text = Loc.TF("Hết bài · Bài sau: {0} ({1} slide)", Loc.T(nn), nd.Length);
             }
             else
             {
                 NextPreview.ImagePath = null;
-                NextPreview.Text = nn;
-                NextInfo.Text = $"Hết bài · Bài sau: {nn}";
+                NextPreview.Text = Loc.T(nn);
+                NextInfo.Text = Loc.TF("Hết bài · Bài sau: {0}", Loc.T(nn));
             }
         }
         else
         {
             NextPreview.ImagePath = null;
-            NextPreview.Text = "Hết lễ";
-            NextInfo.Text = "Hết bài · Hết lễ";
+            NextPreview.Text = Loc.T("Hết lễ");
+            NextInfo.Text = Loc.T("Hết bài · Hết lễ");
         }
     }
 
@@ -372,7 +374,7 @@ public partial class ShowView : UserControl
         GoBtn.Classes.Set("goon", go);      // đang chiếu: đỏ
         GoBtn.Classes.Set("gooff", !go);    // đang EDIT: xanh lá
         EditBtn.Classes.Set("editon", !go);
-        GoLabel.Text = go ? "GO · đang chiếu" : "GO · đưa bản mới lên";
+        GoLabel.Text = Loc.T(go ? "GO · đang chiếu" : "GO · đưa bản mới lên");
         RefreshAll();
     }
 
@@ -383,7 +385,7 @@ public partial class ShowView : UserControl
         PptBanner.IsVisible = st.State != PptState.Installed;
         PptMsg.Text = st.Help;
         if (announce)
-            MainWindow.Current?.Toast(st.State == PptState.Installed ? "Đã thấy " + st.Summary.Replace("PowerPoint: ", "") : "Vẫn chưa thấy Microsoft PowerPoint");
+            MainWindow.Current?.Toast(st.State == PptState.Installed ? Loc.T("Đã thấy ") + st.Summary.Replace("PowerPoint: ", "") : Loc.T("Vẫn chưa thấy Microsoft PowerPoint"));
     }
 
     /// <summary>2.2 (phần 1): chọn một file PowerPoint, gắn vào bài đang chọn, hiện ảnh slide thật ở xem trước và dải slide.</summary>
@@ -400,7 +402,7 @@ public partial class ShowView : UserControl
         if (top == null) return;
         var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Chọn file PowerPoint",
+            Title = Loc.T("Chọn file PowerPoint"),
             AllowMultiple = false,
             FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.pptm", "*.ppsx" } } },
         });
@@ -442,7 +444,7 @@ public partial class ShowView : UserControl
             _deckPath[_item] = path;
             _deck[_item] = r.Images.Select((img, i) => new SlideItem($"Slide {i + 1}", "", img)).ToArray();
             LoadItem(_item, slide);
-            MainWindow.Current?.Toast($"Đã nạp {r.Images.Length} slide từ {Path.GetFileName(path)}");
+            MainWindow.Current?.Toast(Loc.TF("Đã nạp {0} slide từ {1}", r.Images.Length, Path.GetFileName(path)));
         }
         catch (Exception ex)
         {
@@ -467,7 +469,7 @@ public partial class ShowView : UserControl
             catch (Exception ex)
             {
                 Logger.Error("Sao lưu trước khi lưu lỗi", ex);
-                MainWindow.Current?.Toast("Không sao lưu được nên chưa lưu: " + ex.Message);
+                MainWindow.Current?.Toast(Loc.T("Không sao lưu được nên chưa lưu: ") + ex.Message);
                 return;
             }
             // 13.3: đang sửa trên bản làm việc thì bảo PowerPoint lưu bản đó rồi chép đè file gốc
@@ -507,7 +509,7 @@ public partial class ShowView : UserControl
         foreach (var f in backups)
         {
             string file = f;
-            var item = new MenuItem { Header = "Khôi phục: " + BackupService.Describe(file) };
+            var item = new MenuItem { Header = Loc.T("Khôi phục: ") + BackupService.Describe(file) };
             item.Click += async (_, _) => await RestoreAsync(path, file);
             fly.Items.Add(item);
         }
@@ -524,13 +526,13 @@ public partial class ShowView : UserControl
         catch (IOException ex)
         {
             Logger.Error("Khôi phục lỗi (file đang bị khoá?)", ex);
-            MainWindow.Current?.Toast("Không ghi đè được." + FileLockInfo.Describe(path) + " Hãy đóng file trong chương trình đó rồi thử lại", 12);
+            MainWindow.Current?.Toast(Loc.T("Không ghi đè được.") + FileLockInfo.Describe(path) + " " + Loc.T("Hãy đóng file trong chương trình đó rồi thử lại"), 12);
             return;
         }
         catch (Exception ex)
         {
             Logger.Error("Khôi phục lỗi", ex);
-            MainWindow.Current?.Toast("Không khôi phục được: " + ex.Message);
+            MainWindow.Current?.Toast(Loc.T("Không khôi phục được: ") + ex.Message);
             return;
         }
         await LoadDeckAsync(path, _sel);
@@ -559,7 +561,7 @@ public partial class ShowView : UserControl
             catch (Exception ex)
             {
                 Logger.Error("Sao lưu trước khi sửa lỗi", ex);
-                MainWindow.Current?.Toast("Không sao lưu được nên chưa mở để sửa: " + ex.Message);
+                MainWindow.Current?.Toast(Loc.T("Không sao lưu được nên chưa mở để sửa: ") + ex.Message);
                 return;   // không sao lưu được thì không cho sửa đè
             }
             // 13.3: mở BẢN LÀM VIỆC, PowerPoint không giữ file gốc nên lưu đè không bị vướng
@@ -568,7 +570,7 @@ public partial class ShowView : UserControl
             catch (Exception ex)
             {
                 Logger.Error("Tạo bản làm việc lỗi", ex);
-                MainWindow.Current?.Toast("Không tạo được bản làm việc để sửa: " + ex.Message + FileLockInfo.Describe(path), 12);
+                MainWindow.Current?.Toast(Loc.T("Không tạo được bản làm việc để sửa: ") + ex.Message + FileLockInfo.Describe(path), 12);
                 return;
             }
             var r = await ppt.OpenForEditAsync(target);
@@ -674,7 +676,7 @@ public partial class ShowView : UserControl
             string path = _deckPath[it];
             if (!File.Exists(path))
             {
-                warn += $" (Không thấy file {Path.GetFileName(path)}, vẫn chiếu bản đã nạp)";
+                warn += Loc.TF(" (Không thấy file {0}, vẫn chiếu bản đã nạp)", Path.GetFileName(path));
                 continue;
             }
 
@@ -683,7 +685,7 @@ public partial class ShowView : UserControl
             catch (Exception ex)
             {
                 Logger.Error("Sao lưu trước khi GO lỗi", ex);
-                MainWindow.Current?.Toast("Không sao lưu được nên chưa GO: " + ex.Message);
+                MainWindow.Current?.Toast(Loc.T("Không sao lưu được nên chưa GO: ") + ex.Message);
                 return (false, "");
             }
             var sv = await ppt.SaveIfOpenAsync(WorkCopy.WorkPathFor(path) ?? path);
@@ -709,7 +711,7 @@ public partial class ShowView : UserControl
             catch (Exception ex)
             {
                 Logger.Error("Nạp bản mới khi GO lỗi: " + path, ex);
-                MainWindow.Current?.Toast("Không đọc được bản mới: " + ex.Message);
+                MainWindow.Current?.Toast(Loc.T("Không đọc được bản mới: ") + ex.Message);
                 return (false, "");
             }
             finally { TryDelete(tmpDir); }
@@ -735,7 +737,7 @@ public partial class ShowView : UserControl
             reloaded = true;
         }
 
-        if (!reloaded) return (true, "GO: không có thay đổi mới, đang chiếu" + warn);
+        if (!reloaded) return (true, Loc.T("GO: không có thay đổi mới, đang chiếu") + warn);
 
         if (spot != null)
         {
@@ -743,10 +745,10 @@ public partial class ShowView : UserControl
             if (spot.Index < _thumbs.Count) _thumbs[spot.Index].BringIntoView();
             string where = $"slide {spot.Index + 1}/{_slides.Length}";
             return (true, (spot.Exact
-                ? $"GO: đã lưu, nạp bản mới, đang chiếu {where}"
-                : $"GO: slide {oldSel + 1} đã bị xóa, chuyển sang {where} (gần nhất)") + warn);
+                ? Loc.TF("GO: đã lưu, nạp bản mới, đang chiếu {0}", where)
+                : Loc.TF("GO: slide {0} đã bị xóa, chuyển sang {1} (gần nhất)", oldSel + 1, where)) + warn);
         }
-        return (true, "GO: đã lưu và nạp bản mới" + warn);
+        return (true, Loc.T("GO: đã lưu và nạp bản mới") + warn);
     }
 
     /// <summary>Màn đen/trắng/hình giáo xứ theo 3 nút bên phải. Trả về chữ thêm vào nhãn ĐANG CHIẾU.</summary>
@@ -765,8 +767,8 @@ public partial class ShowView : UserControl
     {
         ServiceState.OutputOn = on;   // 10.2: màn chiếu bật = đang trong giờ lễ, không báo bản mới
         OutputBtn.Classes.Set("active", on);
-        ToolTip.SetTip(OutputBtn, on ? "Màn chiếu đang BẬT. Bấm để tắt màn chiếu trên màn hình thứ hai"
-                                     : "Màn chiếu đang TẮT. Bấm để bật màn chiếu trên màn hình thứ hai");
+        ToolTip.SetTip(OutputBtn, on ? Loc.T("Màn chiếu đang BẬT. Bấm để tắt màn chiếu trên màn hình thứ hai")
+                                     : Loc.T("Màn chiếu đang TẮT. Bấm để bật màn chiếu trên màn hình thứ hai"));
     }
 
     /// <summary>5.1: mở hoặc đóng màn chiếu trên màn hình thứ hai.</summary>
@@ -854,7 +856,7 @@ public partial class ShowView : UserControl
             if (r.Item < _parts.Length) { LoadItem(r.Item, r.Slide); BuildOrder(); }
             MainWindow.Current?.Toast("Đã về đúng slide. Bấm GO để chiếu", 8);
         }
-        catch (Exception ex) { Logger.Error("Mở lại lễ lỗi", ex); MainWindow.Current?.Toast("Không mở lại được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở lại lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở lại được: ") + ex.Message); }
     }
 
     async void OnPreCheck(object? s, RoutedEventArgs e)
@@ -872,14 +874,14 @@ public partial class ShowView : UserControl
         if (white) fill = Brushes.White;
         else if (parish) fill = ParishImage.Brush ?? new SolidColorBrush(Color.Parse("#1B1B2B"));
         LiveCover.Background = fill;
-        LiveCoverText.Text = parish && ParishImage.Brush == null ? "Hình giáo xứ" : "";
+        LiveCoverText.Text = parish && ParishImage.Brush == null ? Loc.T("Hình giáo xứ") : "";
         if (counting)
         {
             LiveCover.Background = new SolidColorBrush(Color.Parse("#0B1020"));
             LiveCoverText.Text = _countNote + "\n" + CountText;
-            return " · ĐẾM NGƯỢC";
+            return Loc.T(" · ĐẾM NGƯỢC");
         }
-        return black ? " · MÀN ĐEN" : white ? " · MÀN TRẮNG" : parish ? " · HÌNH GIÁO XỨ" : "";
+        return Loc.T(black ? " · MÀN ĐEN" : white ? " · MÀN TRẮNG" : parish ? " · HÌNH GIÁO XỨ" : "");
     }
 
     bool Covered => _counting || BlackBtn.IsChecked == true || WhiteBtn.IsChecked == true || ParishBtn.IsChecked == true;
@@ -931,8 +933,8 @@ public partial class ShowView : UserControl
         }
         if (mod == KeyModifiers.Control)
         {
-            string? pen = e.Key switch { Key.P => "Bút (Ctrl+P)", Key.A => "Mũi tên (Ctrl+A)", Key.L => "Con trỏ laser (Ctrl+L)", _ => null };
-            if (pen != null) { e.Handled = true; MainWindow.Current?.Toast($"{pen}: cần nối vào slideshow PowerPoint, làm sau Giai đoạn 0.7"); }
+            string? pen = e.Key switch { Key.P => Loc.T("Bút (Ctrl+P)"), Key.A => Loc.T("Mũi tên (Ctrl+A)"), Key.L => Loc.T("Con trỏ laser (Ctrl+L)"), _ => null };
+            if (pen != null) { e.Handled = true; MainWindow.Current?.Toast(Loc.TF("{0}: cần nối vào slideshow PowerPoint, làm sau Giai đoạn 0.7", pen)); }
             return;
         }
         if (mod != KeyModifiers.None) return;
@@ -945,7 +947,7 @@ public partial class ShowView : UserControl
             if (DateTime.Now - _numTime > TimeSpan.FromSeconds(3)) _num = "";
             if (_num.Length < 4) _num += d;
             _numTime = DateTime.Now;
-            MainWindow.Current?.Toast($"Đến slide {_num}: bấm Enter");
+            MainWindow.Current?.Toast(Loc.TF("Đến slide {0}: bấm Enter", _num));
             return;
         }
         bool hasNum = _num.Length > 0 && DateTime.Now - _numTime <= TimeSpan.FromSeconds(3);
@@ -955,7 +957,7 @@ public partial class ShowView : UserControl
             e.Handled = true;
             int n = int.Parse(_num);
             _num = "";
-            if (n < 1 || n > _slides.Length) { MainWindow.Current?.Toast($"Không có slide {n} (bài này có {_slides.Length} slide)"); return; }
+            if (n < 1 || n > _slides.Length) { MainWindow.Current?.Toast(Loc.TF("Không có slide {0} (bài này có {1} slide)", n, _slides.Length)); return; }
             if (Covered) ClearCover();
             GoTo(n - 1);
             return;
@@ -987,7 +989,7 @@ public partial class ShowView : UserControl
                 if (!returning && _item + 1 >= Math.Min(_parts.Length, _firstExtra)) { MainWindow.Current?.Toast("Đã hết lễ"); return; }
                 _waiting = true;
                 ToggleCover(ParishBtn);
-                MainWindow.Current?.Toast("Hình chờ. Bấm tới lần nữa để " + (returning ? "quay lại chỗ cũ" : "sang bài: " + _parts[_item + 1]));
+                MainWindow.Current?.Toast(Loc.T("Hình chờ. Bấm tới lần nữa để ") + (returning ? Loc.T("quay lại chỗ cũ") : Loc.T("sang bài: ") + Loc.T(_parts[_item + 1])));
                 return;
             }
             if (t < 0) { MainWindow.Current?.Toast("Đang ở slide đầu của bài"); return; }
@@ -1078,13 +1080,13 @@ public partial class ShowView : UserControl
         bool auto = _refrainAuto.TryGetValue(_item, out var a) && _sel < a.Length && a[_sel];
         RefrainStore.Set(path, ids[_sel], now, auto);
         RefreshAll();
-        MainWindow.Current?.Toast(now ? $"Slide {_sel + 1} là điệp khúc (ĐK)" : $"Slide {_sel + 1} không còn là điệp khúc");
+        MainWindow.Current?.Toast(Loc.TF(now ? "Slide {0} là điệp khúc (ĐK)" : "Slide {0} không còn là điệp khúc", _sel + 1));
     }
 
     /// <summary>Về slide điệp khúc gần nhất đứng trước slide đang chọn (nút "Về điệp khúc" và phím D).</summary>
     void OnRefrain(object? s, RoutedEventArgs e) => BackToRefrain();
 
-    void UpdateRefrainLabel() => RefrainLabel.Text = $"Về điệp khúc ({RefrainKeys.Refrain})";
+    void UpdateRefrainLabel() => RefrainLabel.Text = Loc.TF("Về điệp khúc ({0})", RefrainKeys.Refrain);
 
     void BackToRefrain()
     {
@@ -1100,14 +1102,14 @@ public partial class ShowView : UserControl
     void OnStub(object? s, RoutedEventArgs e)
     {
         if (s is not Button b) return;
-        string name = (b.Content as Panel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text ?? b.Content?.ToString() ?? "Nút";
-        MainWindow.Current?.Toast($"{name}: sẽ làm ở {b.Tag}");
+        string name = (b.Content as Panel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text ?? b.Content?.ToString() ?? Loc.T("Nút");
+        MainWindow.Current?.Toast(Loc.TF("{0}: sẽ làm ở {1}", name, b.Tag));
     }
 
     void OnToggle(object? s, RoutedEventArgs e)
     {
         if (s is ToggleButton tb && tb.Tag is string name)
-            tb.Content = $"{name}: {(tb.IsChecked == true ? "Bật" : "Tắt")}";
+            tb.Content = Loc.TF("{0}: {1}", Loc.T(name), Loc.T(tb.IsChecked == true ? "Bật" : "Tắt"));
     }
 
     void OnExclusive(object? s, RoutedEventArgs e)

@@ -128,7 +128,7 @@ public static class FfmpegInfo
         var sb = new StringBuilder();
         psi.RedirectStandardOutput = true; psi.RedirectStandardError = true; psi.UseShellExecute = false; psi.CreateNoWindow = true;
         psi.StandardOutputEncoding = Encoding.UTF8; psi.StandardErrorEncoding = Encoding.UTF8;
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException("Không chạy được FFmpeg");
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException(Loc.T("Không chạy được FFmpeg"));
         if (lowPriority) LiveLoad.LowerPriority(p);
         p.OutputDataReceived += (_, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
         p.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (sb) sb.AppendLine(e.Data); };
@@ -149,7 +149,7 @@ public static class FfmpegInfo
     {
         string? exe = Locate();
         if (exe == null)
-            return new Probe(null, "", "", Array.Empty<string>(), "Chưa thấy FFmpeg. Chép ffmpeg.exe vào " + SearchDirs().Last() + " (hoặc cài vào PATH) rồi kiểm tra lại.");
+            return new Probe(null, "", "", Array.Empty<string>(), Loc.TF("Chưa thấy FFmpeg. Chép ffmpeg.exe vào {0} (hoặc cài vào PATH) rồi kiểm tra lại.", SearchDirs().Last()));
         try
         {
             string ver = ParseVersion(Run(exe, "-hide_banner -version"));
@@ -157,14 +157,14 @@ public static class FfmpegInfo
             // "ffmpeg -encoders" liệt kê cả bộ mã hoá của card mà máy KHÔNG có (bản build đầy đủ luôn ghi NVENC/QSV/AMF), nên phải thử mã hoá thật
             var enc = listed.Where(e => e == Software || EncoderWorks(exe, e)).ToArray();
             string best = BestEncoder(enc);
-            if (ver.Length == 0) return new Probe(exe, "", "", enc, "File này không phải FFmpeg hoặc không chạy được: " + exe);
-            if (best.Length == 0) return new Probe(exe, ver, "", enc, "FFmpeg này không có bộ mã hoá H.264 (cần bản có libx264 hoặc NVENC/QSV/AMF).");
+            if (ver.Length == 0) return new Probe(exe, "", "", enc, Loc.T("File này không phải FFmpeg hoặc không chạy được: ") + exe);
+            if (best.Length == 0) return new Probe(exe, ver, "", enc, Loc.T("FFmpeg này không có bộ mã hoá H.264 (cần bản có libx264 hoặc NVENC/QSV/AMF)."));
             return new Probe(exe, ver, best, enc.Where(e => e != Software).ToArray(), "");
         }
         catch (Exception ex)
         {
             Logger.Error("Dò FFmpeg lỗi", ex);
-            return new Probe(exe, "", "", Array.Empty<string>(), "Không chạy được FFmpeg: " + ex.Message);
+            return new Probe(exe, "", "", Array.Empty<string>(), Loc.T("Không chạy được FFmpeg: ") + ex.Message);
         }
     }
 

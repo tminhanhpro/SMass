@@ -126,11 +126,11 @@ public sealed class LiveStreamer : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed) return "Bộ phát đã đóng.";
-            if (IsRunning) return "Đang phát rồi.";
+            if (_disposed) return Loc.T("Bộ phát đã đóng.");
+            if (IsRunning) return Loc.T("Đang phát rồi.");
             string bad = _hooks?.Target != null ? "" : LiveStream.ValidateTarget(cfg.StreamUrl, cfg.StreamKey);
             if (bad.Length > 0) return bad;
-            if (Path.IsPathRooted(_exe) && !File.Exists(_exe)) return "Không tìm thấy FFmpeg.";
+            if (Path.IsPathRooted(_exe) && !File.Exists(_exe)) return Loc.T("Không tìm thấy FFmpeg.");
             _cfg = cfg.Copy();   // 9.5: bộ phát có thể hạ Quality giữa buổi, không đụng bản của người gọi
             _lowerPending = false; Volatile.Write(ref _lowered, false);
             _hasCamera = _hooks?.CameraInput != null || LiveSetup.HasVideo(cfg);
@@ -147,12 +147,12 @@ public sealed class LiveStreamer : IDisposable
         {
             string dir = Path.GetFullPath(LiveRecording.DirFor(cfg));
             string no = LiveRecording.Check(dir);
-            if (no.Length > 0) WarnRecord(no + " Vẫn phát nhưng KHÔNG ghi dự phòng.");
+            if (no.Length > 0) WarnRecord(no + Loc.T(" Vẫn phát nhưng KHÔNG ghi dự phòng."));
             else
             {
                 _recordDir = dir;
                 long free = LiveRecording.FreeBytes(dir);
-                if (free >= 0 && free < LiveRecording.LowSpaceBytes) WarnRecord($"Ổ đĩa chỉ còn {LiveRecording.SizeText(free)} trống, bản ghi có thể bị cụt.");
+                if (free >= 0 && free < LiveRecording.LowSpaceBytes) WarnRecord(Loc.TF("Ổ đĩa chỉ còn {0} trống, bản ghi có thể bị cụt.", LiveRecording.SizeText(free)));
             }
         }
         string enc = string.IsNullOrEmpty(encoder) ? FfmpegInfo.Software : encoder;
@@ -164,7 +164,7 @@ public sealed class LiveStreamer : IDisposable
         catch (Exception ex)
         {
             Logger.Error("Không chạy được FFmpeg để phát", ex);
-            SetState(State.Failed, "Không chạy được FFmpeg. Kiểm tra lại đường dẫn FFmpeg.");
+            SetState(State.Failed, Loc.T("Không chạy được FFmpeg. Kiểm tra lại đường dẫn FFmpeg."));
             return Message;
         }
         return "";
@@ -183,11 +183,11 @@ public sealed class LiveStreamer : IDisposable
             s = _session;
         }
         _wake.Set();   // đang chờ nối lại thì dừng ngay
-        SetState(State.Stopping, "Đang dừng phát...");
+        SetState(State.Stopping, Loc.T("Đang dừng phát..."));
         s.Stop(graceMs);
         s.WaitDone(graceMs + 3000);
         lock (_gate) { if (_session == s) _session = null; }
-        if (Current != State.Idle) SetState(State.Idle, "Đã dừng phát.");
+        if (Current != State.Idle) SetState(State.Idle, Loc.T("Đã dừng phát."));
     }
 
     public void Dispose()
@@ -276,7 +276,7 @@ public sealed class LiveStreamer : IDisposable
         plan = LiveStream.BuildArgs(cfg, encoder, t0, _hooks, record);
         Encoder = encoder;
         _load.Reset();
-        SetState(State.Starting, startMsg ?? (reconnect ? $"Đang nối lại ({EncoderLabel(encoder)})..." : $"Đang kết nối ({EncoderLabel(encoder)})..."));
+        SetState(State.Starting, startMsg ?? (reconnect ? Loc.TF("Đang nối lại ({0})...", EncoderLabel(encoder)) : Loc.TF("Đang kết nối ({0})...", EncoderLabel(encoder))));
         Logger.Info("Bắt đầu phát: " + LiveStream.Describe(plan));
         var p = StartFfmpeg(plan, record != null ? _recordDir : null);
         _recordFile = recordPath;
@@ -301,7 +301,7 @@ public sealed class LiveStreamer : IDisposable
         // tên file ghi là tên trần: khỏi phải thoát dấu "\" và ":" của đường dẫn Windows trong cú pháp tee
         if (workingDir != null) psi.WorkingDirectory = workingDir;
         foreach (var a in plan.Args) psi.ArgumentList.Add(a);
-        var p = Process.Start(psi) ?? throw new InvalidOperationException("Không chạy được FFmpeg");
+        var p = Process.Start(psi) ?? throw new InvalidOperationException(Loc.T("Không chạy được FFmpeg"));
         LiveLoad.LowerPriority(p);   // 9.5: màn chiếu và PowerPoint luôn được chạy trước livestream
         return p;
     }
@@ -407,9 +407,9 @@ public sealed class LiveStreamer : IDisposable
 
     public static string EncoderLabel(string e) => e switch
     {
-        "h264_nvenc" => "card NVIDIA",
-        "h264_qsv" => "card Intel",
-        "h264_amf" => "card AMD",
+        "h264_nvenc" => Loc.T("card NVIDIA"),
+        "h264_qsv" => Loc.T("card Intel"),
+        "h264_amf" => Loc.T("card AMD"),
         _ => "CPU",
     };
 
@@ -514,7 +514,7 @@ public sealed class LiveStreamer : IDisposable
                         _live = true; _liveAt = DateTime.UtcNow;
                         lock (_o._gate) _o._everLive = true;
                         if (_isReconnect) { Interlocked.Increment(ref _o._reconnects); Logger.Info($"Đã nối lại luồng phát (lần thứ {_o.Reconnects} trong buổi)"); }
-                        _o.SetState(State.Live, $"Đang phát · {EncoderLabel(_plan.Encoder)} · {_plan.Spec.Width}x{_plan.Spec.Height}");
+                        _o.SetState(State.Live, Loc.TF("Đang phát · {0} · {1}x{2}", EncoderLabel(_plan.Encoder), _plan.Spec.Width, _plan.Spec.Height));
                     }
                     try { _o.StatsChanged?.Invoke(st); } catch { /* giao diện lỗi không được làm hỏng bộ phát */ }
                     if (_live) _o.CheckLoad(this, st);
@@ -535,7 +535,7 @@ public sealed class LiveStreamer : IDisposable
                     if (_recordPath.Length > 0 && LiveRecording.IsRecordFailure(line))
                     {
                         _o._recordBroken = true;
-                        _o.WarnRecord("Ghi dự phòng bị dừng (ổ đĩa đầy hoặc bị rút). Buổi phát vẫn chạy.");
+                        _o.WarnRecord(Loc.T("Ghi dự phòng bị dừng (ổ đĩa đầy hoặc bị rút). Buổi phát vẫn chạy."));
                     }
                 }
             }
@@ -560,7 +560,7 @@ public sealed class LiveStreamer : IDisposable
                 lock (_o._gate) { stopping = _o._stopping; fallbackTried = _o._fallbackTried; }
                 TimeSpan up = DateTime.UtcNow - _started;
                 Logger.Info($"FFmpeg thoát mã {code} sau {up.TotalSeconds:F1}s. Cuối nhật ký:\n{LiveSetup.Tail(log, 1500)}");
-                if (stopping) { _o.SetState(State.Idle, "Đã dừng phát."); return; }
+                if (stopping) { _o.SetState(State.Idle, Loc.T("Đã dừng phát.")); return; }
 
                 // 9.5: chủ động hạ 720p (không phải lỗi): chạy lại ngay, không chờ, không tính là nối lại
                 bool lower;
@@ -570,7 +570,7 @@ public sealed class LiveStreamer : IDisposable
                     try
                     {
                         _o.ApplyLower();
-                        _o.Launch(_plan.Encoder, startMsg: "Máy không theo kịp: đang chạy lại ở 720p...", planned: true);
+                        _o.Launch(_plan.Encoder, startMsg: Loc.T("Máy không theo kịp: đang chạy lại ở 720p..."), planned: true);
                         return;
                     }
                     catch (Exception ex) { Logger.Error("Chạy lại ở 720p không được", ex); }
@@ -583,7 +583,7 @@ public sealed class LiveStreamer : IDisposable
                     Logger.Info("Bộ mã hoá " + _plan.Encoder + " lỗi, chuyển sang CPU (libx264)");
                     try
                     {
-                        _o.SetState(State.Starting, $"{EncoderLabel(_plan.Encoder)} không chạy được bộ mã hoá, chuyển sang CPU...");
+                        _o.SetState(State.Starting, Loc.TF("{0} không chạy được bộ mã hoá, chuyển sang CPU...", EncoderLabel(_plan.Encoder)));
                         _o.Launch(FfmpegInfo.Software);
                         return;
                     }
@@ -600,15 +600,15 @@ public sealed class LiveStreamer : IDisposable
                 {
                     lock (_o._gate) _o._attempt = dec.Attempt;
                     _o.SetState(State.Reconnecting, LiveRecover.WaitMessage(dec, _o.Reconnects));
-                    if (_o.WaitRecording(TimeSpan.FromSeconds(dec.DelaySeconds), _plan.Encoder) || _o._stopping || _o._disposed) { _o.SetState(State.Idle, "Đã dừng phát."); return; }
+                    if (_o.WaitRecording(TimeSpan.FromSeconds(dec.DelaySeconds), _plan.Encoder) || _o._stopping || _o._disposed) { _o.SetState(State.Idle, Loc.T("Đã dừng phát.")); return; }
                     try { _o.Launch(_plan.Encoder, reconnect: true); return; }
                     catch (Exception ex) { Logger.Error("Nối lại không được", ex); }
                 }
 
                 string why = LiveStream.ExplainError(log);
-                _o.SetState(State.Failed, code == 0 ? "Luồng phát đã kết thúc." : why);
+                _o.SetState(State.Failed, code == 0 ? Loc.T("Luồng phát đã kết thúc.") : why);
             }
-            catch (Exception ex) { Logger.Error("Theo dõi FFmpeg lỗi", ex); _o.SetState(State.Failed, "Bộ phát gặp lỗi. Chi tiết đã ghi vào nhật ký."); }
+            catch (Exception ex) { Logger.Error("Theo dõi FFmpeg lỗi", ex); _o.SetState(State.Failed, Loc.T("Bộ phát gặp lỗi. Chi tiết đã ghi vào nhật ký.")); }
             finally { _done.Set(); }
         }
     }

@@ -23,7 +23,7 @@ public static partial class LibrarySync
         if (remote.FirstOrDefault(r => r.Hash == hash) is { } have)
         {
             c.Songs[have.Id] = new Seen(hash, path); Save(c);
-            return "đã có trên thư viện";
+            return Loc.T("đã có trên thư viện");
         }
         string? id = c.Songs.FirstOrDefault(x => x.Value.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && remote.Any(r => r.Id == x.Key)).Key;
         string query = "?title=" + Uri.EscapeDataString(Path.GetFileNameWithoutExtension(path));
@@ -33,9 +33,9 @@ public static partial class LibrarySync
         using var res = await Http.SendAsync(req);
         using var json = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
         if (!res.IsSuccessStatusCode)
-            return json.RootElement.TryGetProperty("error", out var e) ? e.GetString() ?? "bị từ chối" : "bị từ chối";
+            return json.RootElement.TryGetProperty("error", out var e) ? e.GetString() ?? Loc.T("bị từ chối") : Loc.T("bị từ chối");
         c.Songs[json.RootElement.GetProperty("id").GetString()!] = new Seen(hash, path); Save(c);
-        string warn = json.RootElement.TryGetProperty("warning", out var w) && w.ValueKind == JsonValueKind.String ? ". CẢNH BÁO: " + w.GetString() : "";
-        return (id == null ? "đã đăng" : "đã cập nhật") + warn;
+        string warn = json.RootElement.TryGetProperty("warning", out var w) && w.ValueKind == JsonValueKind.String ? Loc.T(". CẢNH BÁO: ") + w.GetString() : "";
+        return (id == null ? Loc.T("đã đăng") : Loc.T("đã cập nhật")) + warn;
     }
 }

@@ -220,8 +220,8 @@ public static class RemoteServer
                 bool stale = false;
                 string key = q.GetValueOrDefault("k") ?? "";
                 bool viaView = key == ViewToken;
-                if (key != Token && !viaView) { status = "403 Forbidden"; body = "Hãy quét lại mã QR"; }
-                else if (!Touch(dev, SafeUnescape(q.GetValueOrDefault("n") ?? ""), cmd, seq, out stale, viaView)) { status = "403 Forbidden"; body = "Máy này đã bị ngắt"; }
+                if (key != Token && !viaView) { status = "403 Forbidden"; body = Loc.T("Hãy quét lại mã QR"); }
+                else if (!Touch(dev, SafeUnescape(q.GetValueOrDefault("n") ?? ""), cmd, seq, out stale, viaView)) { status = "403 Forbidden"; body = Loc.T("Máy này đã bị ngắt"); }
                 else if (cmd == "stream" && Handler != null)
                 {
                     await Stream(client, s, dev, SafeUnescape(q.GetValueOrDefault("n") ?? ""), key, viaView);   // 13.4i: kết nối đẩy

@@ -27,6 +27,28 @@ public partial class PasteView : UserControl
         if (saved.Length > 0 && Directory.Exists(saved)) _root = saved;
         RefreshBackup();
         AttachedToVisualTree += (_, _) => RefreshBackup();   // mỗi lần mở màn này thì quét lại USB
+        Loc.Changed += OnLangChanged;
+    }
+
+    /// <summary>14.4: đổi ngôn ngữ thì vẽ lại nút mẫu, gợi ý mẫu, các slide xem trước và phần sao lưu.</summary>
+    void OnLangChanged()
+    {
+        try
+        {
+            BuildTemplateChips();
+            ShowTemplateHint();
+            if (_previewKey.Length > 0) ShowPreview();
+            RefreshBackup();
+        }
+        catch (Exception ex) { Logger.Error("Dịch màn Dán lời lỗi", ex); }
+    }
+
+    /// <summary>Tên hiện trên slide xem trước: "Câu 2 · 1/3" → "Verse 2 · 1/3". Tên gốc (tiếng Việt) vẫn dùng để ghi file.</summary>
+    internal static string LabelText(string label)
+    {
+        foreach (var w in new[] { "Câu", "Đoạn" })
+            if (label.StartsWith(w + " ", StringComparison.Ordinal)) return Loc.T(w) + label[w.Length..];
+        return Loc.T(label);
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
@@ -36,7 +58,7 @@ public partial class PasteView : UserControl
         TemplateChips.Children.Clear();
         foreach (var t in LyricSplitter.Templates)
         {
-            var b = new Button { Content = t.Name };
+            var b = new Button { Content = Loc.T(t.Name) };
             b.Classes.Add("chip");
             b.Classes.Set("active", t == _template);
             b.Click += (_, _) =>
@@ -53,10 +75,10 @@ public partial class PasteView : UserControl
     void ShowTemplateHint()
     {
         var t = _template;
-        string s = t.TitleSlide ? "Đoạn đầu là tựa bài (slide riêng). " : "Không có slide tựa bài. ";
-        s += t.RepeatRefrain ? "Đoạn bắt đầu bằng ĐK hoặc Điệp khúc được chèn lại sau mỗi câu. " : "";
-        s += $"Mỗi slide tối đa {t.MaxLines} dòng, đoạn dài hơn tự chia đều. ";
-        if (t.Part.Length > 0) s += $"Khi lưu, bài được gán phần lễ \"{t.Part}\".";
+        string s = Loc.T(t.TitleSlide ? "Đoạn đầu là tựa bài (slide riêng). " : "Không có slide tựa bài. ");
+        s += t.RepeatRefrain ? Loc.T("Đoạn bắt đầu bằng ĐK hoặc Điệp khúc được chèn lại sau mỗi câu. ") : "";
+        s += Loc.TF("Mỗi slide tối đa {0} dòng, đoạn dài hơn tự chia đều. ", t.MaxLines);
+        if (t.Part.Length > 0) s += Loc.TF("Khi lưu, bài được gán phần lễ \"{0}\".", Loc.T(t.Part));
         TemplateHint.Text = s.Trim();
     }
 
@@ -80,20 +102,20 @@ public partial class PasteView : UserControl
         if (res.Slides.Count == 0)
         {
             _previewKey = "";
-            PreviewCaption.Text = "XEM TRƯỚC";
-            PreviewNote.Text = "Chưa có lời để chia. Dán lời vào ô bên trái (dòng trống là sang slide mới).";
+            PreviewCaption.Text = Loc.T("XEM TRƯỚC");
+            PreviewNote.Text = Loc.T("Chưa có lời để chia. Dán lời vào ô bên trái (dòng trống là sang slide mới).");
             return null;
         }
         _previewKey = Key();
-        PreviewCaption.Text = $"XEM TRƯỚC · {res.Slides.Count} SLIDE";
-        string note = "Kiểm tra từng slide. Sai chỗ nào thì sửa lời (thêm hoặc bớt dòng trống) rồi bấm \"Xem trước\" lại. Hài lòng thì bấm \"Tạo slide\".";
+        PreviewCaption.Text = Loc.TF("XEM TRƯỚC · {0} SLIDE", res.Slides.Count);
+        string note = Loc.T("Kiểm tra từng slide. Sai chỗ nào thì sửa lời (thêm hoặc bớt dòng trống) rồi bấm \"Xem trước\" lại. Hài lòng thì bấm \"Tạo slide\".");
         if (res.Notes.Count > 0) note += "\n" + string.Join("\n", res.Notes.Select(n => "• " + n));
         PreviewNote.Text = note;
         int i = 0;
         foreach (var sl in res.Slides)
         {
             i++;
-            var cap = new TextBlock { Text = $"{i}. {sl.Label.ToUpperInvariant()}" + (sl.Refrain ? " · ĐK" : "") };
+            var cap = new TextBlock { Text = $"{i}. {LabelText(sl.Label).ToUpperInvariant()}" + (sl.Refrain ? " · " + Loc.T("ĐK").ToUpperInvariant() : "") };
             cap.Classes.Add("caps");
             var stack = new StackPanel { Spacing = 4, Width = 250 };
             stack.Children.Add(cap);
@@ -126,16 +148,16 @@ public partial class PasteView : UserControl
         if (_previewKey != Key())
         {
             var shown = ShowPreview();
-            if (shown == null) { mw?.Toast("Chưa có lời để tạo slide"); return; }
-            SetStatus("Đã hiện các slide ở bên phải. Xem lại rồi bấm \"Tạo slide\" lần nữa để lưu.");
-            mw?.Toast("Xem lại các slide rồi bấm Tạo slide lần nữa");
+            if (shown == null) { mw?.Toast(Loc.T("Chưa có lời để tạo slide")); return; }
+            SetStatus(Loc.T("Đã hiện các slide ở bên phải. Xem lại rồi bấm \"Tạo slide\" lần nữa để lưu."));
+            mw?.Toast(Loc.T("Xem lại các slide rồi bấm Tạo slide lần nữa"));
             return;
         }
         var res = LyricSplitter.Split(LyricBox.Text, _template, TitleBox.Text);
-        if (res.Slides.Count == 0) { mw?.Toast("Chưa có lời để tạo slide"); return; }
+        if (res.Slides.Count == 0) { mw?.Toast(Loc.T("Chưa có lời để tạo slide")); return; }
         string title = (TitleBox.Text ?? "").Trim();
         if (title.Length == 0) title = res.Title;
-        if (title.Length == 0) { SetStatus("Nhập tên bài ở ô phía trên (mẫu này không có slide tựa nên app chưa biết tên bài)."); mw?.Toast("Nhập tên bài trước"); return; }
+        if (title.Length == 0) { SetStatus(Loc.T("Nhập tên bài ở ô phía trên (mẫu này không có slide tựa nên app chưa biết tên bài).")); mw?.Toast(Loc.T("Nhập tên bài trước")); return; }
 
         _busy = true;
         PreviewBtn.IsEnabled = false;
@@ -146,7 +168,7 @@ public partial class PasteView : UserControl
             if (top == null) return;
             var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Lưu file PowerPoint của bài",
+                Title = Loc.T("Lưu file PowerPoint của bài"),
                 SuggestedFileName = SafeFileName(title) + ".pptx",
                 DefaultExtension = "pptx",
                 ShowOverwritePrompt = true,
@@ -154,7 +176,7 @@ public partial class PasteView : UserControl
             });
             string? path = file?.TryGetLocalPath();
             if (file == null) return;   // người dùng bấm Hủy
-            if (path == null) { SetStatus("Không lưu được vào vị trí này (không phải thư mục trên máy). Chọn thư mục khác."); return; }
+            if (path == null) { SetStatus(Loc.T("Không lưu được vào vị trí này (không phải thư mục trên máy). Chọn thư mục khác.")); return; }
             if (!path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)) path += ".pptx";
 
             var slides = res.Slides;
@@ -167,25 +189,25 @@ public partial class PasteView : UserControl
                 var db = LibraryDb.Instance;
                 long? have = db.FindSongByPath(path);
                 string inLib;
-                if (have != null) inLib = "File này đã có trong thư viện nên giữ nguyên bài cũ (lời sẽ được đọc lại tự động).";
+                if (have != null) inLib = Loc.T("File này đã có trong thư viện nên giữ nguyên bài cũ (lời sẽ được đọc lại tự động).");
                 else
                 {
                     long id = db.AddSong(title);
                     db.AddFile(id, path);
                     if (part.Length > 0) db.SetParts(id, new[] { part });
-                    inLib = part.Length > 0 ? $"Đã thêm bài \"{title}\" vào thư viện (phần lễ {part})." : $"Đã thêm bài \"{title}\" vào thư viện (chưa có mùa, phần lễ).";
+                    inLib = part.Length > 0 ? Loc.TF("Đã thêm bài \"{0}\" vào thư viện (phần lễ {1}).", title, Loc.T(part)) : Loc.TF("Đã thêm bài \"{0}\" vào thư viện (chưa có mùa, phần lễ).", title);
                 }
-                return $"Đã tạo {slides.Count} slide" + (existed ? " (đè lên file cũ, bản cũ đã sao lưu)" : "") + $"\nFile: {path}\n{inLib}";
+                return Loc.TF("Đã tạo {0} slide", slides.Count) + (existed ? Loc.T(" (đè lên file cũ, bản cũ đã sao lưu)") : "") + Loc.TF("\nFile: {0}\n{1}", path, inLib);
             });
             Logger.Info("Dán lời: " + msg.Replace('\n', ' '));
             SetStatus(msg);
-            mw?.Toast($"Đã tạo {slides.Count} slide");
+            mw?.Toast(Loc.TF("Đã tạo {0} slide", slides.Count));
         }
         catch (Exception ex)
         {
             Logger.Error("Tạo slide từ lời dán lỗi", ex);
-            SetStatus("Không tạo được file: " + ex.Message);
-            mw?.Toast("Không tạo được file");
+            SetStatus(Loc.T("Không tạo được file: ") + ex.Message);
+            mw?.Toast(Loc.T("Không tạo được file"));
         }
         finally
         {
@@ -248,26 +270,26 @@ public partial class PasteView : UserControl
         }
         if (_root != null && !drives.Any(d => string.Equals(d.Root, _root, StringComparison.OrdinalIgnoreCase)))
             Chip(_root, true, () => { });                                      // thư mục tự chọn
-        Chip("Quét lại", false, RefreshBackup);
-        Chip("Chọn thư mục khác…", false, () => _ = PickFolderAsync());
+        Chip(Loc.T("Quét lại"), false, RefreshBackup);
+        Chip(Loc.T("Chọn thư mục khác…"), false, () => _ = PickFolderAsync());
 
         if (_root == null)
             DriveNote.Text = drives.Count == 0
-                ? "Chưa thấy USB. Cắm USB vào rồi bấm \"Quét lại\". Với ổ cứng ngoài, bấm \"Chọn thư mục khác\"."
-                : "Chọn ổ USB muốn lưu vào.";
+                ? Loc.T("Chưa thấy USB. Cắm USB vào rồi bấm \"Quét lại\". Với ổ cứng ngoài, bấm \"Chọn thư mục khác\".")
+                : Loc.T("Chọn ổ USB muốn lưu vào.");
         else
         {
             string free = "";
             var d = drives.FirstOrDefault(x => string.Equals(x.Root, _root, StringComparison.OrdinalIgnoreCase));
-            if (d != null) free = $" · còn trống {d.FreeBytes / (1024 * 1024)} MB";
-            DriveNote.Text = "Sẽ lưu vào: " + LibraryBackup.FolderIn(_root) + free;
+            if (d != null) free = Loc.TF(" · còn trống {0} MB", d.FreeBytes / (1024 * 1024));
+            DriveNote.Text = Loc.T("Sẽ lưu vào: ") + LibraryBackup.FolderIn(_root) + free;
         }
 
         var last = ThemeService.Settings.LastBackup;
         if (DateTime.TryParse(last, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var u))
-            LastBackupText.Text = $"Lần sao lưu gần nhất: {u.ToLocalTime():dd/MM/yyyy HH:mm}";
+            LastBackupText.Text = Loc.TF("Lần sao lưu gần nhất: {0:dd/MM/yyyy HH:mm}", u.ToLocalTime());
         else
-            LastBackupText.Text = "Lần sao lưu gần nhất: chưa sao lưu lần nào";
+            LastBackupText.Text = Loc.T("Lần sao lưu gần nhất: chưa sao lưu lần nào");
     }
 
     async Task ShowFilesSizeAsync()
@@ -275,7 +297,7 @@ public partial class PasteView : UserControl
         try
         {
             var (count, missing, bytes) = await Task.Run(LibraryBackup.LibraryFilesSize);
-            FilesNote.Text = $"{count} file, khoảng {Math.Max(1, bytes / (1024 * 1024))} MB" + (missing > 0 ? $" · {missing} file không còn trên máy nên không kèm được" : "");
+            FilesNote.Text = Loc.TF("{0} file, khoảng {1} MB", count, Math.Max(1, bytes / (1024 * 1024))) + (missing > 0 ? Loc.TF(" · {0} file không còn trên máy nên không kèm được", missing) : "");
         }
         catch (Exception ex) { Logger.Error("Không tính được dung lượng file bài", ex); }
     }
@@ -284,7 +306,7 @@ public partial class PasteView : UserControl
     {
         var top = TopLevel.GetTopLevel(this);
         if (top == null) return;
-        var picked = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Chọn nơi lưu gói sao lưu (USB hoặc ổ cứng ngoài)", AllowMultiple = false });
+        var picked = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Loc.T("Chọn nơi lưu gói sao lưu (USB hoặc ổ cứng ngoài)"), AllowMultiple = false });
         string? path = picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
         if (path != null) PickRoot(path);
     }
@@ -293,14 +315,14 @@ public partial class PasteView : UserControl
     {
         if (_bkBusy) return;
         RestoreBox.IsVisible = false;
-        if (_root == null) { SetBk("Chưa chọn nơi lưu. Cắm USB rồi bấm \"Quét lại\", hoặc bấm \"Chọn thư mục khác\"."); return; }
+        if (_root == null) { SetBk(Loc.T("Chưa chọn nơi lưu. Cắm USB rồi bấm \"Quét lại\", hoặc bấm \"Chọn thư mục khác\".")); return; }
         string root = _root;
         SetBkBusy(true);
-        SetBk("Đang sao lưu, đừng rút USB...");
+        SetBk(Loc.T("Đang sao lưu, đừng rút USB..."));
         try
         {
             bool withFiles = WithFilesBox.IsChecked == true;
-            var progress = new Progress<(int Done, int Total)>(p => { if (_bkBusy && p.Done < p.Total) SetBk($"Đang sao lưu {p.Done}/{p.Total}, đừng rút USB..."); });
+            var progress = new Progress<(int Done, int Total)>(p => { if (_bkBusy && p.Done < p.Total) SetBk(Loc.TF("Đang sao lưu {0}/{1}, đừng rút USB...", p.Done, p.Total)); });
             string zip = await Task.Run(() => LibraryBackup.CreateNow(root, withFiles, progress));
             var st = ThemeService.Settings;
             st.LastBackup = DateTime.UtcNow.ToString("o");
@@ -308,14 +330,14 @@ public partial class PasteView : UserControl
             SettingsStore.Save(st);
             long kb = Math.Max(1, new FileInfo(zip).Length / 1024);
             int songs = await Task.Run(() => LibraryDb.Instance.Count());
-            SetBk($"Đã sao lưu {songs} bài ({kb} KB).\nFile: {zip}\nBấm \"Safely Remove\" (Rút USB an toàn) trước khi rút USB ra.");
-            MainWindow.Current?.Toast("Đã sao lưu thư viện");
+            SetBk(Loc.TF("Đã sao lưu {0} bài ({1} KB).\nFile: {2}\nBấm \"Safely Remove\" (Rút USB an toàn) trước khi rút USB ra.", songs, kb, zip));
+            MainWindow.Current?.Toast(Loc.T("Đã sao lưu thư viện"));
         }
         catch (Exception ex)
         {
             Logger.Error("Sao lưu thư viện lỗi", ex);
-            SetBk("Không sao lưu được: " + LibraryBackup.FriendlyError(ex));
-            MainWindow.Current?.Toast("Không sao lưu được");
+            SetBk(Loc.T("Không sao lưu được: ") + LibraryBackup.FriendlyError(ex));
+            MainWindow.Current?.Toast(Loc.T("Không sao lưu được"));
         }
         finally
         {
@@ -346,32 +368,32 @@ public partial class PasteView : UserControl
             }
             var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Chọn gói sao lưu SMass (.zip)",
+                Title = Loc.T("Chọn gói sao lưu SMass (.zip)"),
                 AllowMultiple = false,
                 SuggestedStartLocation = start,
-                FileTypeFilter = new[] { new FilePickerFileType("Gói sao lưu SMass") { Patterns = new[] { "*.zip" } } },
+                FileTypeFilter = new[] { new FilePickerFileType(Loc.T("Gói sao lưu SMass")) { Patterns = new[] { "*.zip" } } },
             });
             string? path = picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
             if (path == null) return;
-            SetBk("Đang kiểm tra gói sao lưu...");
+            SetBk(Loc.T("Đang kiểm tra gói sao lưu..."));
             var info = await Task.Run(() => LibraryBackup.InspectFile(path));
             if (!info.Ok)
             {
-                SetBk("Không dùng được gói này:\n" + string.Join("\n", info.Problems.Select(p => "• " + p)));
+                SetBk(Loc.T("Không dùng được gói này:\n") + string.Join("\n", info.Problems.Select(p => "• " + p)));
                 return;
             }
             _restoreInfo = info;
             SetBk("");
             RestoreSummary.Text = LibraryBackup.Describe(info);
-            RestoreWarn.Text = "Khôi phục sẽ THAY toàn bộ thư viện, cài đặt và thứ tự lễ hiện có trên máy này bằng nội dung của gói. " +
-                               "Dữ liệu hiện tại không bị mất: app giữ lại 3 bản gần nhất trong thư mục before-restore (cạnh file library.db). " +
-                               "Sau khi bấm, app tự đóng và mở lại. Đừng khôi phục khi đang chiếu lễ.";
+            RestoreWarn.Text = Loc.T("Khôi phục sẽ THAY toàn bộ thư viện, cài đặt và thứ tự lễ hiện có trên máy này bằng nội dung của gói. ") +
+                               Loc.T("Dữ liệu hiện tại không bị mất: app giữ lại 3 bản gần nhất trong thư mục before-restore (cạnh file library.db). ") +
+                               Loc.T("Sau khi bấm, app tự đóng và mở lại. Đừng khôi phục khi đang chiếu lễ.");
             RestoreBox.IsVisible = true;
         }
         catch (Exception ex)
         {
             Logger.Error("Chọn gói khôi phục lỗi", ex);
-            SetBk("Không đọc được gói: " + LibraryBackup.FriendlyError(ex));
+            SetBk(Loc.T("Không đọc được gói: ") + LibraryBackup.FriendlyError(ex));
         }
         finally { SetBkBusy(false); }
     }
@@ -389,17 +411,17 @@ public partial class PasteView : UserControl
         SetBkBusy(true);
         try
         {
-            if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, "khôi phục và thay toàn bộ thư viện")) return;
+            if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, Loc.T("khôi phục và thay toàn bộ thư viện"))) return;
             await Task.Run(() => LibraryBackup.StageFile(info.ZipPath));
             RestoreBox.IsVisible = false;
             _restoreInfo = null;
             if (!Relaunch())
-                SetBk("Đã chuẩn bị khôi phục. Hãy đóng SMass rồi mở lại: thư viện từ gói sẽ vào chỗ ngay khi mở.");
+                SetBk(Loc.T("Đã chuẩn bị khôi phục. Hãy đóng SMass rồi mở lại: thư viện từ gói sẽ vào chỗ ngay khi mở."));
         }
         catch (Exception ex)
         {
             Logger.Error("Chuẩn bị khôi phục lỗi", ex);
-            SetBk("Không khôi phục được: " + LibraryBackup.FriendlyError(ex));
+            SetBk(Loc.T("Không khôi phục được: ") + LibraryBackup.FriendlyError(ex));
         }
         finally { SetBkBusy(false); }
     }

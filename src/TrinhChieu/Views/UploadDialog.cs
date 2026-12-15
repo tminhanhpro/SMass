@@ -10,7 +10,7 @@ public sealed class UploadDialog : Window
 {
     public UploadDialog()
     {
-        Title = "Đăng lên thư viện chung";
+        Title = Loc.T("Đăng lên thư viện chung");
         Width = 520;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -19,9 +19,9 @@ public sealed class UploadDialog : Window
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         panel.Children.Add(status);
         var c = LibrarySync.Load();
-        if (c.Code.Length == 0) { status.Text = "Chưa đăng ký: bấm \"Đồng bộ tất cả\" để đăng ký trước."; return; }
-        var find = new TextBox { Watermark = "Lọc theo tên file" };
-        var go = new Button { Content = "Đăng bài đã chọn" };
+        if (c.Code.Length == 0) { status.Text = Loc.T("Chưa đăng ký: bấm \"Đồng bộ tất cả\" để đăng ký trước."); return; }
+        var find = new TextBox { Watermark = Loc.T("Lọc theo tên file") };
+        var go = new Button { Content = Loc.T("Đăng bài đã chọn") };
         var boxes = LibraryDb.Instance.FileList()
             .Where(f => f.Path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase) && File.Exists(f.Path))
             .Select(f => new CheckBox { Content = Path.GetFileNameWithoutExtension(f.Path), Tag = f.Path }).ToList();
@@ -39,13 +39,13 @@ public sealed class UploadDialog : Window
                 var remote = await LibrarySync.ListAsync(c);
                 foreach (var b in boxes.Where(b => b.IsChecked == true).ToList())
                 {
-                    status.Text = $"Đang đăng: {b.Content}";
+                    status.Text = Loc.TF("Đang đăng: {0}", b.Content);
                     lines.Add($"{b.Content}: {await LibrarySync.UploadAsync(c, (string)b.Tag!, remote)}");
                     b.IsChecked = false;
                 }
-                status.Text = lines.Count == 0 ? "Chưa chọn bài nào" : string.Join("\n", lines);
+                status.Text = lines.Count == 0 ? Loc.T("Chưa chọn bài nào") : string.Join("\n", lines);
             }
-            catch (Exception ex) { Logger.Error("Đăng bài lỗi", ex); status.Text = string.Join("\n", lines) + "\nDừng: " + ex.Message; }
+            catch (Exception ex) { Logger.Error("Đăng bài lỗi", ex); status.Text = string.Join("\n", lines) + Loc.T("\nDừng: ") + ex.Message; }
             finally { go.IsEnabled = true; }
         };
         panel.Children.Add(find);

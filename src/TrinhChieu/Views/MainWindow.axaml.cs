@@ -20,6 +20,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Current = this;
         ThemeService.Changed += ApplyFont;
+        Loc.Changed += OnLangChanged;
         ApplyFont();
         Navigate("show");
         if (Program.StartupNotice is { } notice)   // 3.9: vừa khôi phục thư viện ở lần mở này
@@ -39,7 +40,7 @@ public partial class MainWindow : Window
             st = SettingsStore.Load();   // người dùng có thể đã đổi cài đặt trong lúc chờ mạng
             if (r.Kind != UpdateCheck.Kind.Error) { st.LastUpdateCheck = DateTime.UtcNow.ToString("o"); SettingsStore.Save(st); }
             if (UpdateCheck.ShouldNotify(r, st.SkippedVersion, ServiceState.Active))
-                Toast($"Có bản mới {r.Release!.Tag} (đang dùng {UpdateCheck.Current}). Xem ở Cài đặt > Giới thiệu > Kiểm tra bản mới. App không tự cài, hãy cài ngoài giờ lễ.", 14);
+                Toast(Loc.TF("Có bản mới {0} (đang dùng {1}). Xem ở Cài đặt > Giới thiệu > Kiểm tra bản mới. App không tự cài, hãy cài ngoài giờ lễ.", r.Release!.Tag, UpdateCheck.Current), 14);
         }
         catch (Exception ex) { Logger.Error("Tự kiểm tra bản mới lỗi", ex); }
     }
@@ -67,12 +68,19 @@ public partial class MainWindow : Window
                 if (r.Ok) ok++;
                 if (!r.Ok || r.SavedAs != null) notes.Add(r.Message);
             }
-            Toast(notes.Count == 0 ? $"Đã khôi phục {ok} file" : string.Join("  ", notes), notes.Count == 0 ? 6 : 15);
+            Toast(notes.Count == 0 ? Loc.TF("Đã khôi phục {0} file", ok) : string.Join("  ", notes), notes.Count == 0 ? 6 : 15);
         }
         catch (Exception ex) { Logger.Error("Hỏi khôi phục bản sửa dở lỗi", ex); }
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+
+    /// <summary>Đổi ngôn ngữ: dịch cả các màn đang ẩn (Thư viện, Cài đặt...) để vào màn nào cũng đúng ngôn ngữ.</summary>
+    void OnLangChanged()
+    {
+        Loc.Apply(this);
+        Loc.Apply(_show); Loc.Apply(_lib); Loc.Apply(_settings); Loc.Apply(_paste);
+    }
 
     void ApplyFont() => FontSize = 14 * ThemeService.Scale;
 
@@ -85,7 +93,7 @@ public partial class MainWindow : Window
         if (ShowView.MassOn && e.CloseReason != WindowCloseReason.OSShutdown)
         {
             e.Cancel = true;
-            Toast("Đang Lễ: không thoát được. Tắt nút \"Đang Lễ\" trước", 6);
+            Toast("Đang Lễ: không thoát được. Tắt nút \"Đang Lễ\" trước", 6);   // Toast() tự dịch
             return;
         }
         if (_exitConfirmed || e.IsProgrammatic || e.CloseReason != WindowCloseReason.WindowClosing) return;
@@ -121,6 +129,7 @@ public partial class MainWindow : Window
         }
         if (page == "set") { _ = OpenSettingsAsync(); return; }   // 3.11: Cài đặt có thể hỏi PIN
         Host.Content = page switch { "lib" => _lib, "paste" => _paste, _ => _show };
+        Loc.Apply(Host.Content as Control);   // màn vừa mở được dịch theo ngôn ngữ đang chọn
         if (page == "show") _show.RefreshOrderBar();   // 12.14c
         if (page == "lib") GuideDialog.Mark(GuideDialog.StepLibrary);
     }
@@ -133,7 +142,7 @@ public partial class MainWindow : Window
         _askingPin = true;
         try
         {
-            if (!await PinDialog.AllowAsync(this, "mở Cài đặt")) return;
+            if (!await PinDialog.AllowAsync(this, Loc.T("mở Cài đặt"))) return;
             _settings.Refresh();
             Host.Content = _settings;
         }
@@ -206,7 +215,7 @@ public partial class MainWindow : Window
 
     public void Toast(string msg, double seconds = 2.8)
     {
-        ToastText.Text = msg;
+        ToastText.Text = Loc.T(msg);
         ToastBox.IsVisible = true;
         _toastTimer?.Stop();
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };

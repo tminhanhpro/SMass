@@ -14,11 +14,11 @@ public sealed class CustomDaysDialog : Window
 {
     sealed class Row
     {
-        public TextBox Day = new() { Width = 56, Watermark = "Ngày", MaxLength = 2 };
-        public TextBox Month = new() { Width = 56, Watermark = "Tháng", MaxLength = 2 };
-        public TextBox Name = new() { MinWidth = 220, Watermark = "Tên lễ, ví dụ Lễ bổn mạng giáo xứ" };
-        public ComboBox Rank = new() { ItemsSource = LiturgyDay.CustomRanks, MinWidth = 120 };
-        public ComboBox Color = new() { ItemsSource = LiturgyDay.CustomColors, MinWidth = 90 };
+        public TextBox Day = new() { Width = 56, Watermark = Loc.T("Ngày"), MaxLength = 2 };
+        public TextBox Month = new() { Width = 56, Watermark = Loc.T("Tháng"), MaxLength = 2 };
+        public TextBox Name = new() { MinWidth = 220, Watermark = Loc.T("Tên lễ, ví dụ Lễ bổn mạng giáo xứ") };
+        public ComboBox Rank = new() { ItemsSource = LiturgyDay.CustomRanks, ItemTemplate = Loc.Items, MinWidth = 120 };
+        public ComboBox Color = new() { ItemsSource = LiturgyDay.CustomColors, ItemTemplate = Loc.Items, MinWidth = 90 };
         public Control Panel = null!;
     }
 
@@ -31,7 +31,7 @@ public sealed class CustomDaysDialog : Window
 
     public CustomDaysDialog()
     {
-        Title = "Lễ riêng của giáo xứ";
+        Title = Loc.T("Lễ riêng của giáo xứ");
         Width = 760; Height = 520; MinWidth = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
@@ -39,14 +39,14 @@ public sealed class CustomDaysDialog : Window
 
         var intro = new TextBlock
         {
-            Text = "Lễ riêng lặp lại mỗi năm vào cùng ngày tháng (ví dụ lễ bổn mạng). Chủ dự án nhập theo lịch chính thức của giáo phận.",
+            Text = Loc.T("Lễ riêng lặp lại mỗi năm vào cùng ngày tháng (ví dụ lễ bổn mạng). Chủ dự án nhập theo lịch chính thức của giáo phận."),
             TextWrapping = TextWrapping.Wrap, Opacity = 0.8,
         };
-        var add = new Button { Content = "+ Thêm lễ", MinHeight = 40 };
+        var add = new Button { Content = Loc.T("+ Thêm lễ"), MinHeight = 40 };
         add.Click += (_, _) => { AddRow(new CustomDayEntry { Month = DateTime.Today.Month, Day = DateTime.Today.Day }); };
-        var save = new Button { Content = "Lưu", MinHeight = 40, MinWidth = 90 };
+        var save = new Button { Content = Loc.T("Lưu"), MinHeight = 40, MinWidth = 90 };
         save.Click += (_, _) => Save();
-        var cancel = new Button { Content = "Huỷ", MinHeight = 40, MinWidth = 90 };
+        var cancel = new Button { Content = Loc.T("Huỷ"), MinHeight = 40, MinWidth = 90 };
         cancel.Click += (_, _) => Close();
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
@@ -79,14 +79,14 @@ public sealed class CustomDaysDialog : Window
         r.Name.Text = c.Name;
         r.Rank.SelectedItem = LiturgyDay.CustomRanks.Contains(c.Rank) ? c.Rank : LiturgyDay.CustomRanks[1];
         r.Color.SelectedItem = LiturgyDay.CustomColors.Contains(c.Color) ? c.Color : LiturgyDay.CustomColors[0];
-        Avalonia.Automation.AutomationProperties.SetName(r.Day, "Ngày của lễ riêng");
-        Avalonia.Automation.AutomationProperties.SetName(r.Month, "Tháng của lễ riêng");
-        Avalonia.Automation.AutomationProperties.SetName(r.Name, "Tên lễ riêng");
-        Avalonia.Automation.AutomationProperties.SetName(r.Rank, "Bậc lễ");
-        Avalonia.Automation.AutomationProperties.SetName(r.Color, "Màu áo lễ");
+        Avalonia.Automation.AutomationProperties.SetName(r.Day, Loc.T("Ngày của lễ riêng"));
+        Avalonia.Automation.AutomationProperties.SetName(r.Month, Loc.T("Tháng của lễ riêng"));
+        Avalonia.Automation.AutomationProperties.SetName(r.Name, Loc.T("Tên lễ riêng"));
+        Avalonia.Automation.AutomationProperties.SetName(r.Rank, Loc.T("Bậc lễ"));
+        Avalonia.Automation.AutomationProperties.SetName(r.Color, Loc.T("Màu áo lễ"));
 
-        var del = new Button { Content = "Xoá", MinHeight = 40 };
-        ToolTip.SetTip(del, "Xoá lễ này khỏi danh sách (chỉ có hiệu lực sau khi bấm Lưu)");
+        var del = new Button { Content = Loc.T("Xoá"), MinHeight = 40 };
+        ToolTip.SetTip(del, Loc.T("Xoá lễ này khỏi danh sách (chỉ có hiệu lực sau khi bấm Lưu)"));
         del.Click += (_, _) => { _rows.Remove(r); _list.Children.Remove(r.Panel); };
 
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -105,18 +105,18 @@ public sealed class CustomDaysDialog : Window
         {
             n++;
             if (!int.TryParse(r.Day.Text?.Trim(), out int d) || !int.TryParse(r.Month.Text?.Trim(), out int m))
-            { _msg.Text = $"Dòng {n}: ngày và tháng phải là số."; return; }
+            { _msg.Text = Loc.TF("Dòng {0}: ngày và tháng phải là số.", n); return; }
             var e = new CustomDayEntry
             {
                 Day = d, Month = m, Name = (r.Name.Text ?? "").Trim(),
                 Rank = r.Rank.SelectedItem as string ?? "", Color = r.Color.SelectedItem as string ?? "",
             };
             string? err = LiturgyDay.ValidateCustom(new LiturgyDay.Custom(e.Month, e.Day, e.Name, e.Rank, e.Color));
-            if (err != null) { _msg.Text = $"Dòng {n}: {err}"; return; }
-            if (res.Any(x => x.Month == e.Month && x.Day == e.Day)) { _msg.Text = $"Dòng {n}: ngày {e.Day}/{e.Month} đã có lễ riêng khác."; return; }
+            if (err != null) { _msg.Text = Loc.TF("Dòng {0}: {1}", n, err); return; }
+            if (res.Any(x => x.Month == e.Month && x.Day == e.Day)) { _msg.Text = Loc.TF("Dòng {0}: ngày {1}/{2} đã có lễ riêng khác.", n, e.Day, e.Month); return; }
             res.Add(e);
         }
         try { ThemeService.SetCustomDays(res); _saved = true; Close(); }
-        catch (Exception ex) { Logger.Error("Lưu lễ riêng của giáo xứ lỗi", ex); _msg.Text = "Không lưu được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Lưu lễ riêng của giáo xứ lỗi", ex); _msg.Text = Loc.T("Không lưu được: ") + ex.Message; }
     }
 }

@@ -178,9 +178,9 @@ public sealed class LibraryDb
     /// Chỉ nhận đúng 5 phần chuẩn; phần có cả tham chiếu lẫn chữ đều trống thì bỏ. Danh sách rỗng thì xoá bản tải về của ngày đó.</summary>
     public void SaveFetchedDay(DateOnly day, IReadOnlyList<Reading> parts, string source, DateTime fetchedUtc)
     {
-        if (string.IsNullOrWhiteSpace(source)) throw new ArgumentException("Thiếu tên nguồn bài đọc.");
+        if (string.IsNullOrWhiteSpace(source)) throw new ArgumentException(Loc.T("Thiếu tên nguồn bài đọc."));
         foreach (var r in parts)
-            if (!ReadingStore.Parts.Contains(r.Part)) throw new ArgumentException("Phần bài đọc không hợp lệ: " + r.Part);
+            if (!ReadingStore.Parts.Contains(r.Part)) throw new ArgumentException(Loc.T("Phần bài đọc không hợp lệ: ") + r.Part);
         string d = day.ToString("yyyy-MM-dd");
         using var c = Open();
         using var tx = c.BeginTransaction();
@@ -255,7 +255,7 @@ public sealed class LibraryDb
             string res = Convert.ToString(Cmd(c, "PRAGMA integrity_check").ExecuteScalar()) ?? "";
             int ver = Convert.ToInt32(Cmd(c, "PRAGMA user_version").ExecuteScalar());
             int songs = ver >= 1 ? Convert.ToInt32(Cmd(c, "SELECT COUNT(*) FROM songs").ExecuteScalar()) : 0;
-            return new DbCheck(res == "ok" && ver >= 1, ver, songs, res == "ok" ? (ver >= 1 ? "" : "file rỗng hoặc không phải thư viện SMass") : res);
+            return new DbCheck(res == "ok" && ver >= 1, ver, songs, res == "ok" ? (ver >= 1 ? "" : Loc.T("file rỗng hoặc không phải thư viện SMass")) : res);
         }
         catch (Exception ex) { return new DbCheck(false, 0, 0, ex.Message); }
     }
@@ -278,7 +278,7 @@ public sealed class LibraryDb
     public long AddSong(string title, bool favorite = false)
     {
         title = (title ?? "").Trim();
-        if (title.Length == 0) throw new ArgumentException("Tên bài không được để trống");
+        if (title.Length == 0) throw new ArgumentException(Loc.T("Tên bài không được để trống"));
         using var c = Open();
         return Convert.ToInt64(Cmd(c,
             "INSERT INTO songs(title, title_plain, favorite, created) VALUES($t, $p, $f, $c); SELECT last_insert_rowid()", null,
@@ -288,7 +288,7 @@ public sealed class LibraryDb
     public void Rename(long songId, string title)
     {
         title = (title ?? "").Trim();
-        if (title.Length == 0) throw new ArgumentException("Tên bài không được để trống");
+        if (title.Length == 0) throw new ArgumentException(Loc.T("Tên bài không được để trống"));
         using var c = Open();
         Cmd(c, "UPDATE songs SET title=$t, title_plain=$p WHERE id=$id", null, ("$t", title), ("$p", TextUtil.Plain(title)), ("$id", songId)).ExecuteNonQuery();
     }
@@ -309,7 +309,7 @@ public sealed class LibraryDb
     /// <summary>Gắn file vào bài. Đường dẫn trùng một file đã có (không phân biệt hoa thường) thì báo lỗi InvalidOperationException; dùng FindSongByPath trước để hỏi người dùng (3.4).</summary>
     public long AddFile(long songId, string path)
     {
-        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Đường dẫn file trống");
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException(Loc.T("Đường dẫn file trống"));
         string full = Path.GetFullPath(path);
         long size = 0; string? mod = null;
         try { var fi = new FileInfo(full); if (fi.Exists) { size = fi.Length; mod = fi.LastWriteTimeUtc.ToString("o"); } } catch { /* file không đọc được thông tin thì bỏ qua */ }
@@ -322,7 +322,7 @@ public sealed class LibraryDb
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == 19)   // SQLITE_CONSTRAINT: trùng đường dẫn hoặc bài không tồn tại
         {
-            throw new InvalidOperationException("File này đã có trong thư viện hoặc bài không tồn tại: " + full, ex);
+            throw new InvalidOperationException(Loc.T("File này đã có trong thư viện hoặc bài không tồn tại: ") + full, ex);
         }
     }
 
@@ -342,7 +342,7 @@ public sealed class LibraryDb
     {
         var list = values.Select(v => v.Trim()).Where(v => v.Length > 0).Distinct().ToList();
         foreach (var v in list)
-            if (!allowed.Contains(v)) throw new ArgumentException($"Không có {what} \"{v}\" trong danh sách");
+            if (!allowed.Contains(v)) throw new ArgumentException(Loc.TF("Không có {0} \"{1}\" trong danh sách", Loc.T(what), v));
         return list;
     }
 
@@ -730,11 +730,11 @@ public sealed class LibraryDb
     /// <summary>Dòng chữ cho mục Giới thiệu: số bài hiện có, hoặc báo lỗi (không bao giờ ném lỗi ra ngoài).</summary>
     public static string Describe()
     {
-        try { return $"Thư viện: {Instance.Count()} bài ({Instance.FilePath})"; }
+        try { return Loc.TF("Thư viện: {0} bài ({1})", Instance.Count(), Instance.FilePath); }
         catch (Exception ex)
         {
             Logger.Error("Không mở được cơ sở dữ liệu thư viện", ex);
-            return "Thư viện: chưa mở được cơ sở dữ liệu (xem nhật ký lỗi)";
+            return Loc.T("Thư viện: chưa mở được cơ sở dữ liệu (xem nhật ký lỗi)");
         }
     }
 

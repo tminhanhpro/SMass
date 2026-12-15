@@ -10,12 +10,12 @@ namespace TrinhChieu.Views;
 /// <summary>12.5b: hộp "Nhập lễ": tìm bài, tích từng slide, lặp ĐK, đưa bản riêng vào phần lễ. Dựng bằng code.</summary>
 public sealed class PickDialog : Window
 {
-    readonly TextBox _search = new() { Watermark = "Tìm theo tên bài hoặc lời" };
+    readonly TextBox _search = new() { Watermark = Loc.T("Tìm theo tên bài hoặc lời") };
     readonly CheckBox _samePart = new();
     readonly ListBox _songs = new();
     readonly StackPanel _slides = new() { Spacing = 4 };
-    readonly CheckBox _repeat = new() { Content = "Lặp ĐK sau mỗi câu" };
-    readonly CheckBox _copy = new() { Content = "Tạo bản riêng cho lễ này (để sửa mà không đổi thư viện)" };
+    readonly CheckBox _repeat = new() { Content = Loc.T("Lặp ĐK sau mỗi câu") };
+    readonly CheckBox _copy = new() { Content = Loc.T("Tạo bản riêng cho lễ này (để sửa mà không đổi thư viện)") };
     readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap };
     readonly List<CheckBox> _ticks = new();
     readonly string _part;
@@ -26,14 +26,14 @@ public sealed class PickDialog : Window
     PickDialog(OrderSlot slot)
     {
         _part = slot.Part;
-        Title = "Nhập lễ · " + slot.Part;
+        Title = Loc.T("Nhập lễ · ") + Loc.T(slot.Part);
         Width = 900;
         Height = 640;
         MinWidth = 680;
         MinHeight = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _samePart.Content = $"Chỉ bài thuộc phần \"{_part}\"";
+        _samePart.Content = Loc.TF("Chỉ bài thuộc phần \"{0}\"", _part);
         _samePart.IsVisible = SampleData.Parts.Contains(_part);
         _samePart.IsChecked = _samePart.IsVisible;
 
@@ -55,9 +55,9 @@ public sealed class PickDialog : Window
         body.Children.Add(right);
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
-        bar.Children.Add(Chip("Xoá khỏi thư viện", RemoveSong));   // 12.5c
-        bar.Children.Add(Chip("Huỷ", () => Close(null)));
-        bar.Children.Add(Chip("Thêm vào lễ", Accept, true));
+        bar.Children.Add(Chip(Loc.T("Xoá khỏi thư viện"), RemoveSong));   // 12.5c
+        bar.Children.Add(Chip(Loc.T("Huỷ"), () => Close(null)));
+        bar.Children.Add(Chip(Loc.T("Thêm vào lễ"), Accept, true));
 
         var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(16) };
         Place(root, body, 0);
@@ -94,7 +94,7 @@ public sealed class PickDialog : Window
     void Guard(Action a)
     {
         try { a(); }
-        catch (Exception ex) { Logger.Error("Hộp Nhập lễ lỗi", ex); _note.Text = "Không làm được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Hộp Nhập lễ lỗi", ex); _note.Text = Loc.T("Không làm được: ") + ex.Message; }
     }
 
     /// <summary>12.5c: bỏ bài đang chọn khỏi thư viện (hỏi mã PIN nếu đã đặt). Không xoá file .pptx trên máy; lễ đã soạn không đổi.</summary>
@@ -102,17 +102,17 @@ public sealed class PickDialog : Window
     {
         try
         {
-            if (_song is not { } song) { _note.Text = "Hãy chọn bài cần xoá khỏi thư viện."; return; }
-            if (!await PinDialog.AllowAsync(this, $"xoá bài \"{song.Title}\" khỏi thư viện")) return;
+            if (_song is not { } song) { _note.Text = Loc.T("Hãy chọn bài cần xoá khỏi thư viện."); return; }
+            if (!await PinDialog.AllowAsync(this, Loc.TF("xoá bài \"{0}\" khỏi thư viện", song.Title))) return;
             LibraryDb.Instance.DeleteSong(song.Id);
             _song = null;
             _slides.Children.Clear();
             _deck = new();
             _ticks.Clear();
             FillSongs();
-            _note.Text = "Đã xoá bài khỏi thư viện. File PowerPoint trên máy và lễ đã soạn không đổi.";
+            _note.Text = Loc.T("Đã xoá bài khỏi thư viện. File PowerPoint trên máy và lễ đã soạn không đổi.");
         }
-        catch (Exception ex) { Logger.Error("Không xoá được bài khỏi thư viện", ex); _note.Text = "Không xoá được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Không xoá được bài khỏi thư viện", ex); _note.Text = Loc.T("Không xoá được: ") + ex.Message; }
     }
 
     void FillSongs()
@@ -123,7 +123,7 @@ public sealed class PickDialog : Window
         if (_samePart.IsChecked == true) rows = rows.Where(s => s.Parts.Contains(_part));
         _songs.ItemsSource = rows.Take(300).Select(s => new ListBoxItem
         {
-            Content = s.SungDates.Length > 0 ? $"{s.Title}  · đã hát {s.SungDates.Length} lần" : s.Title,
+            Content = s.SungDates.Length > 0 ? Loc.TF("{0}  · đã hát {1} lần", s.Title, s.SungDates.Length) : s.Title,
             Tag = s,
         }).ToList();
     }
@@ -135,10 +135,10 @@ public sealed class PickDialog : Window
         _ticks.Clear();
         _slides.Children.Clear();
         _file = song.Files.Select(f => f.Path).FirstOrDefault(File.Exists) ?? "";
-        if (_file.Length == 0) { _note.Text = "File của bài này không còn trên máy."; return; }
+        if (_file.Length == 0) { _note.Text = Loc.T("File của bài này không còn trên máy."); return; }
         if (!DeckKind.IsOpenXml(_file))
         {
-            _note.Text = "File .ppt cũ không chọn từng câu được; sẽ đưa cả bài vào lễ.";
+            _note.Text = Loc.T("File .ppt cũ không chọn từng câu được; sẽ đưa cả bài vào lễ.");
             return;
         }
         _deck = DeckPick.Read(_file);
@@ -146,7 +146,7 @@ public sealed class PickDialog : Window
         _deck = _deck.Select(s => marked.TryGetValue(s.Id, out bool r) ? s with { Refrain = r } : s).ToList();
         foreach (var s in _deck)
         {
-            var text = new TextBlock { Text = s.Text.Length > 0 ? s.Text : "(slide không có chữ)", TextWrapping = TextWrapping.Wrap, MaxWidth = 500 };
+            var text = new TextBlock { Text = s.Text.Length > 0 ? s.Text : Loc.T("(slide không có chữ)"), TextWrapping = TextWrapping.Wrap, MaxWidth = 500 };
             if (s.Refrain) { text.Foreground = Brushes.Goldenrod; text.FontWeight = FontWeight.Bold; }
             var tick = new CheckBox { Content = text, IsChecked = true };
             tick.IsCheckedChanged += (_, _) => Guard(Count);
@@ -160,17 +160,17 @@ public sealed class PickDialog : Window
 
     void Count()
     {
-        if (_deck.Count > 0) _note.Text = $"Sẽ thêm {Order().Count} trang" + (_deck.Any(s => s.Refrain) ? "" : " (bài không có slide ĐK)");
+        if (_deck.Count > 0) _note.Text = Loc.TF("Sẽ thêm {0} trang", Order().Count) + (_deck.Any(s => s.Refrain) ? "" : Loc.T(" (bài không có slide ĐK)"));
     }
 
     void Accept() => Guard(() =>
     {
-        if (_song is not { } song || _file.Length == 0) { _note.Text = "Hãy chọn một bài còn file."; return; }
+        if (_song is not { } song || _file.Length == 0) { _note.Text = Loc.T("Hãy chọn một bài còn file."); return; }
         string path = _file;
         if (_deck.Count > 0)
         {
             var order = Order();
-            if (order.Count == 0) { _note.Text = "Hãy tích ít nhất một slide."; return; }
+            if (order.Count == 0) { _note.Text = Loc.T("Hãy tích ít nhất một slide."); return; }
             if (_copy.IsChecked == true || !order.SequenceEqual(_deck.Select(s => s.Index)))
             {
                 Directory.CreateDirectory(OrderStore.Instance.TextDir);

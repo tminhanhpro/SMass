@@ -26,7 +26,7 @@ public partial class ShowView
     static void SetBtn(Button b, bool ok, string tip, string why)
     {
         b.Opacity = ok ? 1 : 0.45;
-        string t = ok ? tip : why;
+        string t = Loc.T(ok ? tip : why);
         ToolTip.SetTip(b, t);
         AutomationProperties.SetName(b, t);
     }

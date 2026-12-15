@@ -32,8 +32,8 @@ public static class ServicePackage
     public static string SizeAdvice(long bytes)
     {
         long mb = bytes / 1024 / 1024;
-        if (bytes > Fat32Bytes) return $"Gói lễ khoảng {mb} MB, gần hoặc quá 4 GB: USB định dạng FAT32 sẽ không chứa nổi. Hãy bỏ bớt hoặc nén video, hoặc dùng USB định dạng exFAT/NTFS.";
-        if (bytes > BigBytes) return $"Gói lễ khoảng {mb} MB (thường do video): xuất và chép ra USB sẽ lâu. Nén video nhỏ lại nếu được.";
+        if (bytes > Fat32Bytes) return Loc.TF("Gói lễ khoảng {0} MB, gần hoặc quá 4 GB: USB định dạng FAT32 sẽ không chứa nổi. Hãy bỏ bớt hoặc nén video, hoặc dùng USB định dạng exFAT/NTFS.", mb);
+        if (bytes > BigBytes) return Loc.TF("Gói lễ khoảng {0} MB (thường do video): xuất và chép ra USB sẽ lâu. Nén video nhỏ lại nếu được.", mb);
         return "";
     }
 
@@ -76,11 +76,11 @@ public static class ServicePackage
 
     public static Manifest Read(ZipArchive zip)
     {
-        var e = zip.GetEntry("goi.json") ?? throw new InvalidDataException("Đây không phải gói lễ");
+        var e = zip.GetEntry("goi.json") ?? throw new InvalidDataException(Loc.T("Đây không phải gói lễ"));
         using var r = new StreamReader(e.Open());
         var m = JsonSerializer.Deserialize<Manifest>(r.ReadToEnd());
-        if (m?.Order?.Slots == null || m.Files == null) throw new InvalidDataException("Gói lễ bị hỏng");
-        if (m.Version > 1) throw new InvalidDataException("Gói từ bản app mới hơn");
+        if (m?.Order?.Slots == null || m.Files == null) throw new InvalidDataException(Loc.T("Gói lễ bị hỏng"));
+        if (m.Version > 1) throw new InvalidDataException(Loc.T("Gói từ bản app mới hơn"));
         return m;
     }
 

@@ -21,7 +21,8 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         var v = typeof(App).Assembly.GetName().Version;
-        VersionText.Text = $"SMass · Trình chiếu nhà thờ · phiên bản {v?.Major}.{v?.Minor}.{v?.Build}";
+        _ver = v;
+        ShowVersion();
         PptText.Text = PowerPointService.Instance.Check().Summary;
         DbText.Text = LibraryDb.Describe();
         UpdAuto.IsChecked = SettingsStore.Load().AutoCheckUpdate;   // 10.2
@@ -31,6 +32,23 @@ public partial class SettingsView : UserControl
         ObsUrl.Text = ObsClient.Load().Url;
         RefreshFontState();
         Refresh();
+        Loc.Changed += OnLangChanged;
+    }
+
+    Version? _ver;
+
+    void ShowVersion() => VersionText.Text = Loc.TF("SMass · Trình chiếu nhà thờ · phiên bản {0}.{1}.{2}", _ver?.Major, _ver?.Minor, _ver?.Build);
+
+    /// <summary>14.4: đổi ngôn ngữ thì vẽ lại các nút, ô màu theme và dòng chữ do code gán.</summary>
+    void OnLangChanged()
+    {
+        try
+        {
+            ShowVersion();
+            RefreshFontState();
+            Refresh();
+        }
+        catch (Exception ex) { Logger.Error("Dịch màn Cài đặt lỗi", ex); }
     }
 
     UpdateCheck.Release? _updRelease;
@@ -39,7 +57,7 @@ public partial class SettingsView : UserControl
     async void OnCheckUpdate(object? s, RoutedEventArgs e)
     {
         UpdBtn.IsEnabled = false; UpdOpenBtn.IsVisible = false; UpdSkipBtn.IsVisible = false;
-        UpdText.Text = "Đang hỏi GitHub...";
+        UpdText.Text = Loc.T("Đang hỏi GitHub...");
         try
         {
             var r = await UpdateCheck.CheckAsync();
@@ -48,14 +66,14 @@ public partial class SettingsView : UserControl
             string msg = r.Message;
             if (r.Kind == UpdateCheck.Kind.Newer && r.Release != null)
             {
-                msg += r.Release.SetupUrl.Length > 0 ? " Trang tải có bộ cài SMass-Setup.exe (khuyên dùng)." : " Trang tải có file SMass.exe.";
-                msg += " App không tự cài: tải về và cài khi rảnh, không cài trong giờ lễ. Cài lên bản cũ không làm mất thư viện và lễ đã soạn.";
-                if (ServiceState.Active) msg += " ĐANG CHIẾU hoặc LIVESTREAM: để xong lễ hãy cài.";
+                msg += Loc.T(r.Release.SetupUrl.Length > 0 ? " Trang tải có bộ cài SMass-Setup.exe (khuyên dùng)." : " Trang tải có file SMass.exe.");
+                msg += Loc.T(" App không tự cài: tải về và cài khi rảnh, không cài trong giờ lễ. Cài lên bản cũ không làm mất thư viện và lễ đã soạn.");
+                if (ServiceState.Active) msg += Loc.T(" ĐANG CHIẾU hoặc LIVESTREAM: để xong lễ hãy cài.");
                 UpdOpenBtn.IsVisible = true; UpdSkipBtn.IsVisible = true;
             }
             UpdText.Text = msg;
         }
-        catch (Exception ex) { Logger.Error("Kiểm tra bản mới lỗi", ex); UpdText.Text = "Không kiểm tra được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Kiểm tra bản mới lỗi", ex); UpdText.Text = Loc.T("Không kiểm tra được: ") + ex.Message; }
         finally { UpdBtn.IsEnabled = true; }
     }
 
@@ -76,31 +94,31 @@ public partial class SettingsView : UserControl
     {
         try
         {
-            if (MainWindow.Current is { } w && !await PinDialog.AllowAsync(w, "đổi mã QR đóng góp")) return;
+            if (MainWindow.Current is { } w && !await PinDialog.AllowAsync(w, Loc.T("đổi mã QR đóng góp"))) return;
             if (TopLevel.GetTopLevel(this) is not { } top) return;
             var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Chọn ảnh mã QR đóng góp (ảnh chụp mã từ ứng dụng ngân hàng, nên cắt vuông sát mã)",
-                FileTypeFilter = new[] { new FilePickerFileType("Hình ảnh") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" } } }
+                Title = Loc.T("Chọn ảnh mã QR đóng góp (ảnh chụp mã từ ứng dụng ngân hàng, nên cắt vuông sát mã)"),
+                FileTypeFilter = new[] { new FilePickerFileType(Loc.T("Hình ảnh")) { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" } } }
             });
             if (picked.Count == 0) return;
             string hint = DonateQr.Set(picked[0].Path.LocalPath);
             RefreshDonate();
-            MainWindow.Current?.Toast("Đã đổi mã QR đóng góp. Hãy quét thử bằng điện thoại cho chắc." + (hint.Length > 0 ? " " + hint : ""), hint.Length > 0 ? 12 : 8);
+            MainWindow.Current?.Toast(Loc.T("Đã đổi mã QR đóng góp. Hãy quét thử bằng điện thoại cho chắc.") + (hint.Length > 0 ? " " + hint : ""), hint.Length > 0 ? 12 : 8);
         }
-        catch (Exception ex) { Logger.Error("Chọn ảnh QR đóng góp lỗi", ex); MainWindow.Current?.Toast("Không dùng được ảnh này: " + ex.Message, 10); }
+        catch (Exception ex) { Logger.Error("Chọn ảnh QR đóng góp lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không dùng được hình này: ") + ex.Message, 10); }
     }
 
     async void OnDonateClear(object? s, RoutedEventArgs e)
     {
         try
         {
-            if (MainWindow.Current is { } w && !await PinDialog.AllowAsync(w, "bỏ mã QR đóng góp")) return;
+            if (MainWindow.Current is { } w && !await PinDialog.AllowAsync(w, Loc.T("bỏ mã QR đóng góp"))) return;
             DonateQr.Remove();
             RefreshDonate();
-            MainWindow.Current?.Toast("Đã bỏ ảnh QR đóng góp.");
+            MainWindow.Current?.Toast(Loc.T("Đã bỏ ảnh QR đóng góp."));
         }
-        catch (Exception ex) { Logger.Error("Bỏ ảnh QR đóng góp lỗi", ex); MainWindow.Current?.Toast("Không bỏ được ảnh QR: " + ex.Message, 10); }
+        catch (Exception ex) { Logger.Error("Bỏ ảnh QR đóng góp lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không bỏ được ảnh QR: ") + ex.Message, 10); }
     }
 
     void OnDonateNoteLost(object? s, RoutedEventArgs e)
@@ -126,7 +144,7 @@ public partial class SettingsView : UserControl
     {
         if (_updRelease == null) return;
         if (!UpdateCheck.OpenPage(_updRelease.PageUrl))
-            MainWindow.Current?.Toast("Không mở được trình duyệt. Trang tải: " + _updRelease.PageUrl, 14);
+            MainWindow.Current?.Toast(Loc.T("Không mở được trình duyệt. Trang tải: ") + _updRelease.PageUrl, 14);
     }
 
     void OnSkipUpdate(object? s, RoutedEventArgs e)
@@ -134,13 +152,13 @@ public partial class SettingsView : UserControl
         if (_updRelease == null) return;
         var st = SettingsStore.Load(); st.SkippedVersion = _updRelease.Tag; SettingsStore.Save(st);
         UpdSkipBtn.IsVisible = false;
-        MainWindow.Current?.Toast($"Sẽ không nhắc bản {_updRelease.Tag} nữa. Bản mới hơn vẫn được nhắc.", 8);
+        MainWindow.Current?.Toast(Loc.TF("Sẽ không nhắc bản {0} nữa. Bản mới hơn vẫn được nhắc.", _updRelease.Tag), 8);
     }
 
     void OnUpdAutoChanged(object? s, RoutedEventArgs e)
     {
         var st = SettingsStore.Load(); st.AutoCheckUpdate = UpdAuto.IsChecked == true; SettingsStore.Save(st);
-        MainWindow.Current?.Toast(st.AutoCheckUpdate ? "Sẽ tự kiểm tra bản mới khi mở app (mỗi ngày một lần)" : "Đã tắt tự kiểm tra bản mới", 4);
+        MainWindow.Current?.Toast(Loc.T(st.AutoCheckUpdate ? "Sẽ tự kiểm tra bản mới khi mở app (mỗi ngày một lần)" : "Đã tắt tự kiểm tra bản mới"), 4);
     }
 
     /// <summary>10.4b: mở hướng dẫn một trang cho người chiếu bằng trình duyệt.</summary>
@@ -159,7 +177,7 @@ public partial class SettingsView : UserControl
             if (TopLevel.GetTopLevel(this) is not Window top) return;
             await BugReportDialog.ShowAsync(top);
         }
-        catch (Exception ex) { Logger.Error("Mở cửa sổ báo lỗi lỗi", ex); MainWindow.Current?.Toast("Không mở được cửa sổ báo lỗi: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở cửa sổ báo lỗi lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được cửa sổ báo lỗi: ") + ex.Message); }
         finally { BugBtn.IsEnabled = true; }
     }
 
@@ -168,8 +186,8 @@ public partial class SettingsView : UserControl
     {
         bool can = FontInstaller.Supported;
         bool on = can && FontInstaller.IsInstalled();
-        FontInstallState.Text = !can ? "Máy này không cài được font riêng cho người dùng (cần Windows 10 bản 1809 trở lên)."
-            : on ? "✔  Đã cài bộ font Be Vietnam Pro." : "Chưa cài. Bài PowerPoint dùng font Be Vietnam Pro sẽ bị PowerPoint đổi sang font khác.";
+        FontInstallState.Text = Loc.T(!can ? "Máy này không cài được font riêng cho người dùng (cần Windows 10 bản 1809 trở lên)."
+            : on ? "✔  Đã cài bộ font Be Vietnam Pro." : "Chưa cài. Bài PowerPoint dùng font Be Vietnam Pro sẽ bị PowerPoint đổi sang font khác.");
         FontInstallBtn.IsEnabled = can && !on;
         FontRemoveBtn.IsEnabled = can && on;
     }
@@ -195,7 +213,7 @@ public partial class SettingsView : UserControl
     {
         DbTestBtn.IsEnabled = false;
         DbTestResult.IsVisible = true;
-        DbTestResult.Text = "Đang kiểm tra...";
+        DbTestResult.Text = Loc.T("Đang kiểm tra...");
         try { DbTestResult.Text = await Task.Run(LibraryDb.SelfTest); }
         finally { DbTestBtn.IsEnabled = true; }
     }
@@ -208,26 +226,26 @@ public partial class SettingsView : UserControl
             if (TopLevel.GetTopLevel(this) is not { } top) return;
             var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Chọn hình chờ giáo xứ (nên 16:9)",
-                FileTypeFilter = new[] { new FilePickerFileType("Hình ảnh") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" } } }
+                Title = Loc.T("Chọn hình chờ giáo xứ (nên 16:9)"),
+                FileTypeFilter = new[] { new FilePickerFileType(Loc.T("Hình ảnh")) { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" } } }
             });
             if (picked.Count == 0) return;
             ParishImage.Set(picked[0].Path.LocalPath);
-            MainWindow.Current?.Toast("Đã đổi hình giáo xứ. Lần hiện kế tiếp sẽ dùng hình mới");
+            MainWindow.Current?.Toast(Loc.T("Đã đổi hình giáo xứ. Lần hiện kế tiếp sẽ dùng hình mới"));
         }
-        catch (Exception ex) { Logger.Error("Chọn hình giáo xứ lỗi", ex); MainWindow.Current?.Toast("Không dùng được hình này: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Chọn hình giáo xứ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không dùng được hình này: ") + ex.Message); }
     }
 
     async void OnObsSave(object? s, RoutedEventArgs e)
     {
-        ObsStatus.Text = "Đang thử...";
+        ObsStatus.Text = Loc.T("Đang thử...");
         try
         {
             ObsClient.Save(ObsUrl.Text ?? "", ObsPass.Text ?? "");
             var v = await ObsClient.Request("GetVersion");
-            ObsStatus.Text = "Đã kết nối OBS " + v.GetProperty("obsVersion").GetString();
+            ObsStatus.Text = Loc.T("Đã kết nối OBS ") + v.GetProperty("obsVersion").GetString();
         }
-        catch (Exception ex) { Logger.Error("Kết nối OBS lỗi", ex); ObsStatus.Text = "Không kết nối được: mở OBS, vào Tools > WebSocket Server Settings, bật server. " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Kết nối OBS lỗi", ex); ObsStatus.Text = Loc.T("Không kết nối được: mở OBS, vào Tools > WebSocket Server Settings, bật server. ") + ex.Message; }
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
@@ -245,7 +263,7 @@ public partial class SettingsView : UserControl
             v => ThemeService.SetFontSize(sizes.First(m => m.Item2 == v).Item1));
         BuildThemeTiles();
         Chips(RefrainKeyChips, RefrainKeys.Choices.Select(k => k.ToString()).ToArray(), RefrainKeys.Refrain.ToString(),
-            v => { if (Enum.TryParse<Key>(v, out var k) && !RefrainKeys.SetRefrain(k)) MainWindow.Current?.Toast("Phím này đã có tác dụng khác"); });
+            v => { if (Enum.TryParse<Key>(v, out var k) && !RefrainKeys.SetRefrain(k)) MainWindow.Current?.Toast(Loc.T("Phím này đã có tác dụng khác")); });
         ShowPage();
     }
 
@@ -260,7 +278,7 @@ public partial class SettingsView : UserControl
         panel.Children.Clear();
         foreach (var it in items)
         {
-            var b = new Button { Content = it };
+            var b = new Button { Content = Loc.T(it) };   // it là chữ gốc tiếng Việt (dùng để so sánh), chỉ chữ hiện lên được dịch
             b.Classes.Add("chip");
             b.Classes.Set("active", it == current);
             b.Click += (_, _) => { onPick(it); Refresh(); };
@@ -271,9 +289,9 @@ public partial class SettingsView : UserControl
     void BuildThemeTiles()
     {
         ThemeGrid.Children.Clear();
-        ThemeGrid.Children.Add(Tile("Auto", Color.Parse("#4A5568"), "Tự đổi theo lịch phụng vụ", $"Hiện tại: {ThemeService.Current.Name}"));
+        ThemeGrid.Children.Add(Tile("Auto", Color.Parse("#4A5568"), Loc.T("Tự đổi theo lịch phụng vụ"), Loc.TF("Hiện tại: {0}", Loc.T(ThemeService.Current.Name))));
         foreach (var t in ThemeService.All)
-            ThemeGrid.Children.Add(Tile(t.Key, t.Tile, $"{t.Name} · {t.Seasons}", null));
+            ThemeGrid.Children.Add(Tile(t.Key, t.Tile, $"{Loc.T(t.Name)} · {Loc.T(t.Seasons)}", null));
     }
 
     Border Tile(string key, Color color, string label, string? sub)
@@ -309,12 +327,12 @@ public partial class SettingsView : UserControl
 
     void OnStub(object? s, RoutedEventArgs e)
     {
-        if (s is Button b) MainWindow.Current?.Toast($"{b.Content}: sẽ làm ở {b.Tag}");
+        if (s is Button b) MainWindow.Current?.Toast(Loc.TF("{0}: sẽ làm ở {1}", b.Content, Loc.T(b.Tag?.ToString() ?? "")));
     }
 
     void OnOnOff(object? s, RoutedEventArgs e)
     {
-        if (s is ToggleButton tb) tb.Content = tb.IsChecked == true ? "Bật" : "Tắt";
+        if (s is ToggleButton tb) tb.Content = Loc.T(tb.IsChecked == true ? "Bật" : "Tắt");
     }
 
     void OnRadio(object? s, RoutedEventArgs e)

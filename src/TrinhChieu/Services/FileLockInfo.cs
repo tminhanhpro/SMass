@@ -68,8 +68,8 @@ public static class FileLockInfo
             for (int i = 0; i < count; i++)
             {
                 string n = info[i].strAppName;
-                if (info[i].Process.dwProcessId == Environment.ProcessId) n = "SMass (chính app này)";
-                else if (string.IsNullOrWhiteSpace(n)) n = "tiến trình " + info[i].Process.dwProcessId;
+                if (info[i].Process.dwProcessId == Environment.ProcessId) n = Loc.T("SMass (chính app này)");
+                else if (string.IsNullOrWhiteSpace(n)) n = Loc.T("tiến trình ") + info[i].Process.dwProcessId;
                 names.Add(n);
             }
             return names.Distinct().ToList();
@@ -82,7 +82,7 @@ public static class FileLockInfo
     {
         var h = Holders(path);
         if (h.Count == 0) return "";
-        string msg = "Đang bị giữ bởi: " + string.Join(", ", h) + ".";
+        string msg = Loc.T("Đang bị giữ bởi: ") + string.Join(", ", h) + ".";
         Logger.Info($"File bị giữ: {path} <- {string.Join(", ", h)}");
         return " " + msg;
     }

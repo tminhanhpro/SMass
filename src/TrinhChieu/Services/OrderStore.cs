@@ -94,7 +94,7 @@ public sealed class OrderStore
         var bad = "<>:\"/\\|?*";
         var s = new string(name.Trim().Select(c => c < 32 || bad.Contains(c) ? '-' : c).ToArray()).TrimEnd('.', ' ');
         if (s.Length > 80) s = s[..80].TrimEnd();
-        if (s.Length == 0) throw new ArgumentException("Hãy gõ tên");
+        if (s.Length == 0) throw new ArgumentException(Loc.T("Hãy gõ tên"));
         return s;
     }
 
@@ -131,9 +131,9 @@ public sealed class OrderStore
     public void SaveTemplate(string name, IEnumerable<string> parts)
     {
         name = name.Trim();
-        if (BuiltIn.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException("Tên này trùng mẫu có sẵn, hãy đặt tên khác");
+        if (BuiltIn.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException(Loc.T("Tên này trùng mẫu có sẵn, hãy đặt tên khác"));
         var slots = parts.Select(p => new OrderSlot { Part = p }).ToList();
-        if (slots.Count == 0) throw new ArgumentException("Mẫu phải có ít nhất một ô");
+        if (slots.Count == 0) throw new ArgumentException(Loc.T("Mẫu phải có ít nhất một ô"));
         Write(System.IO.Path.Combine(TemplateDir, Safe(name) + ".json"), new ServiceOrder { Name = name, Slots = slots });
     }
 
@@ -146,10 +146,10 @@ public sealed class OrderStore
     public static List<string> CleanParts(IEnumerable<string> parts)
     {
         var l = parts.Select(p => string.Join(" ", (p ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))).Where(p => p.Length > 0).ToList();
-        if (l.Count == 0) throw new ArgumentException("Cấu trúc phải có ít nhất một phần");
-        if (l.Count > MaxParts) throw new ArgumentException($"Tối đa {MaxParts} phần");
+        if (l.Count == 0) throw new ArgumentException(Loc.T("Cấu trúc phải có ít nhất một phần"));
+        if (l.Count > MaxParts) throw new ArgumentException(Loc.TF("Tối đa {0} phần", MaxParts));
         var long1 = l.FirstOrDefault(p => p.Length > MaxPartName);
-        if (long1 != null) throw new ArgumentException($"Tên phần quá dài (tối đa {MaxPartName} ký tự): {long1[..20]}…");
+        if (long1 != null) throw new ArgumentException(Loc.TF("Tên phần quá dài (tối đa {0} ký tự): {1}…", MaxPartName, long1[..20]));
         return l;
     }
 
@@ -157,7 +157,7 @@ public sealed class OrderStore
     public void SaveStructure(string? oldName, string name, IEnumerable<string> parts)
     {
         name = name.Trim();
-        if (name.Length == 0) throw new ArgumentException("Hãy gõ tên cấu trúc");
+        if (name.Length == 0) throw new ArgumentException(Loc.T("Hãy gõ tên cấu trúc"));
         SaveTemplate(name, CleanParts(parts));
         if (!string.IsNullOrWhiteSpace(oldName) && !oldName.Trim().Equals(name, StringComparison.OrdinalIgnoreCase)) DeleteTemplate(oldName.Trim());
     }

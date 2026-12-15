@@ -53,7 +53,7 @@ public sealed class PinService
     /// <summary>Đặt hoặc đổi PIN. Trả về mã đặt lại mới (chỉ hiện một lần).</summary>
     public string Set(string pin)
     {
-        if (!ValidPin(pin)) throw new ArgumentException("PIN phải gồm 4 đến 8 chữ số");
+        if (!ValidPin(pin)) throw new ArgumentException(Loc.T("PIN phải gồm 4 đến 8 chữ số"));
         const string abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // bỏ các ký tự dễ nhầm
         var code = new string(Enumerable.Range(0, 8).Select(_ => abc[RandomNumberGenerator.GetInt32(abc.Length)]).ToArray());
         string salt = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));

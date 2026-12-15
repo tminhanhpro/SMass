@@ -63,7 +63,7 @@ public static class WorkCopy
             if (first) { BackupService.Backup(s.Original); lock (Gate) s.BackedUp = true; }
             r = Commit(s.Original);
         }
-        catch (Exception ex) { r = new(false, false, "Chưa tự lưu được: " + ex.Message); }
+        catch (Exception ex) { r = new(false, false, Loc.T("Chưa tự lưu được: ") + ex.Message); }
         // PowerPoint có thể còn giữ file một lúc sau khi lưu: thử lại vài lần trước khi báo lỗi
         if (!r.Ok && r.SavedAs == null && attempt < 3)
         {
@@ -140,7 +140,7 @@ public static class WorkCopy
         catch (Exception ex)
         {
             Logger.Error("Kết thúc phiên sửa lỗi: " + original, ex);
-            return new(false, false, "Chưa lưu được chỗ sửa trong PowerPoint: " + ex.Message);
+            return new(false, false, Loc.T("Chưa lưu được chỗ sửa trong PowerPoint: ") + ex.Message);
         }
     }
 
@@ -197,12 +197,12 @@ public static class WorkCopy
                     s.WorkStamp = work;
                     SaveManifest(s);
                     Logger.Error($"File gốc đã bị đổi trong lúc sửa, lưu bản sửa thành {alt}");
-                    return new(false, false, $"File gốc đã bị đổi ở nơi khác trong lúc bạn sửa nên SMass KHÔNG đè. Bản sửa của bạn được lưu thành: {alt}", alt);
+                    return new(false, false, Loc.TF("File gốc đã bị đổi ở nơi khác trong lúc bạn sửa nên SMass KHÔNG đè. Bản sửa của bạn được lưu thành: {0}", alt), alt);
                 }
                 catch (Exception ex)
                 {
                     Logger.Error("Không lưu được bản sửa thành file mới", ex);
-                    return new(false, false, "File gốc đã bị đổi ở nơi khác và không lưu được bản sửa cạnh nó. Bản sửa vẫn còn ở: " + s.Work);
+                    return new(false, false, Loc.T("File gốc đã bị đổi ở nơi khác và không lưu được bản sửa cạnh nó. Bản sửa vẫn còn ở: ") + s.Work);
                 }
             }
 
@@ -218,7 +218,7 @@ public static class WorkCopy
                 try { File.Delete(tmp); } catch { }
                 Logger.Error("Chép bản làm việc đè file gốc lỗi: " + original, ex);
                 string who = FileLockInfo.Describe(original);
-                return new(false, false, "Không ghi đè được file gốc." + who + " Bản sửa vẫn còn nguyên, bấm Lưu lại sau khi xử lý. (" + ex.Message + ")");
+                return new(false, false, Loc.T("Không ghi đè được file gốc.") + who + Loc.T(" Bản sửa vẫn còn nguyên, bấm Lưu lại sau khi xử lý. (") + ex.Message + ")");
             }
             s.OrigStamp = Stamp(original);
             s.WorkStamp = Stamp(s.Work);
@@ -307,7 +307,7 @@ public static class WorkCopy
                 string alt = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(o.Original)} (bản sửa SMass {DateTime.Now:yyyyMMdd-HHmmss}){Path.GetExtension(o.Original)}");
                 BackupService.CopyShared(o.Work, alt);
                 try { Directory.Delete(o.Dir, true); } catch { }
-                return new(true, false, "File gốc đã bị đổi ở nơi khác nên SMass không đè. Bản sửa của bạn được lưu thành: " + alt, alt);
+                return new(true, false, Loc.T("File gốc đã bị đổi ở nơi khác nên SMass không đè. Bản sửa của bạn được lưu thành: ") + alt, alt);
             }
             BackupService.Backup(o.Original);
             string tmp = o.Original + ".smass-tmp";
@@ -320,12 +320,12 @@ public static class WorkCopy
             catch { try { File.Delete(tmp); } catch { } throw; }
             try { Directory.Delete(o.Dir, true); } catch { }
             Logger.Info("Đã khôi phục bản sửa dở đè file gốc: " + o.Original);
-            return new(true, true, "Đã khôi phục chỗ sửa dở vào file gốc, bản cũ được giữ lại (tối đa 3 bản)");
+            return new(true, true, Loc.T("Đã khôi phục chỗ sửa dở vào file gốc, bản cũ được giữ lại (tối đa 3 bản)"));
         }
         catch (Exception ex)
         {
             Logger.Error("Khôi phục bản sửa dở lỗi: " + o.Original, ex);
-            return new(false, false, "Chưa khôi phục được (bản sửa vẫn còn nguyên ở " + o.Work + "). " + FileLockInfo.Describe(o.Original) + " " + ex.Message);
+            return new(false, false, Loc.T("Chưa khôi phục được (bản sửa vẫn còn nguyên ở ") + o.Work + "). " + FileLockInfo.Describe(o.Original) + " " + ex.Message);
         }
     }
 

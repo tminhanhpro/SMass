@@ -30,7 +30,7 @@ public sealed class SongPreviewDialog : Window
     SongPreviewDialog(SongRow song, string path, string body, string note, List<int>? ids)
     {
         _path = ids != null ? path : "";
-        Title = "Xem trước · " + song.Title;
+        Title = Loc.T("Xem trước") + " · " + song.Title;
         Width = ids != null ? 800 : 640; Height = 700; MinWidth = 420; MinHeight = 360;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
@@ -49,10 +49,10 @@ public sealed class SongPreviewDialog : Window
             body1 = text;
         }
 
-        var add = new Button { Content = "+ Vào lễ" };
+        var add = new Button { Content = Loc.T("+ Vào lễ") };
         add.Classes.Add("chip"); add.Classes.Add("active");
         add.Click += (_, _) => Close(true);
-        var close = new Button { Content = "Đóng" };
+        var close = new Button { Content = Loc.T("Đóng") };
         close.Classes.Add("chip");
         close.Click += (_, _) => Close(false);
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
@@ -79,7 +79,7 @@ public sealed class SongPreviewDialog : Window
         {
             int id = ids[i];
             var st = new StackPanel { Spacing = 6 };
-            var cap = new TextBlock { Text = $"SLIDE {i + 1}/{ids.Count}" };
+            var cap = new TextBlock { Text = Loc.TF("SLIDE {0}/{1}", i + 1, ids.Count) };
             cap.Classes.Add("caps");
             st.Children.Add(cap);
             var img = new Image { Stretch = Stretch.Fill };
@@ -96,12 +96,12 @@ public sealed class SongPreviewDialog : Window
             foreach (var line in lines)
             {
                 var box = new TextBox { Text = line.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 16, IsReadOnly = line.OldFont };
-                if (line.OldFont) ToolTip.SetTip(box, "Font cũ (VNI/TCVN3): hãy sửa trong PowerPoint");
+                if (line.OldFont) ToolTip.SetTip(box, Loc.T("Font cũ (VNI/TCVN3): hãy sửa trong PowerPoint"));
                 var f = new Field { SlideId = id, Index = line.Index, Saved = line.Text, Box = box };
                 box.TextChanged += (_, _) =>
                 {
                     if (Clean(f) == f.Saved) return;
-                    _info.Text = "Đang lưu…";
+                    _info.Text = Loc.T("Đang lưu…");
                     _saveTimer.Stop(); _saveTimer.Start();
                 };
                 box.LostFocus += (_, _) => SaveAll();
@@ -110,7 +110,7 @@ public sealed class SongPreviewDialog : Window
             }
             if (lines.Count == 0)
             {
-                var none = new TextBlock { Text = "Slide này không có chữ để sửa (có thể toàn hình).", Opacity = 0.6, FontSize = 13 };
+                var none = new TextBlock { Text = Loc.T("Slide này không có chữ để sửa (có thể toàn hình)."), Opacity = 0.6, FontSize = 13 };
                 st.Children.Add(none);
             }
             stage.Tapped += async (_, e) => { if (e.Source is not Visual src || Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<TextBox>(src, true) == null) { var p = e.GetPosition(stage); await EditOnSlideAsync(id, p.X / w, p.Y / h, img, layer, st, w, h); } };
@@ -159,7 +159,7 @@ public sealed class SongPreviewDialog : Window
                 box.Classes.Add("onslide");   // trong suốt, chỉ viền mảnh (Styles.axaml)
                 foreach (var k in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) box.Resources[k] = brush;
                 var f = new Field { SlideId = id, Index = line.Index, Saved = line.Text, Box = box };
-                box.TextChanged += (_, _) => { if (Clean(f) != f.Saved) { _info.Text = "Đang lưu…"; _saveTimer.Stop(); _saveTimer.Start(); } };
+                box.TextChanged += (_, _) => { if (Clean(f) != f.Saved) { _info.Text = Loc.T("Đang lưu…"); _saveTimer.Stop(); _saveTimer.Start(); } };
                 box.LostFocus += (_, _) => SaveAll();
                 _fields.Add(f);
                 Canvas.SetLeft(box, p.X * w); Canvas.SetTop(box, p.Y * h);
@@ -189,13 +189,13 @@ public sealed class SongPreviewDialog : Window
                 foreach (var f in g) f.Saved = changes[f.Index];
             }
             GuideDialog.Mark(GuideDialog.StepEditText);
-            _info.Text = $"Đã lưu lúc {DateTime.Now:HH:mm:ss}";
+            _info.Text = Loc.TF("Đã lưu lúc {0:HH:mm:ss}", DateTime.Now);
             
         }
         catch (Exception ex)
         {
             Logger.Error("Lưu chữ trong xem trước thư viện lỗi", ex);
-            _info.Text = "Chưa lưu được: " + ex.Message + FileLockInfo.Describe(_path);
+            _info.Text = Loc.T("Chưa lưu được: ") + ex.Message + FileLockInfo.Describe(_path);
         }
         finally { _saving = false; }
     }
@@ -227,17 +227,17 @@ public sealed class SongPreviewDialog : Window
     {
         try
         {
-            _info.Text = "Đang nhờ PowerPoint tạo ảnh các trang...";
+            _info.Text = Loc.T("Đang nhờ PowerPoint tạo ảnh các trang...");
             var images = await Thumbs.SlidesAsync(path);
-            if (images.Length == 0) { _info.Text = "Không tạo được ảnh. Máy cần có PowerPoint."; return; }
+            if (images.Length == 0) { _info.Text = Loc.T("Không tạo được ảnh. Máy cần có PowerPoint."); return; }
             var list = new StackPanel { Spacing = 8 };
             foreach (var i in images) list.Children.Add(new Image { Source = new Bitmap(i) });
             var scroll = new ScrollViewer { Content = list };
             Grid.SetRow(scroll, 1);
             _root.Children.Remove(_box!); _root.Children.Add(scroll);
-            _info.Text = $"{images.Length} trang.";
+            _info.Text = Loc.TF("{0} trang.", images.Length);
         }
-        catch (Exception ex) { Logger.Error("Xem trước bằng ảnh lỗi", ex); _info.Text = "Không tạo được ảnh xem trước."; }
+        catch (Exception ex) { Logger.Error("Xem trước bằng ảnh lỗi", ex); _info.Text = Loc.T("Không tạo được ảnh xem trước."); }
     }
 
     /// <summary>Mở hộp. Trả về true nếu người dùng bấm "+ Vào lễ".</summary>
@@ -245,7 +245,7 @@ public sealed class SongPreviewDialog : Window
     {
         string path = song.Files.Length > 0 ? song.Files[0].Path : "";
         if (path.Length == 0 || !File.Exists(path))
-            return await new SongPreviewDialog(song, "", "", "Bài này không còn file trên máy.", null).ShowDialog<bool>(owner);
+            return await new SongPreviewDialog(song, "", "", Loc.T("Bài này không còn file trên máy."), null).ShowDialog<bool>(owner);
 
         // .ppt/.pps cũ: chuyển sang .pptx để sửa được
         string work = DeckConvert.Needs(path) ? await DeckConvert.EnsurePptxAsync(path, (m, sec) => MainWindow.Current?.Toast(m, sec)) : path;
@@ -261,7 +261,7 @@ public sealed class SongPreviewDialog : Window
         }
         if (ids != null)
         {
-            var dlg = new SongPreviewDialog(song, work, "", "Sửa chữ ngay trong từng slide, tự lưu sau khi ngừng gõ (file được sao lưu một lần trước khi sửa, giữ 3 bản cũ).", ids);
+            var dlg = new SongPreviewDialog(song, work, "", Loc.T("Sửa chữ ngay trong từng slide, tự lưu sau khi ngừng gõ (file được sao lưu một lần trước khi sửa, giữ 3 bản cũ)."), ids);
             _ = dlg.LoadImagesAsync();
             return await dlg.ShowDialog<bool>(owner);
         }
@@ -269,10 +269,10 @@ public sealed class SongPreviewDialog : Window
         var r = await Task.Run(() => DeckText.Extract(path));
         string note = r.Status switch
         {
-            "ok" => "Lời đọc từ file (chỉ để xem; sửa chữ ở màn chiếu bằng nhấn đúp trên xem trước).",
-            "empty" => "File không có chữ (có thể toàn hình).",
-            "ppt" => "File .ppt hoặc .pps cũ chưa chuyển được sang .pptx nên chỉ xem được. Cần có PowerPoint để chuyển.",
-            _ => "Không đọc được file (hỏng hoặc không phải .pptx, .ppsx).",
+            "ok" => Loc.T("Lời đọc từ file (chỉ để xem; sửa chữ ở màn chiếu bằng nhấn đúp trên xem trước)."),
+            "empty" => Loc.T("File không có chữ (có thể toàn hình)."),
+            "ppt" => Loc.T("File .ppt hoặc .pps cũ chưa chuyển được sang .pptx nên chỉ xem được. Cần có PowerPoint để chuyển."),
+            _ => Loc.T("Không đọc được file (hỏng hoặc không phải .pptx, .ppsx)."),
         };
         var view = new SongPreviewDialog(song, "", r.Body, note, null);
         if (!DeckKind.IsOpenXml(path)) _ = view.LoadLegacyImagesAsync(path);

@@ -14,10 +14,10 @@ public static class SlideTextCheck
 
     public sealed record Issue(int Slide, bool TooSmall, bool Overflow, double SmallestPt)
     {
-        public string Text => $"slide {Slide}: " + string.Join(", ", new[]
+        public string Text => Loc.TF("slide {0}: ", Slide) + string.Join(", ", new[]
         {
-            TooSmall ? $"chữ nhỏ ({SmallestPt:0} pt)" : "",
-            Overflow ? "có thể tràn khung" : "",
+            TooSmall ? Loc.TF("chữ nhỏ ({0} pt)", SmallestPt.ToString("0")) : "",
+            Overflow ? Loc.T("có thể tràn khung") : "",
         }.Where(x => x.Length > 0));
     }
 

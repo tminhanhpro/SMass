@@ -32,6 +32,7 @@ internal static class Program
         TaskScheduler.UnobservedTaskException += (_, e) => Logger.Error("Lỗi trong tác vụ nền", e.Exception);
 
         // 3.9: có khôi phục thư viện đang chờ thì áp dụng NGAY ở đây, trước khi cài đặt hay cơ sở dữ liệu được mở
+        Loc.Init();   // 14.9e: nạp ngôn ngữ sớm (chỉ đọc) để thông báo khôi phục và hộp báo lỗi đúng ngôn ngữ
         try { StartupNotice = LibraryBackup.ApplyPendingNow(); }
         catch (Exception ex) { Logger.Error("Áp dụng khôi phục thư viện lỗi", ex); }
 
@@ -52,8 +53,8 @@ internal static class Program
     static void ShowFatal(Exception ex)
     {
         var root = ex.GetBaseException();
-        string text = "SMass không khởi động được.\n\n" + root.GetType().Name + ": " + root.Message +
-                      "\n\nNhật ký lỗi nằm ở:\n" + Logger.Dir + "\n\nHãy gửi file nhật ký mới nhất cho người hỗ trợ.";
+        string text = Loc.TF("SMass không khởi động được.\n\n{0}: {1}\n\nNhật ký lỗi nằm ở:\n{2}\n\nHãy gửi file nhật ký mới nhất cho người hỗ trợ.",
+            root.GetType().Name, root.Message, Logger.Dir);
         if (SmokeMode || !OperatingSystem.IsWindows())
         {
             Console.Error.WriteLine(text);

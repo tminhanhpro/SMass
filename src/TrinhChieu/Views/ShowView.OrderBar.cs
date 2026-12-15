@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -19,8 +20,8 @@ public partial class ShowView
             if (w == null) return;
             if (!OrderNameBox.IsFocused) OrderNameBox.Text = w.OrderNameNow;
             bool unsaved = w.OrderUnsaved;
-            OrderSaveBtn.Content = unsaved ? "● Lưu lễ" : "Lưu lễ";
-            ToolTip.SetTip(OrderSaveBtn, unsaved ? "Lễ có thay đổi chưa lưu" : "Lễ đã lưu");
+            OrderSaveBtn.Content = Loc.T(unsaved ? "● Lưu lễ" : "Lưu lễ");
+            ToolTip.SetTip(OrderSaveBtn, Loc.T(unsaved ? "Lễ có thay đổi chưa lưu" : "Lễ đã lưu"));
         }
         catch (Exception ex) { Logger.Error("Cập nhật thanh lễ lỗi", ex); }
         finally { _barBusy = false; }
@@ -95,11 +96,11 @@ public partial class ShowView
                 item.Click += (_, _) =>
                 {
                     try { w.OpenOrder(name); }
-                    catch (Exception ex) { Logger.Error("Mở lễ từ thanh trên lỗi", ex); w.Toast("Không mở được lễ: " + ex.Message); }
+                    catch (Exception ex) { Logger.Error("Mở lễ từ thanh trên lỗi", ex); w.Toast(Loc.T("Không mở được lễ: ") + ex.Message); }
                 };
                 menu.Items.Add(item);
             }
-            if (names.Count > 30) menu.Items.Add(new MenuItem { Header = $"… còn {names.Count - 30} lễ, mở ở màn Thư viện", IsEnabled = false });
+            if (names.Count > 30) menu.Items.Add(new MenuItem { Header = Loc.TF("… còn {0} lễ, mở ở màn Thư viện", names.Count - 30), IsEnabled = false });
             menu.ShowAt(anchor);
         }
         catch (Exception ex) { Logger.Error("Hiện danh sách lễ lỗi", ex); }
@@ -115,21 +116,53 @@ public partial class ShowView
             foreach (var t in OrderStore.Instance.Templates())
             {
                 string name = t.Name;
-                var item = new MenuItem { Header = name + (t.BuiltIn ? "" : "  · bộ lễ của tôi") + $"  ({t.Parts.Length} phần)" };
+                var item = new MenuItem { Header = name + (t.BuiltIn ? "" : Loc.T("  · bộ lễ của tôi")) + Loc.TF("  ({0} phần)", t.Parts.Length) };
                 item.Click += async (_, _) =>
                 {
                     try { await w.UseOrderTemplateAsync(name); }
-                    catch (Exception ex) { Logger.Error("Chọn bộ lễ ở màn chiếu lỗi", ex); w.Toast("Không đổi được bộ lễ: " + ex.Message); }
+                    catch (Exception ex) { Logger.Error("Chọn bộ lễ ở màn chiếu lỗi", ex); w.Toast(Loc.T("Không đổi được bộ lễ: ") + ex.Message); }
                 };
                 menu.Items.Add(item);
             }
             menu.Items.Add(new Separator());
-            var lib = new MenuItem { Header = "Thêm ô, kéo vào vị trí, lưu bộ lễ mới… (mở Thư viện)" };
+            var lib = new MenuItem { Header = Loc.T("Thêm ô, kéo vào vị trí, lưu bộ lễ mới… (mở Thư viện)") };
             lib.Click += (_, _) => w.Navigate("lib");
             menu.Items.Add(lib);
             menu.ShowAt(anchor);
         }
         catch (Exception ex) { Logger.Error("Hiện danh sách bộ lễ lỗi", ex); }
+    }
+
+    /// <summary>Nút đổi ngôn ngữ (bên trái nút ⋯): bấm một lần là đổi Tiếng Việt ⇄ English, nhớ lựa chọn cho lần mở sau.</summary>
+    void OnLang(object? s, RoutedEventArgs e)
+    {
+        try { Loc.Set(Loc.IsEn ? "vi" : "en"); }
+        catch (Exception ex) { Logger.Error("Đổi ngôn ngữ lỗi", ex); }
+    }
+
+    void RefreshLang()
+    {
+        LangLbl.Text = Loc.IsEn ? "EN" : "VI";
+        ToolTip.SetTip(LangBtn, Loc.IsEn ? "Language: English. Click to switch to Tiếng Việt" : "Ngôn ngữ: Tiếng Việt. Bấm để đổi sang English");
+        AutomationProperties.SetName(LangBtn, Loc.IsEn ? "Language: English" : "Ngôn ngữ: Tiếng Việt");
+    }
+
+    /// <summary>Đổi ngôn ngữ: dựng lại những phần do code vẽ (danh sách thứ tự lễ, dải trang, nhãn, chú thích).</summary>
+    void OnLangChanged()
+    {
+        try
+        {
+            RefreshLang();
+            UpdateRefrainLabel();
+            GoLabel.Text = Loc.T(_go ? "GO · đang chiếu" : "GO · đưa bản mới lên");
+            BuildOrder();
+            BuildThumbs();
+            RefreshAll();
+            RefreshOrderBar();
+            _dayShown = default;   // vẽ lại chú thích ngày phụng vụ
+            UpdateClock();
+        }
+        catch (Exception ex) { Logger.Error("Dịch màn chiếu lỗi", ex); }
     }
 
     void OnOrderMore(object? s, RoutedEventArgs e)

@@ -67,7 +67,7 @@ public static class BackupService
     public static string Backup(string path)
     {
         var src = new FileInfo(path);
-        if (!src.Exists) throw new FileNotFoundException("Không thấy file để sao lưu", path);
+        if (!src.Exists) throw new FileNotFoundException(Loc.T("Không thấy file để sao lưu"), path);
 
         var newest = List(path).FirstOrDefault();
         if (newest != null)

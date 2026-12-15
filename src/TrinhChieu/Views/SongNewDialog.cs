@@ -11,23 +11,24 @@ namespace TrinhChieu.Views;
 public sealed class SongNewDialog : Window
 {
     readonly ComboBox _template = new() { Width = 200 };
-    readonly TextBox _title = new() { Watermark = "Tên bài" };
-    readonly TextBox _text = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Watermark = "Dán hoặc gõ lời. Dòng trống là sang slide mới; dòng bắt đầu bằng ĐK là điệp khúc" };
+    readonly TextBox _title = new() { Watermark = Loc.T("Tên bài") };
+    readonly TextBox _text = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Watermark = Loc.T("Dán hoặc gõ lời. Dòng trống là sang slide mới; dòng bắt đầu bằng ĐK là điệp khúc") };
     readonly StackPanel _preview = new() { Spacing = 6 };
     readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap };
     LyricSplitter.Result? _res;
 
     SongNewDialog()
     {
-        Title = "Bài mới";
+        Title = Loc.T("Bài mới");
         Width = 820;
         Height = 600;
         MinWidth = 640;
         MinHeight = 420;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        _template.ItemsSource = LyricSplitter.Templates.Select(t => t.Name).ToList();
-        _template.SelectedItem = "Bài hát";
+        var tplItems = LyricSplitter.Templates.Select(t => new ComboBoxItem { Content = Loc.T(t.Name), Tag = t.Name }).ToList();
+        _template.ItemsSource = tplItems;
+        _template.SelectedItem = tplItems.First(i => (string)i.Tag! == "Bài hát");
         _template.Margin = _title.Margin = new Thickness(0, 0, 0, 8);
 
         var left = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(0, 0, 12, 0) };
@@ -45,11 +46,11 @@ public sealed class SongNewDialog : Window
         body.Children.Add(left);
         body.Children.Add(scroll);
 
-        var ok = new Button { Content = "Tạo bài" };
+        var ok = new Button { Content = Loc.T("Tạo bài") };
         ok.Classes.Add("chip");
         ok.Classes.Add("active");
         ok.Click += (_, _) => Accept();
-        var cancel = new Button { Content = "Huỷ" };
+        var cancel = new Button { Content = Loc.T("Huỷ") };
         cancel.Classes.Add("chip");
         cancel.Click += (_, _) => Close(0L);
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
@@ -71,17 +72,17 @@ public sealed class SongNewDialog : Window
     /// <summary>Trả về mã bài vừa tạo, hoặc 0 nếu huỷ.</summary>
     public static async Task<long> AskAsync(Window owner) => await new SongNewDialog().ShowDialog<long>(owner);
 
-    LyricSplitter.Template Chosen => LyricSplitter.Templates.FirstOrDefault(t => t.Name == _template.SelectedItem as string) ?? LyricSplitter.Templates.First(t => t.Name == "Bài hát");
+    LyricSplitter.Template Chosen => LyricSplitter.Templates.FirstOrDefault(t => t.Name == (_template.SelectedItem as ComboBoxItem)?.Tag as string) ?? LyricSplitter.Templates.First(t => t.Name == "Bài hát");
 
     void Preview()
     {
         _res = LyricSplitter.Split(_text.Text ?? "", Chosen, _title.Text);
         _preview.Children.Clear();
-        _preview.Children.Add(new TextBlock { Text = _res.Slides.Count == 0 ? "Chưa có slide" : $"{_res.Slides.Count} slide", FontWeight = FontWeight.Bold });
+        _preview.Children.Add(new TextBlock { Text = _res.Slides.Count == 0 ? Loc.T("Chưa có slide") : Loc.TF("{0} slide", _res.Slides.Count), FontWeight = FontWeight.Bold });
         foreach (var s in _res.Slides.Take(60))
         {
             var box = new StackPanel { Spacing = 3 };
-            box.Children.Add(new TextBlock { Text = s.Label, FontSize = 11, Foreground = Brushes.Silver });
+            box.Children.Add(new TextBlock { Text = PasteView.LabelText(s.Label), FontSize = 11, Foreground = Brushes.Silver });
             box.Children.Add(new TextBlock
             {
                 Text = s.Text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
@@ -102,7 +103,7 @@ public sealed class SongNewDialog : Window
     {
         Preview();
         string title = (_res!.Title ?? "").Trim();
-        if (_res.Slides.Count == 0 || title.Length == 0) { _note.Text = "Cần có tên bài và lời để tạo slide."; return; }
+        if (_res.Slides.Count == 0 || title.Length == 0) { _note.Text = Loc.T("Cần có tên bài và lời để tạo slide."); return; }
         try
         {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SMass", "Bai-moi");
@@ -117,6 +118,6 @@ public sealed class SongNewDialog : Window
             if (Chosen.Part.Length > 0) db.SetParts(id, new[] { Chosen.Part });
             Close(id);
         }
-        catch (Exception ex) { Logger.Error("Không tạo được bài mới", ex); _note.Text = "Không tạo được: " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Không tạo được bài mới", ex); _note.Text = Loc.T("Không tạo được: ") + ex.Message; }
     }
 }

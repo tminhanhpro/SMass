@@ -39,28 +39,43 @@ CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-Name: "default"; MessagesFile: "compiler:Default.isl"
+; 14.9e: hai ngôn ngữ. Windows tiếng Việt thì chọn sẵn Tiếng Việt, Windows tiếng Anh thì chọn sẵn English; máy khác mặc định Tiếng Việt.
+Name: "vi"; MessagesFile: "compiler:Default.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
 
-; Chữ tiếng Việt cho các màn chính của bộ cài (chỉ các mục chắc chắn có trong Inno Setup 6).
+[LangOptions]
+vi.LanguageName=Ti<1EBF>ng Vi<1EC7>t
+vi.LanguageID=$042A
+
+; Chữ tiếng Việt cho các màn chính của bộ cài (chỉ các mục chắc chắn có trong Inno Setup 6). English dùng chữ có sẵn của Inno Setup.
 [Messages]
-SetupAppTitle=Cài đặt SMass
-SetupWindowTitle=Cài đặt - %1
-UninstallAppTitle=Gỡ SMass
-UninstallAppFullTitle=Gỡ %1
-ButtonBack=< &Quay lại
-ButtonNext=&Tiếp >
-ButtonInstall=&Cài đặt
-ButtonCancel=Hủy
-ButtonFinish=&Xong
-ButtonBrowse=&Chọn...
-WelcomeLabel1=Cài đặt [name]
-WelcomeLabel2=Bộ cài này sẽ cài [name/ver] lên máy của bạn.%n%nThư viện bài hát, lễ đã soạn và cài đặt của bạn nằm ở thư mục riêng (%AppData%\TrinhChieu) nên cài bản mới hoặc gỡ app KHÔNG làm mất chúng.%n%nNên đóng các cửa sổ khác trước khi tiếp tục. Không nên cài khi đang có thánh lễ.
-FinishedHeadingLabel=Đã cài xong [name]
-FinishedLabelNoIcons=Đã cài xong [name] trên máy của bạn.
-FinishedLabel=Đã cài xong [name] trên máy của bạn. Mở app bằng biểu tượng SMass trong menu Start hoặc trên màn hình nền.
+vi.SetupAppTitle=Cài đặt SMass
+vi.SetupWindowTitle=Cài đặt - %1
+vi.UninstallAppTitle=Gỡ SMass
+vi.UninstallAppFullTitle=Gỡ %1
+vi.ButtonBack=< &Quay lại
+vi.ButtonNext=&Tiếp >
+vi.ButtonInstall=&Cài đặt
+vi.ButtonCancel=Hủy
+vi.ButtonFinish=&Xong
+vi.ButtonBrowse=&Chọn...
+vi.WelcomeLabel1=Cài đặt [name]
+vi.WelcomeLabel2=Bộ cài này sẽ cài [name/ver] lên máy của bạn.%n%nThư viện bài hát, lễ đã soạn và cài đặt của bạn nằm ở thư mục riêng (%AppData%\TrinhChieu) nên cài bản mới hoặc gỡ app KHÔNG làm mất chúng.%n%nNên đóng các cửa sổ khác trước khi tiếp tục. Không nên cài khi đang có thánh lễ.
+vi.FinishedHeadingLabel=Đã cài xong [name]
+vi.FinishedLabelNoIcons=Đã cài xong [name] trên máy của bạn.
+vi.FinishedLabel=Đã cài xong [name] trên máy của bạn. Mở app bằng biểu tượng SMass trong menu Start hoặc trên màn hình nền.
+en.WelcomeLabel2=This will install [name/ver] on your computer.%n%nYour song library, prepared Masses and settings are kept in a separate folder (%AppData%\TrinhChieu), so installing a new version or uninstalling the app does NOT delete them.%n%nClose other windows before you continue. Do not install while a Mass is in progress.
+
+[CustomMessages]
+vi.DesktopIcon=Tạo biểu tượng SMass trên màn hình nền
+en.DesktopIcon=Create an SMass icon on the desktop
+vi.IconGroup=Biểu tượng:
+en.IconGroup=Icons:
+vi.RunApp=Mở SMass ngay
+en.RunApp=Open SMass now
 
 [Tasks]
-Name: "desktopicon"; Description: "Tạo biểu tượng SMass trên màn hình nền"; GroupDescription: "Biểu tượng:"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:IconGroup}"
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "SMass.exe"; Flags: ignoreversion
@@ -70,6 +85,6 @@ Name: "{group}\SMass"; Filename: "{app}\SMass.exe"
 Name: "{autodesktop}\SMass"; Filename: "{app}\SMass.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\SMass.exe"; Description: "Mở SMass ngay"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\SMass.exe"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent
 
 ; Gỡ cài đặt chỉ xoá file chương trình. Cố ý KHÔNG xoá %AppData%\TrinhChieu (thư viện, lễ đã soạn, cài đặt, nhật ký).

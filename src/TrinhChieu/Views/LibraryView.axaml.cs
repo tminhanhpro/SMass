@@ -3,6 +3,8 @@ using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
+using Avalonia.Controls.Templates;
+using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -27,8 +29,11 @@ public partial class LibraryView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnLibKeys, RoutingStrategies.Bubble);   // 12.10: phím L mở Lịch phụng vụ
+        AddPartBox.ItemTemplate = LocItem;
         AddPartBox.ItemsSource = OrderStore.KnownParts();
         AddPartBox.SelectedIndex = 0;
+        Loc.Changed += OnLangChanged;
+        RefreshLang();
         OrderName.Text = _order.Name.Length > 0 ? _order.Name : DefaultOrderName();
         _lastAutoName = DefaultOrderName();
         RefreshAutoName();   // lễ cũ còn tên tự đặt của tuần trước thì đổi sang tuần này
@@ -61,11 +66,11 @@ public partial class LibraryView : UserControl
     /// <summary>Nút "Nhập file / thư mục": chọn chọn file hoặc chọn thư mục (nhập cả thư mục con).</summary>
     void OnImportMenu(object? s, RoutedEventArgs e)
     {
-        if (_importing) { MainWindow.Current?.Toast("Đang nhập, đợi xong rồi nhập tiếp"); return; }
+        if (_importing) { MainWindow.Current?.Toast(Loc.T("Đang nhập, đợi xong rồi nhập tiếp")); return; }
         var fly = new MenuFlyout();
-        var files = new MenuItem { Header = "Chọn file .ppt, .pptx..." };
+        var files = new MenuItem { Header = Loc.T("Chọn file .ppt, .pptx...") };
         files.Click += async (_, _) => await PickFilesAsync();
-        var folder = new MenuItem { Header = "Chọn thư mục (nhập cả thư mục con)..." };
+        var folder = new MenuItem { Header = Loc.T("Chọn thư mục (nhập cả thư mục con)...") };
         folder.Click += async (_, _) => await PickFolderAsync();
         fly.Items.Add(files);
         fly.Items.Add(folder);
@@ -78,7 +83,7 @@ public partial class LibraryView : UserControl
         if (top == null) return;
         var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Chọn file PowerPoint để nhập vào thư viện",
+            Title = Loc.T("Chọn file PowerPoint để nhập vào thư viện"),
             AllowMultiple = true,
             FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.ppsx", "*.pps" } } },
         });
@@ -91,7 +96,7 @@ public partial class LibraryView : UserControl
         if (top == null) return;
         var picked = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Chọn thư mục chứa các bài",
+            Title = Loc.T("Chọn thư mục chứa các bài"),
             AllowMultiple = true,
         });
         await ImportAsync(picked.Select(f => f.TryGetLocalPath()).OfType<string>().ToList());
@@ -124,35 +129,35 @@ public partial class LibraryView : UserControl
         if (inputs.Count == 0 || _importing) return;
         _importing = true;
         ImportBtn.IsEnabled = false;
-        ShowImportReport("Đang quét file...");
+        ShowImportReport(Loc.T("Đang quét file..."));
         try
         {
             var scan = await Task.Run(() => ImportScanner.Collect(inputs));
             if (scan.Files.Count == 0)
             {
-                ShowImportReport("Không thấy file .ppt hoặc .pptx nào để nhập." + Extra(scan));
+                ShowImportReport(Loc.T("Không thấy file .ppt hoặc .pptx nào để nhập.") + Extra(scan));
                 return;
             }
-            var progress = new Progress<int>(n => ImportText.Text = $"Đang nhập {n}/{scan.Files.Count} file...");
+            var progress = new Progress<int>(n => ImportText.Text = Loc.TF("Đang nhập {0}/{1} file...", n, scan.Files.Count));
             var rep = await Task.Run(() => LibraryDb.Instance.ImportFiles(scan.Files, progress));
-            string msg = $"Đã nhập {rep.Added} bài mới từ {rep.Found} file.";
-            if (rep.Duplicate > 0) msg += $" Bỏ qua {rep.Duplicate} file đã có trong thư viện.";
-            if (rep.ContentDuplicates > 0) msg += $" {rep.ContentDuplicates} file có nội dung giống hệt một file khác (vẫn nhập; bấm \"File trùng\" để xem và bỏ bớt).";
-            if (rep.Failed > 0) msg += $" {rep.Failed} file bị lỗi (xem nhật ký lỗi).";
+            string msg = Loc.TF("Đã nhập {0} bài mới từ {1} file.", rep.Added, rep.Found);
+            if (rep.Duplicate > 0) msg += Loc.TF(" Bỏ qua {0} file đã có trong thư viện.", rep.Duplicate);
+            if (rep.ContentDuplicates > 0) msg += Loc.TF(" {0} file có nội dung giống hệt một file khác (vẫn nhập; bấm \"File trùng\" để xem và bỏ bớt).", rep.ContentDuplicates);
+            if (rep.Failed > 0) msg += Loc.TF(" {0} file bị lỗi (xem nhật ký lỗi).", rep.Failed);
             msg += Extra(scan);
             if (rep.AddedTitles.Length > 0)
-                msg += "\nBài vừa thêm: " + string.Join(", ", rep.AddedTitles.Take(8)) + (rep.AddedTitles.Length > 8 ? $" và {rep.AddedTitles.Length - 8} bài nữa" : "");
+                msg += Loc.T("\nBài vừa thêm: ") + string.Join(", ", rep.AddedTitles.Take(8)) + (rep.AddedTitles.Length > 8 ? Loc.TF(" và {0} bài nữa", rep.AddedTitles.Length - 8) : "");
             var installed = InstalledFonts();
             if (installed.Count > 0 && rep.AddedPaths.Length > 0)
             {
                 var miss = await Task.Run(() => rep.AddedPaths.Select(pp => FontChecker.Check(pp, installed)).Where(r => r.Checked)
                     .SelectMany(r => r.Missing).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList());
                 if (miss.Count > 0)
-                    msg += $"\nFont chưa cài trên máy: {string.Join(", ", miss.Take(8))}{(miss.Count > 8 ? $" và {miss.Count - 8} font nữa" : "")}. Bấm \"Kiểm tra font\" để xem file nào dùng." + AppFonts.HintFor(miss);
+                    msg += Loc.TF("\nFont chưa cài trên máy: {0}{1}. Bấm \"Kiểm tra font\" để xem file nào dùng.", string.Join(", ", miss.Take(8)), miss.Count > 8 ? Loc.TF(" và {0} font nữa", miss.Count - 8) : "") + AppFonts.HintFor(miss);
             }
             int hard = await Task.Run(() => rep.AddedPaths.Count(pp => SlideTextCheck.Check(pp).Issues.Count > 0));
-            if (hard > 0) msg += $"\n{hard} file có slide chữ nhỏ hoặc có thể tràn khung. Bấm \"Kiểm tra chữ\" để xem.";
-            msg += $"\nThư viện hiện có {LibraryDb.Instance.Count()} bài. Lời bài hát đang được đọc nền để tìm theo lời; danh sách bài thật hiện ở bước 3.6.";
+            if (hard > 0) msg += Loc.TF("\n{0} file có slide chữ nhỏ hoặc có thể tràn khung. Bấm \"Kiểm tra chữ\" để xem.", hard);
+            msg += Loc.TF("\nThư viện hiện có {0} bài. Lời bài hát đang được đọc nền để tìm theo lời; danh sách bài thật hiện ở bước 3.6.", LibraryDb.Instance.Count());
             ShowImportReport(msg);
             _shown = PageSize;
             await RefreshListAsync();
@@ -162,7 +167,7 @@ public partial class LibraryView : UserControl
         catch (Exception ex)
         {
             Logger.Error("Nhập file/thư mục lỗi", ex);
-            ShowImportReport("Không nhập được: " + ex.Message);
+            ShowImportReport(Loc.T("Không nhập được: ") + ex.Message);
         }
         finally { _importing = false; ImportBtn.IsEnabled = true; }
     }
@@ -170,8 +175,8 @@ public partial class LibraryView : UserControl
     static string Extra(ImportScanner.Result scan)
     {
         string t = "";
-        if (scan.SkippedOther > 0) t += $" Bỏ qua {scan.SkippedOther} file không phải .ppt/.pptx.";
-        if (scan.Missing > 0) t += $" {scan.Missing} đường dẫn không còn tồn tại hoặc không đọc được.";
+        if (scan.SkippedOther > 0) t += Loc.TF(" Bỏ qua {0} file không phải .ppt/.pptx.", scan.SkippedOther);
+        if (scan.Missing > 0) t += Loc.TF(" {0} đường dẫn không còn tồn tại hoặc không đọc được.", scan.Missing);
         return t;
     }
 
@@ -211,7 +216,7 @@ public partial class LibraryView : UserControl
 
     async void OnDupOpen(object? s, RoutedEventArgs e)
     {
-        ShowInfo("File trùng nội dung", "Đang so nội dung các file, vài giây...");
+        ShowInfo(Loc.T("File trùng nội dung"), Loc.T("Đang so nội dung các file, vài giây..."));
         List<IReadOnlyList<DupFile>> groups;
         try
         {
@@ -225,14 +230,14 @@ public partial class LibraryView : UserControl
         catch (Exception ex)
         {
             Logger.Error("Tìm file trùng lỗi", ex);
-            InfoIntro.Text = "Không kiểm tra được: " + ex.Message;
+            InfoIntro.Text = Loc.T("Không kiểm tra được: ") + ex.Message;
             return;
         }
-        if (groups.Count == 0) { InfoIntro.Text = "Không có file nào trùng nội dung."; return; }
-        InfoIntro.Text = $"{groups.Count} nhóm file có nội dung giống hệt nhau (dù khác tên hoặc khác thư mục). \"Bỏ khỏi thư viện\" chỉ bỏ khỏi danh sách của app, không xoá file trên máy.";
+        if (groups.Count == 0) { InfoIntro.Text = Loc.T("Không có file nào trùng nội dung."); return; }
+        InfoIntro.Text = Loc.TF("{0} nhóm file có nội dung giống hệt nhau (dù khác tên hoặc khác thư mục). \"Bỏ khỏi thư viện\" chỉ bỏ khỏi danh sách của app, không xoá file trên máy.", groups.Count);
         foreach (var g in groups.Take(200))
         {
-            var cap = new TextBlock { Text = $"NỘI DUNG GIỐNG NHAU · {g.Count} FILE · {Mb(g[0].Size)}" };
+            var cap = new TextBlock { Text = Loc.TF("NỘI DUNG GIỐNG NHAU · {0} FILE · {1}", g.Count, Mb(g[0].Size)) };
             cap.Classes.Add("caps");
             var stack = new StackPanel { Spacing = 6 };
             stack.Children.Add(cap);
@@ -244,7 +249,7 @@ public partial class LibraryView : UserControl
                 var path = new TextBlock { Text = f.Path, TextWrapping = TextWrapping.Wrap };
                 path.Classes.Add("muted");
                 text.Children.Add(path);
-                var rm = new Button { Content = "Bỏ khỏi thư viện" };
+                var rm = new Button { Content = Loc.T("Bỏ khỏi thư viện") };
                 rm.Classes.Add("chip");
                 Grid.SetColumn(rm, 1);
                 long fid = f.FileId;
@@ -253,13 +258,13 @@ public partial class LibraryView : UserControl
                     rm.IsEnabled = false;
                     try
                     {
-                        if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, "bỏ file khỏi thư viện")) { rm.IsEnabled = true; return; }
+                        if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, Loc.T("bỏ file khỏi thư viện"))) { rm.IsEnabled = true; return; }
                         bool gone = await Task.Run(() => LibraryDb.Instance.RemoveFromLibrary(fid));
-                        MainWindow.Current?.Toast(gone ? "Đã bỏ bài này khỏi thư viện (file trên máy vẫn còn)" : "Đã bỏ file này khỏi bài");
+                        MainWindow.Current?.Toast(Loc.T(gone ? "Đã bỏ bài này khỏi thư viện (file trên máy vẫn còn)" : "Đã bỏ file này khỏi bài"));
                         OnDupOpen(null, new RoutedEventArgs());   // làm mới danh sách
                         _ = RefreshListAsync();
                     }
-                    catch (Exception ex) { Logger.Error("Bỏ file khỏi thư viện lỗi", ex); MainWindow.Current?.Toast("Không bỏ được: " + ex.Message); rm.IsEnabled = true; }
+                    catch (Exception ex) { Logger.Error("Bỏ file khỏi thư viện lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không bỏ được: ") + ex.Message); rm.IsEnabled = true; }
                 };
                 row.Children.Add(text);
                 row.Children.Add(rm);
@@ -276,8 +281,8 @@ public partial class LibraryView : UserControl
     async void OnFontOpen(object? s, RoutedEventArgs e)
     {
         var installed = InstalledFonts();
-        if (installed.Count == 0) { MainWindow.Current?.Toast("Không đọc được danh sách font của máy nên chưa kiểm tra được"); return; }
-        ShowInfo("Kiểm tra font", "Đang đọc font trong các file của thư viện...");
+        if (installed.Count == 0) { MainWindow.Current?.Toast(Loc.T("Không đọc được danh sách font của máy nên chưa kiểm tra được")); return; }
+        ShowInfo(Loc.T("Kiểm tra font"), Loc.T("Đang đọc font trong các file của thư viện..."));
         FontScan scan;
         try
         {
@@ -303,18 +308,18 @@ public partial class LibraryView : UserControl
         catch (Exception ex)
         {
             Logger.Error("Kiểm tra font cả thư viện lỗi", ex);
-            InfoIntro.Text = "Không kiểm tra được: " + ex.Message;
+            InfoIntro.Text = Loc.T("Không kiểm tra được: ") + ex.Message;
             return;
         }
-        string head = $"Đã kiểm tra {scan.Checked} file .pptx.";
-        if (scan.Unchecked > 0) head += $" {scan.Unchecked} file .ppt cũ hoặc file lỗi chưa kiểm tra được.";
-        if (scan.Gone > 0) head += $" {scan.Gone} file không còn trên máy.";
-        if (scan.ByFont.Count == 0) { InfoIntro.Text = head + " Không thiếu font nào."; return; }
-        InfoIntro.Text = head + $" {scan.ByFont.Count} font chưa cài trên máy này: nếu thiếu, chữ trong slide sẽ bị đổi font hoặc vỡ dấu. Cài font rồi bấm \"Kiểm tra font\" lại.";
+        string head = Loc.TF("Đã kiểm tra {0} file .pptx.", scan.Checked);
+        if (scan.Unchecked > 0) head += Loc.TF(" {0} file .ppt cũ hoặc file lỗi chưa kiểm tra được.", scan.Unchecked);
+        if (scan.Gone > 0) head += Loc.TF(" {0} file không còn trên máy.", scan.Gone);
+        if (scan.ByFont.Count == 0) { InfoIntro.Text = head + Loc.T(" Không thiếu font nào."); return; }
+        InfoIntro.Text = head + Loc.TF(" {0} font chưa cài trên máy này: nếu thiếu, chữ trong slide sẽ bị đổi font hoặc vỡ dấu. Cài font rồi bấm \"Kiểm tra font\" lại.", scan.ByFont.Count);
         foreach (var kv in scan.ByFont.OrderByDescending(k => k.Value.Count))
         {
-            var name = new TextBlock { Text = $"{kv.Key}  ·  {kv.Value.Count} file", FontWeight = FontWeight.SemiBold };
-            var names = new TextBlock { Text = string.Join(", ", kv.Value.Take(6)) + (kv.Value.Count > 6 ? $" và {kv.Value.Count - 6} file nữa" : ""), TextWrapping = TextWrapping.Wrap };
+            var name = new TextBlock { Text = Loc.TF("{0}  ·  {1} file", kv.Key, kv.Value.Count), FontWeight = FontWeight.SemiBold };
+            var names = new TextBlock { Text = string.Join(", ", kv.Value.Take(6)) + (kv.Value.Count > 6 ? Loc.TF(" và {0} file nữa", kv.Value.Count - 6) : ""), TextWrapping = TextWrapping.Wrap };
             names.Classes.Add("muted");
             var stack = new StackPanel { Spacing = 2 };
             stack.Children.Add(name);
@@ -329,7 +334,7 @@ public partial class LibraryView : UserControl
 
     async void OnTextCheckOpen(object? s, RoutedEventArgs e)
     {
-        ShowInfo("Kiểm tra chữ", "Đang đo chữ trong các slide của thư viện...");
+        ShowInfo(Loc.T("Kiểm tra chữ"), Loc.T("Đang đo chữ trong các slide của thư viện..."));
         int ok = 0, skipped = 0;
         var bad = new List<(string Title, IReadOnlyList<SlideTextCheck.Issue> Issues)>();
         try
@@ -348,15 +353,15 @@ public partial class LibraryView : UserControl
         catch (Exception ex)
         {
             Logger.Error("Kiểm tra chữ cả thư viện lỗi", ex);
-            InfoIntro.Text = "Không kiểm tra được: " + ex.Message;
+            InfoIntro.Text = Loc.T("Không kiểm tra được: ") + ex.Message;
             return;
         }
-        InfoIntro.Text = $"Đã kiểm tra {ok} file .pptx" + (skipped > 0 ? $", {skipped} file chưa kiểm tra được (.ppt cũ, mất hoặc lỗi)" : "") + ". " +
-            (bad.Count == 0 ? "Không thấy slide chữ quá nhỏ hay tràn khung."
-                : $"{bad.Count} file nên xem lại (dưới {SlideTextCheck.MinPt:0} pt là khó đọc từ xa). Đây là ước lượng, hãy mở xem trước khi sửa.");
+        InfoIntro.Text = Loc.TF("Đã kiểm tra {0} file .pptx", ok) + (skipped > 0 ? Loc.TF(", {0} file chưa kiểm tra được (.ppt cũ, mất hoặc lỗi)", skipped) : "") + ". " +
+            (bad.Count == 0 ? Loc.T("Không thấy slide chữ quá nhỏ hay tràn khung.")
+                : Loc.TF("{0} file nên xem lại (dưới {1} pt là khó đọc từ xa). Đây là ước lượng, hãy mở xem trước khi sửa.", bad.Count, SlideTextCheck.MinPt.ToString("0")));
         foreach (var (title, issues) in bad.Take(200))
         {
-            var name = new TextBlock { Text = $"{title}  ·  {issues.Count} slide", FontWeight = FontWeight.SemiBold };
+            var name = new TextBlock { Text = Loc.TF("{0}  ·  {1} slide", title, issues.Count), FontWeight = FontWeight.SemiBold };
             var text = new TextBlock { Text = string.Join("; ", issues.Take(10).Select(i => i.Text)) + (issues.Count > 10 ? "; …" : ""), TextWrapping = TextWrapping.Wrap };
             text.Classes.Add("muted");
             var stack = new StackPanel { Spacing = 2 };
@@ -411,19 +416,19 @@ public partial class LibraryView : UserControl
         catch (Exception ex)
         {
             Logger.Error("Không lập được gợi ý mùa và phần lễ", ex);
-            MainWindow.Current?.Toast("Không đọc được thư viện để gợi ý: " + ex.Message);
+            MainWindow.Current?.Toast(Loc.T("Không đọc được thư viện để gợi ý: ") + ex.Message);
             return;
         }
         if (groups.Count == 0)
         {
-            if (!afterImport) MainWindow.Current?.Toast("Mọi bài đã có mùa hoặc phần lễ");
+            if (!afterImport) MainWindow.Current?.Toast(Loc.T("Mọi bài đã có mùa hoặc phần lễ"));
             return;
         }
         _tagGroups.Clear();
         _tagGroups.AddRange(groups);
         int total = groups.Sum(g => g.Songs.Count);
         int known = groups.Where(g => g.HasSuggestion).Sum(g => g.Songs.Count);
-        TagIntro.Text = $"{total} bài chưa có mùa và phần lễ; đoán được {known} bài từ tên file và tên thư mục. Đây chỉ là gợi ý: bỏ chọn nhóm sai hoặc đổi mùa, phần lễ của nhóm, rồi bấm Lưu. Nhóm để \"Bỏ qua\" vẫn chưa phân loại, mở lại bằng nút \"Gợi ý mùa / phần lễ\".";
+        TagIntro.Text = Loc.TF("{0} bài chưa có mùa và phần lễ; đoán được {1} bài từ tên file và tên thư mục. Đây chỉ là gợi ý: bỏ chọn nhóm sai hoặc đổi mùa, phần lễ của nhóm, rồi bấm Lưu. Nhóm để \"Bỏ qua\" vẫn chưa phân loại, mở lại bằng nút \"Gợi ý mùa / phần lễ\".", total, known);
         BuildTagUi();
         TagBox.IsVisible = true;
     }
@@ -435,37 +440,37 @@ public partial class LibraryView : UserControl
         {
             var apply = new ToggleButton { IsChecked = g.Apply };
             apply.Classes.Add("chip");
-            void SetApplyText() => apply.Content = apply.IsChecked == true ? "✓ Áp dụng" : "Bỏ qua";
+            void SetApplyText() => apply.Content = Loc.T(apply.IsChecked == true ? "✓ Áp dụng" : "Bỏ qua");
             SetApplyText();
             apply.Click += (_, _) =>
             {
                 if (apply.IsChecked == true && g.Seasons.Count == 0 && g.Parts.Count == 0)
                 {
                     apply.IsChecked = false;
-                    MainWindow.Current?.Toast("Chọn mùa hoặc phần lễ cho nhóm này trước");
+                    MainWindow.Current?.Toast(Loc.T("Chọn mùa hoặc phần lễ cho nhóm này trước"));
                 }
                 g.Apply = apply.IsChecked == true;
                 SetApplyText();
             };
 
             string label = g.HasSuggestion
-                ? "Gợi ý: " + string.Join(" · ", g.Seasons.Concat(g.Parts)) + $"  ({g.Songs.Count} bài)"
-                : $"Chưa nhận ra mùa hay phần lễ  ({g.Songs.Count} bài)";
+                ? Loc.T("Gợi ý: ") + string.Join(" · ", g.Seasons.Concat(g.Parts).Select(Loc.T)) + Loc.TF("  ({0} bài)", g.Songs.Count)
+                : Loc.TF("Chưa nhận ra mùa hay phần lễ  ({0} bài)", g.Songs.Count);
             var head = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
             var title = new TextBlock { Text = label, FontWeight = Avalonia.Media.FontWeight.SemiBold, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
             Grid.SetColumn(title, 1);
             head.Children.Add(apply);
             head.Children.Add(title);
 
-            string names = string.Join(", ", g.Songs.Take(6).Select(x => x.Title)) + (g.Songs.Count > 6 ? $" và {g.Songs.Count - 6} bài nữa" : "");
+            string names = string.Join(", ", g.Songs.Take(6).Select(x => x.Title)) + (g.Songs.Count > 6 ? Loc.TF(" và {0} bài nữa", g.Songs.Count - 6) : "");
             var namesText = new TextBlock { Text = names, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
             namesText.Classes.Add("muted");
 
             var stack = new StackPanel { Spacing = 6 };
             stack.Children.Add(head);
             stack.Children.Add(namesText);
-            stack.Children.Add(TagChips("MÙA", SampleData.Seasons, g.Seasons, g, apply, SetApplyText));
-            stack.Children.Add(TagChips("PHẦN LỄ", SampleData.Parts, g.Parts, g, apply, SetApplyText));
+            stack.Children.Add(TagChips(Loc.T("MÙA"), SampleData.Seasons, g.Seasons, g, apply, SetApplyText));
+            stack.Children.Add(TagChips(Loc.T("PHẦN LỄ"), SampleData.Parts, g.Parts, g, apply, SetApplyText));
             var box = new Border { Child = stack };
             box.Classes.Add("panel");
             TagGroups.Children.Add(box);
@@ -479,7 +484,7 @@ public partial class LibraryView : UserControl
         var wrap = new WrapPanel();
         foreach (var it in items)
         {
-            var t = new ToggleButton { Content = it, IsChecked = chosen.Contains(it) };
+            var t = new ToggleButton { Content = Loc.T(it), IsChecked = chosen.Contains(it) };
             t.Classes.Add("chip");
             t.Click += (_, _) =>
             {
@@ -505,19 +510,19 @@ public partial class LibraryView : UserControl
             .Where(g => g.Apply && (g.Seasons.Count > 0 || g.Parts.Count > 0))
             .SelectMany(g => g.Songs.Select(song => (song.Id, g.Seasons.ToArray(), g.Parts.ToArray())))
             .ToList();
-        if (items.Count == 0) { MainWindow.Current?.Toast("Chưa có nhóm nào được chọn để lưu"); return; }
+        if (items.Count == 0) { MainWindow.Current?.Toast(Loc.T("Chưa có nhóm nào được chọn để lưu")); return; }
         TagSaveBtn.IsEnabled = false;
         try
         {
             int n = await Task.Run(() => LibraryDb.Instance.ApplyTags(items));
             TagBox.IsVisible = false;
-            MainWindow.Current?.Toast($"Đã gán mùa và phần lễ cho {n} bài");
+            MainWindow.Current?.Toast(Loc.TF("Đã gán mùa và phần lễ cho {0} bài", n));
             await RefreshListAsync();
         }
         catch (Exception ex)
         {
             Logger.Error("Lưu mùa và phần lễ lỗi", ex);
-            MainWindow.Current?.Toast("Không lưu được: " + ex.Message);
+            MainWindow.Current?.Toast(Loc.T("Không lưu được: ") + ex.Message);
         }
         finally { TagSaveBtn.IsEnabled = true; }
     }
@@ -539,6 +544,42 @@ public partial class LibraryView : UserControl
         catch (Exception ex) { Logger.Error("Chọn mùa theo Chúa nhật tới lỗi", ex); }
     }
 
+    /// <summary>Hiện tên mùa, phần lễ (lưu tiếng Việt) theo ngôn ngữ đang chọn trong ô chọn.</summary>
+    static readonly FuncDataTemplate<string> LocItem = new((v, _) => new TextBlock { Text = Loc.T(v ?? "") });
+
+    /// <summary>14.3: nút VI/EN cạnh Menu; chữ do code gán được vẽ lại khi đổi ngôn ngữ.</summary>
+    void OnLang(object? s, RoutedEventArgs e)
+    {
+        try { Loc.Set(Loc.IsEn ? "vi" : "en"); }
+        catch (Exception ex) { Logger.Error("Đổi ngôn ngữ lỗi", ex); }
+    }
+
+    void RefreshLang()
+    {
+        LangLbl.Text = Loc.IsEn ? "EN" : "VI";
+        ToolTip.SetTip(LangBtn, Loc.IsEn ? "Language: English. Click to switch to Tiếng Việt" : "Ngôn ngữ: Tiếng Việt. Bấm để đổi sang English");
+        AutomationProperties.SetName(LangBtn, Loc.IsEn ? "Language: English" : "Ngôn ngữ: Tiếng Việt");
+        MassDay.Watermark = Loc.T("Chọn ngày lễ");
+        SavedOrders.PlaceholderText = Loc.IsEn ? "Saved Masses" : "Lễ đã lưu";
+    }
+
+    void OnLangChanged()
+    {
+        try
+        {
+            RefreshLang();
+            int pi = AddPartBox.SelectedIndex;
+            AddPartBox.ItemsSource = null;
+            AddPartBox.ItemsSource = OrderStore.KnownParts();
+            AddPartBox.SelectedIndex = Math.Max(0, pi);
+            Rebuild();
+            RenderCards();
+            _ = RefreshListAsync();
+            if (TagBox.IsVisible) BuildTagUi();
+        }
+        catch (Exception ex) { Logger.Error("Dịch màn Thư viện lỗi", ex); }
+    }
+
     void Rebuild()
     {
         BuildChips(SeasonChips, SampleData.Seasons, () => _season, v => _season = v);
@@ -555,7 +596,7 @@ public partial class LibraryView : UserControl
             panel.Children.Clear();
             foreach (var it in items)
             {
-                var b = new Button { Content = it };
+                var b = new Button { Content = Loc.T(it), Tag = it };
                 b.Classes.Add("chip");
                 b.Click += (_, _) =>
                 {
@@ -567,9 +608,9 @@ public partial class LibraryView : UserControl
                 panel.Children.Add(b);
             }
         }
-        foreach (var b in panel.Children.OfType<Button>()) b.Classes.Set("active", (b.Content as string) == get());
-        var (drop, title) = panel == SeasonChips ? (SeasonBtn, "Theo Mùa") : (PartBtn, "Phần lễ");
-        drop.Content = (get().Length > 0 ? title + ": " + get() : title) + " ▾";
+        foreach (var b in panel.Children.OfType<Button>()) { b.Content = Loc.T((string)b.Tag!); b.Classes.Set("active", (b.Tag as string) == get()); }
+        var (drop, title) = panel == SeasonChips ? (SeasonBtn, Loc.T("Theo Mùa")) : (PartBtn, Loc.T("Phần lễ"));
+        drop.Content = (get().Length > 0 ? title + ": " + Loc.T(get()) : title) + " ▾";
         drop.Classes.Set("active", get().Length > 0);
     }
 
@@ -583,29 +624,29 @@ public partial class LibraryView : UserControl
     {
         var preview = new Button();
         preview.Classes.Add("chip");
-        preview.Content = "Xem trước";
+        preview.Content = Loc.T("Xem trước");
         preview.Click += async (_, _) =>
         {
             try { if (TopOf() is Window top && await SongPreviewDialog.ShowAsync(top, song)) ChooseSlotFor(song, preview); }
-            catch (Exception ex) { Logger.Error("Xem trước bài lỗi", ex); MainWindow.Current?.Toast("Không xem trước được: " + ex.Message); }
+            catch (Exception ex) { Logger.Error("Xem trước bài lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xem trước được: ") + ex.Message); }
         };
-        ToolTip.SetTip(preview, "Xem lời của bài (đọc từ file)");
+        ToolTip.SetTip(preview, Loc.T("Xem lời của bài (đọc từ file)"));
         var add = new Button();
         add.Classes.Add("chip");
-        add.Content = "+ Vào lễ";
+        add.Content = Loc.T("+ Vào lễ");
         add.Click += (_, _) => ChooseSlotFor(song, add);
         var buttons = new WrapPanel();
         buttons.Children.Add(preview);
         buttons.Children.Add(add);
 
         // 12.3d: Xuất và Xoá chỉ hiện khi rê chuột (hoặc chạm) lên thẻ
-        var export = new Button { Content = "Xuất" };
+        var export = new Button { Content = Loc.T("Xuất") };
         export.Classes.Add("chip");
-        ToolTip.SetTip(export, "Chép file của bài này ra một thư mục (ví dụ USB)");
+        ToolTip.SetTip(export, Loc.T("Chép file của bài này ra một thư mục (ví dụ USB)"));
         export.Click += (_, _) => ExportSong(song);
-        var remove = new Button { Content = "Xoá" };
+        var remove = new Button { Content = Loc.T("Xoá") };
         remove.Classes.Add("chip");
-        ToolTip.SetTip(remove, "Xoá bài khỏi thư viện (file .pptx trên máy không bị xoá)");
+        ToolTip.SetTip(remove, Loc.T("Xoá bài khỏi thư viện (file .pptx trên máy không bị xoá)"));
         remove.Click += (_, _) => RemoveSongFromLibrary(song);
         var hover = new WrapPanel { Opacity = 0, IsHitTestVisible = false };   // giữ chỗ, chỉ mờ/hiện: đổi IsVisible làm thẻ co giãn theo chuột nên giật
         hover.Children.Add(export);
@@ -613,7 +654,7 @@ public partial class LibraryView : UserControl
 
         var title = new TextBlock { Text = c.Title.ToUpperInvariant(), Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         title.Classes.Add("caps");
-        var info = new TextBlock { Text = $"{c.FirstLine} · {c.Part}\nHát gần nhất: {c.LastSung}", TextWrapping = TextWrapping.Wrap };
+        var info = new TextBlock { Text = Loc.TF("{0} · {1}\nHát gần nhất: {2}", c.FirstLine, c.Part, c.LastSung), TextWrapping = TextWrapping.Wrap };
         info.Classes.Add("muted");
 
         var stack = new StackPanel { Spacing = 6 };
@@ -626,17 +667,17 @@ public partial class LibraryView : UserControl
         {
             song = now;
             for (int i = 0; i < _filtered.Count; i++) if (_filtered[i].Song.Id == now.Id) _filtered[i] = _filtered[i] with { Song = now };
-            string p = now.Parts.Length > 0 ? string.Join(", ", now.Parts) : "chưa có phần lễ";
-            if (now.Seasons.Length > 0) p += " · " + string.Join(", ", now.Seasons);
-            info.Text = $"{c.FirstLine} · {p}\nHát gần nhất: {c.LastSung}";
+            string p = now.Parts.Length > 0 ? string.Join(", ", now.Parts.Select(Loc.T)) : Loc.T("chưa có phần lễ");
+            if (now.Seasons.Length > 0) p += " · " + string.Join(", ", now.Seasons.Select(Loc.T));
+            info.Text = Loc.TF("{0} · {1}\nHát gần nhất: {2}", c.FirstLine, p, c.LastSung);
         }
-        stack.Children.Add(TagCombo("Chọn mùa", SampleData.Seasons, song.Seasons, async v =>
+        stack.Children.Add(TagCombo(Loc.T("Chọn mùa"), SampleData.Seasons, song.Seasons, async v =>
         {
             long id = song.Id;
             await System.Threading.Tasks.Task.Run(() => LibraryDb.Instance.SetSeasons(id, new[] { v }));
             Retag(song with { Seasons = new[] { v } });
         }));
-        stack.Children.Add(TagCombo("Chọn phần lễ", SampleData.Parts, song.Parts, async v =>
+        stack.Children.Add(TagCombo(Loc.T("Chọn phần lễ"), SampleData.Parts, song.Parts, async v =>
         {
             long id = song.Id;
             await System.Threading.Tasks.Task.Run(() => LibraryDb.Instance.SetParts(id, new[] { v }));
@@ -650,7 +691,7 @@ public partial class LibraryView : UserControl
         card.PointerEntered += (_, _) => { hover.Opacity = 1; hover.IsHitTestVisible = true; };
         card.PointerExited += (_, _) => { hover.Opacity = 0; hover.IsHitTestVisible = false; };
         // 4.2: giữ chuột trên thẻ rồi kéo sang một ô soạn lễ (nút bấm trên thẻ không bị ảnh hưởng)
-        ToolTip.SetTip(card, "Kéo thả bài vào ô bên phải");
+        ToolTip.SetTip(card, Loc.T("Kéo thả bài vào ô bên phải"));
         card.PointerPressed += async (_, e) =>
         {
             if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
@@ -681,13 +722,13 @@ public partial class LibraryView : UserControl
     /// làm thẻ bị thay mới, ô chọn đóng mất, không chọn được và màn giật.</summary>
     ComboBox TagCombo(string hint, string[] all, string[] current, Func<string, Task> save)
     {
-        var box = new ComboBox { PlaceholderText = hint, ItemsSource = all, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+        var box = new ComboBox { PlaceholderText = hint, ItemsSource = all, ItemTemplate = LocItem, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
         box.SelectedItem = current.Length > 0 ? current[0] : null;
         box.SelectionChanged += async (_, _) =>
         {
             if (box.SelectedItem is not string v) return;
             try { await save(v); }
-            catch (Exception ex) { Logger.Error("Gán mùa/phần lễ lỗi", ex); MainWindow.Current?.Toast("Không lưu được: " + ex.Message); }
+            catch (Exception ex) { Logger.Error("Gán mùa/phần lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không lưu được: ") + ex.Message); }
         };
         return box;
     }
@@ -698,14 +739,14 @@ public partial class LibraryView : UserControl
         try
         {
             var path = FileOf(song);
-            if (path.Length == 0 || !File.Exists(path)) { MainWindow.Current?.Toast($"Bài \"{song.Title}\" không còn file trên máy"); return; }
+            if (path.Length == 0 || !File.Exists(path)) { MainWindow.Current?.Toast(Loc.TF("Bài \"{0}\" không còn file trên máy", song.Title)); return; }
             if (TopOf() is not Window top) return;
-            var picked = await top.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Chọn thư mục để xuất bài" });
+            var picked = await top.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = Loc.T("Chọn thư mục để xuất bài") });
             if (picked.Count == 0) return;
             var r = SongExport.Run(new[] { (song.Title, "", path) }, picked[0].Path.LocalPath);
-            MainWindow.Current?.Toast(r.Copied > 0 ? $"Đã xuất \"{song.Title}\"" : r.Failed > 0 ? "Chép file lỗi, xem nhật ký" : "Không xuất được");
+            MainWindow.Current?.Toast(r.Copied > 0 ? Loc.TF("Đã xuất \"{0}\"", song.Title) : Loc.T(r.Failed > 0 ? "Chép file lỗi, xem nhật ký" : "Không xuất được"));
         }
-        catch (Exception ex) { Logger.Error("Xuất bài lỗi", ex); MainWindow.Current?.Toast("Không xuất được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Xuất bài lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xuất được: ") + ex.Message); }
     }
 
     /// <summary>12.3d: xoá bài khỏi thư viện (hỏi mã PIN nếu đã đặt). Không xoá file .pptx trên máy.</summary>
@@ -714,12 +755,12 @@ public partial class LibraryView : UserControl
         try
         {
             if (TopOf() is not Window top) return;
-            if (!await PinDialog.AllowAsync(top, $"xoá bài \"{song.Title}\" khỏi thư viện")) return;
+            if (!await PinDialog.AllowAsync(top, Loc.TF("xoá bài \"{0}\" khỏi thư viện", song.Title))) return;
             LibraryDb.Instance.DeleteSong(song.Id);
-            MainWindow.Current?.Toast($"Đã xoá \"{song.Title}\" khỏi thư viện. File .pptx trên máy không bị xoá");
+            MainWindow.Current?.Toast(Loc.TF("Đã xoá \"{0}\" khỏi thư viện. File .pptx trên máy không bị xoá", song.Title));
             await RefreshListAsync();
         }
-        catch (Exception ex) { Logger.Error("Xoá bài lỗi", ex); MainWindow.Current?.Toast("Không xoá được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Xoá bài lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xoá được: ") + ex.Message); }
     }
 
     // ---------- 3.5 + 3.6: danh sách bài thật, tìm theo tên và lời, lọc mùa và phần lễ ----------
@@ -759,20 +800,20 @@ public partial class LibraryView : UserControl
 
             bool hasQuery = TextUtil.Plain(q).Length > 0;
             var filters = new List<string>();
-            if (season.Length > 0) filters.Add(season);
-            if (part.Length > 0) filters.Add(part);
-            string head = hasQuery ? $"{_filtered.Count} bài khớp \"{q.Trim()}\" (tên bài xếp trước, rồi tới lời bài)" : $"{_filtered.Count} bài";
-            if (filters.Count > 0) head += " · lọc: " + string.Join(", ", filters);
+            if (season.Length > 0) filters.Add(Loc.T(season));
+            if (part.Length > 0) filters.Add(Loc.T(part));
+            string head = hasQuery ? Loc.TF("{0} bài khớp \"{1}\" (tên bài xếp trước, rồi tới lời bài)", _filtered.Count, q.Trim()) : Loc.TF("{0} bài", _filtered.Count);
+            if (filters.Count > 0) head += Loc.T(" · lọc: ") + string.Join(", ", filters);
             head += ".";
             if (_autoSeason.Length > 0 && season == _autoSeason)
-                head += $" Mùa được chọn sẵn theo Chúa nhật tới ({LiturgyCalendar.Describe(LiturgyCalendar.NextSunday(DateOnly.FromDateTime(DateTime.Today))).Label}); bấm lại nút mùa để bỏ lọc.";
-            if (res.Hidden > 0) head += $" {res.Hidden} bài chưa có mùa hoặc phần lễ nên không hiện khi lọc (bấm \"Gợi ý mùa / phần lễ\" để phân loại).";
+                head += Loc.TF(" Mùa được chọn sẵn theo Chúa nhật tới ({0}); bấm lại nút mùa để bỏ lọc.", LiturgyCalendar.Describe(LiturgyCalendar.NextSunday(DateOnly.FromDateTime(DateTime.Today))).Display);
+            if (res.Hidden > 0) head += Loc.TF(" {0} bài chưa có mùa hoặc phần lễ nên không hiện khi lọc (bấm \"Gợi ý mùa / phần lễ\" để phân loại).", res.Hidden);
             if (_indexNote.Length > 0) head += " " + _indexNote;
 
             if (res.LibraryCount == 0)
-                EmptyHint.Text = "Thư viện đang trống. Bấm \"Nhập file / thư mục\" hoặc kéo thả file .pptx, thư mục chứa bài hát vào cửa sổ này.";
+                EmptyHint.Text = Loc.T("Thư viện đang trống. Bấm \"Nhập file / thư mục\" hoặc kéo thả file .pptx, thư mục chứa bài hát vào cửa sổ này.");
             else if (_filtered.Count == 0)
-                EmptyHint.Text = hasQuery || filters.Count > 0 ? "Không có bài nào khớp. Thử gõ ít chữ hơn hoặc bấm lại nút đang chọn để bỏ lọc." : "";
+                EmptyHint.Text = hasQuery || filters.Count > 0 ? Loc.T("Không có bài nào khớp. Thử gõ ít chữ hơn hoặc bấm lại nút đang chọn để bỏ lọc.") : "";
             else EmptyHint.Text = "";
             EmptyHint.IsVisible = EmptyHint.Text.Length > 0;
             ShowSearchStatus(res.LibraryCount == 0 ? _indexNote : head);
@@ -780,7 +821,7 @@ public partial class LibraryView : UserControl
         catch (Exception ex)
         {
             Logger.Error("Nạp danh sách bài lỗi", ex);
-            if (gen == _searchGen) ShowSearchStatus("Không nạp được danh sách bài: " + ex.Message);
+            if (gen == _searchGen) ShowSearchStatus(Loc.T("Không nạp được danh sách bài: ") + ex.Message);
         }
     }
 
@@ -812,14 +853,14 @@ public partial class LibraryView : UserControl
         Cards.ItemsSource = _filtered.Take(_shown).Select(i =>
         {
             var s = i.Song;
-            string parts = s.Parts.Length > 0 ? string.Join(", ", s.Parts) : "chưa có phần lễ";
-            if (s.Seasons.Length > 0) parts += " · " + string.Join(", ", s.Seasons);
-            string line = i.Snippet.Length == 0 ? "chưa đọc được lời" : i.Snippet.Length > 60 ? i.Snippet[..60] + "…" : i.Snippet;
-            return MakeCard(new SongCard(s.Title, line, parts, s.LastSung?.ToString("dd/MM/yyyy") ?? "chưa có"), s, i.Preview, 40);
+            string parts = s.Parts.Length > 0 ? string.Join(", ", s.Parts.Select(Loc.T)) : Loc.T("chưa có phần lễ");
+            if (s.Seasons.Length > 0) parts += " · " + string.Join(", ", s.Seasons.Select(Loc.T));
+            string line = i.Snippet.Length == 0 ? Loc.T("chưa đọc được lời") : i.Snippet.Length > 60 ? i.Snippet[..60] + "…" : i.Snippet;
+            return MakeCard(new SongCard(s.Title, line, parts, s.LastSung?.ToString("dd/MM/yyyy") ?? Loc.T("chưa có")), s, i.Preview, 40);
         }).ToList();
         int left = _filtered.Count - _shown;
         MoreBtn.IsVisible = left > 0;
-        if (left > 0) MoreBtn.Content = $"Hiện thêm {Math.Min(PageSize, left)} bài (còn {left})";
+        if (left > 0) MoreBtn.Content = Loc.TF("Hiện thêm {0} bài (còn {1})", Math.Min(PageSize, left), left);
     }
 
     void OnMore(object? s, RoutedEventArgs e)
@@ -837,14 +878,14 @@ public partial class LibraryView : UserControl
         {
             var progress = new Progress<(int Done, int Total)>(p =>
             {
-                if (p.Total > 0 && p.Done < p.Total) ShowSearchStatus($"Đang đọc lời bài hát {p.Done}/{p.Total} file... (tìm theo tên dùng được ngay)");
+                if (p.Total > 0 && p.Done < p.Total) ShowSearchStatus(Loc.TF("Đang đọc lời bài hát {0}/{1} file... (tìm theo tên dùng được ngay)", p.Done, p.Total));
             });
             var rep = await Task.Run(() => LibraryDb.Instance.IndexTexts(progress));
             if (rep.Done > 0)
             {
-                _indexNote = $"Đã đọc lời {rep.Lyrics} file.";
-                if (rep.OldPpt > 0) _indexNote += $" {rep.OldPpt} file .ppt cũ chưa đọc được lời (chỉ tìm theo tên).";
-                if (rep.Failed > 0) _indexNote += $" {rep.Failed} file không đọc được.";
+                _indexNote = Loc.TF("Đã đọc lời {0} file.", rep.Lyrics);
+                if (rep.OldPpt > 0) _indexNote += Loc.TF(" {0} file .ppt cũ chưa đọc được lời (chỉ tìm theo tên).", rep.OldPpt);
+                if (rep.Failed > 0) _indexNote += Loc.TF(" {0} file không đọc được.", rep.Failed);
                 Logger.Info("Đọc lời: " + _indexNote);
             }
             await RefreshListAsync();
@@ -906,7 +947,7 @@ public partial class LibraryView : UserControl
 
     // ---------- 4.7: gói lễ ----------
 
-    static readonly Avalonia.Platform.Storage.FilePickerFileType PackageType = new("Gói lễ SMass") { Patterns = new[] { "*.smassle" } };
+    static Avalonia.Platform.Storage.FilePickerFileType PackageType => new(Loc.T("Gói lễ SMass")) { Patterns = new[] { "*.smassle" } };
 
     async void OnUnicodeCopy(object? s, Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -915,14 +956,14 @@ public partial class LibraryView : UserControl
             if (TopOf() is not { } top) return;
             var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
-                Title = "Chọn bài dùng font cũ",
+                Title = Loc.T("Chọn bài dùng font cũ"),
                 FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppsx" } } }
             });
             if (picked.Count == 0 || picked[0].Path is not { IsFile: true } uri) return;
             var (path, runs) = await System.Threading.Tasks.Task.Run(() => UnicodeCopy.Make(uri.LocalPath));
-            MainWindow.Current?.Toast(path == null ? "Không thấy chữ font cũ trong các slide" : $"Đã đổi {runs} đoạn chữ. Bản mới: {path}. Hãy mở xem lại trước khi chiếu", 12);
+            MainWindow.Current?.Toast(path == null ? Loc.T("Không thấy chữ font cũ trong các slide") : Loc.TF("Đã đổi {0} đoạn chữ. Bản mới: {1}. Hãy mở xem lại trước khi chiếu", runs, path), 12);
         }
-        catch (Exception ex) { Logger.Error("Tạo bản Unicode lỗi", ex); MainWindow.Current?.Toast("Không tạo được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Tạo bản Unicode lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không tạo được: ") + ex.Message); }
     }
 
     /// <summary>12.4: xuất tất cả bài trong thư viện.</summary>
@@ -931,22 +972,22 @@ public partial class LibraryView : UserControl
         try
         {
             if (TopOf() is not { } top) return;
-            var picked = await top.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Chọn thư mục để xuất bài hát" });
+            var picked = await top.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = Loc.T("Chọn thư mục để xuất bài hát") });
             if (picked.Count == 0 || picked[0].Path is not { IsFile: true } uri) return;
             var songs = LibraryDb.Instance.List()
                 .SelectMany(song => song.Files.Select(f => (song.Title, song.Parts.FirstOrDefault() ?? "Chưa phân loại", f.Path))).ToList();
             var r = await System.Threading.Tasks.Task.Run(() => SongExport.Run(songs, uri.LocalPath));
-            MainWindow.Current?.Toast($"Đã xuất {r.Copied} file" + (r.Missing > 0 ? $", {r.Missing} file không còn trên máy" : "") + (r.Failed > 0 ? $", {r.Failed} file chép lỗi" : ""), 10);
+            MainWindow.Current?.Toast(Loc.TF("Đã xuất {0} file", r.Copied) + (r.Missing > 0 ? Loc.TF(", {0} file không còn trên máy", r.Missing) : "") + (r.Failed > 0 ? Loc.TF(", {0} file chép lỗi", r.Failed) : ""), 10);
         }
-        catch (Exception ex) { Logger.Error("Xuất bài hát lỗi", ex); MainWindow.Current?.Toast("Không xuất được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Xuất bài hát lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xuất được: ") + ex.Message); }
     }
 
     void OnPackageMenu(object? s, RoutedEventArgs e)
     {
         if (s is not Control anchor) return;
-        var save = new MenuItem { Header = "Xuất gói lễ đang soạn" };
+        var save = new MenuItem { Header = Loc.T("Xuất gói lễ đang soạn") };
         save.Click += (_, _) => ExportPackage();
-        var open = new MenuItem { Header = "Mở gói lễ" };
+        var open = new MenuItem { Header = Loc.T("Mở gói lễ") };
         open.Click += (_, _) => ImportPackage();
         var menu = new MenuFlyout();
         menu.Items.Add(save);
@@ -958,11 +999,11 @@ public partial class LibraryView : UserControl
     {
         try
         {
-            if (_order.Slots.All(x => x.Empty)) { MainWindow.Current?.Toast("Lễ chưa có bài nào"); return; }
+            if (_order.Slots.All(x => x.Empty)) { MainWindow.Current?.Toast(Loc.T("Lễ chưa có bài nào")); return; }
             if (TopOf() is not { } top) return;
             var f = await top.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
             {
-                Title = "Lưu gói lễ",
+                Title = Loc.T("Lưu gói lễ"),
                 SuggestedFileName = "goi-le-" + DateTime.Now.ToString("yyyy-MM-dd") + ".smassle",
                 FileTypeChoices = new[] { PackageType }
             });
@@ -971,9 +1012,9 @@ public partial class LibraryView : UserControl
             string size = ServicePackage.SizeAdvice(ServicePackage.EstimateBytes(order));   // 12.7c
             if (size.Length > 0) MainWindow.Current?.Toast(size, 14);
             var missing = await Task.Run(() => ServicePackage.Export(order, f.Path.LocalPath));
-            MainWindow.Current?.Toast(missing.Count == 0 ? "Đã xuất gói lễ" : "Đã xuất, nhưng THIẾU FILE: " + string.Join(", ", missing), 10);
+            MainWindow.Current?.Toast(missing.Count == 0 ? Loc.T("Đã xuất gói lễ") : Loc.T("Đã xuất, nhưng THIẾU FILE: ") + string.Join(", ", missing), 10);
         }
-        catch (Exception ex) { Logger.Error("Xuất gói lễ lỗi", ex); MainWindow.Current?.Toast("Không xuất được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Xuất gói lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xuất được: ") + ex.Message); }
     }
 
     async void ImportPackage()
@@ -983,7 +1024,7 @@ public partial class LibraryView : UserControl
             if (TopOf() is not Window top) return;
             var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
-                Title = "Mở gói lễ", FileTypeFilter = new[] { PackageType }
+                Title = Loc.T("Mở gói lễ"), FileTypeFilter = new[] { PackageType }
             });
             if (picked.Count == 0) return;
             string path = picked[0].Path.LocalPath;
@@ -1001,16 +1042,16 @@ public partial class LibraryView : UserControl
             RefreshSaved();
             var installed = InstalledFonts();
             if (installed.Count == 0)
-                MainWindow.Current?.Toast("Đã mở gói lễ. Vào \"Kiểm tra font\" để xem máy này có thiếu font không", 10);
+                MainWindow.Current?.Toast(Loc.T("Đã mở gói lễ. Vào \"Kiểm tra font\" để xem máy này có thiếu font không"), 10);
             else
             {
                 var miss = FontChecker.MissingAmong(await Task.Run(() => ServicePackage.FontsNeeded(path)), installed);
                 MainWindow.Current?.Toast(miss.Count == 0
-                    ? "Đã mở gói lễ. Máy này đủ font cho các bài trong gói"
-                    : $"Đã mở gói lễ. Máy này chưa cài font: {string.Join(", ", miss.Take(6))}{(miss.Count > 6 ? $" và {miss.Count - 6} font nữa" : "")}." + AppFonts.HintFor(miss), miss.Count == 0 ? 8 : 18);
+                    ? Loc.T("Đã mở gói lễ. Máy này đủ font cho các bài trong gói")
+                    : Loc.TF("Đã mở gói lễ. Máy này chưa cài font: {0}{1}.", string.Join(", ", miss.Take(6)), miss.Count > 6 ? Loc.TF(" và {0} font nữa", miss.Count - 6) : "") + AppFonts.HintFor(miss), miss.Count == 0 ? 8 : 18);
             }
         }
-        catch (Exception ex) { Logger.Error("Mở gói lễ lỗi", ex); MainWindow.Current?.Toast("Không mở được gói: " + ex.Message, 8); }
+        catch (Exception ex) { Logger.Error("Mở gói lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được gói: ") + ex.Message, 8); }
     }
 
     void RefreshSaved()
@@ -1042,7 +1083,7 @@ public partial class LibraryView : UserControl
     {
         if (!TrySaveOrder()) return;
         OnNewOrder(null, new RoutedEventArgs());
-        MainWindow.Current?.Toast("Đã lưu lễ trước và mở lễ mới", 4);
+        MainWindow.Current?.Toast(Loc.T("Đã lưu lễ trước và mở lễ mới"), 4);
     }
 
     /// <summary>Trả về true khi đã ghi được lễ.</summary>
@@ -1055,7 +1096,7 @@ public partial class LibraryView : UserControl
             if (name.Length > 0 && !name.Equals(_order.Name, StringComparison.OrdinalIgnoreCase) && store.Exists(name) && _overwrite != name)
             {
                 _overwrite = name;
-                MainWindow.Current?.Toast("Đã có lễ tên này. Bấm Lưu lần nữa để ghi đè.", 5);
+                MainWindow.Current?.Toast(Loc.T("Đã có lễ tên này. Bấm Lưu lần nữa để ghi đè."), 5);
                 return false;
             }
             _order.Name = name;
@@ -1063,10 +1104,10 @@ public partial class LibraryView : UserControl
             _overwrite = "";
             OrderChanged();
             RefreshSaved();
-            MainWindow.Current?.Toast("Đã lưu lễ " + name);
+            MainWindow.Current?.Toast(Loc.T("Đã lưu lễ ") + name);
             return true;
         }
-        catch (Exception ex) { Logger.Error("Lưu lễ lỗi", ex); MainWindow.Current?.Toast("Không lưu được: " + ex.Message); return false; }
+        catch (Exception ex) { Logger.Error("Lưu lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không lưu được: ") + ex.Message); return false; }
     }
 
     void OnNewOrder(object? s, RoutedEventArgs e)
@@ -1079,7 +1120,7 @@ public partial class LibraryView : UserControl
 
     void OnOpenOrder(object? s, RoutedEventArgs e)
     {
-        if (SavedOrders.SelectedItem is not string name) { MainWindow.Current?.Toast("Chọn một lễ đã lưu trước"); return; }
+        if (SavedOrders.SelectedItem is not string name) { MainWindow.Current?.Toast(Loc.T("Chọn một lễ đã lưu trước")); return; }
         OpenOrderByName(name);
     }
 
@@ -1087,13 +1128,13 @@ public partial class LibraryView : UserControl
     public void OpenOrderByName(string name)
     {
         var o = OrderStore.Instance.Load(name);
-        if (o == null) { MainWindow.Current?.Toast("Không mở được lễ này"); return; }
+        if (o == null) { MainWindow.Current?.Toast(Loc.T("Không mở được lễ này")); return; }
         _order = o;
         OrderName.Text = o.Name;
         OrderChanged();
         int gone = o.Slots.Count(x => x.Path.Length > 0 && !File.Exists(x.Path));
-        if (gone > 0) MainWindow.Current?.Toast($"{gone} bài trong lễ này không còn file trên máy", 6);
-        else MainWindow.Current?.Toast("Đã mở lễ " + name);
+        if (gone > 0) MainWindow.Current?.Toast(Loc.TF("{0} bài trong lễ này không còn file trên máy", gone), 6);
+        else MainWindow.Current?.Toast(Loc.T("Đã mở lễ ") + name);
     }
 
     /// <summary>Tên các lễ đã lưu (mới nhất trước nếu kho trả theo thứ tự đó).</summary>
@@ -1103,14 +1144,14 @@ public partial class LibraryView : UserControl
     {
         try
         {
-            if (SavedOrders.SelectedItem is not string name) { MainWindow.Current?.Toast("Chọn một lễ đã lưu trước"); return; }
-            if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, $"xoá lễ \"{name}\"")) return;
+            if (SavedOrders.SelectedItem is not string name) { MainWindow.Current?.Toast(Loc.T("Chọn một lễ đã lưu trước")); return; }
+            if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, Loc.TF("xoá lễ \"{0}\"", name))) return;
             OrderStore.Instance.Delete(name);
             RefreshSaved();
             BuildSlots();
-            w.Toast("Đã xoá lễ " + name);
+            w.Toast(Loc.T("Đã xoá lễ ") + name);
         }
-        catch (Exception ex) { Logger.Error("Xoá lễ lỗi", ex); MainWindow.Current?.Toast("Không xoá được lễ"); }
+        catch (Exception ex) { Logger.Error("Xoá lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xoá được lễ")); }
     }
 
     /// <summary>Thả bài hoặc ô khác vào ô thứ i.</summary>
@@ -1148,7 +1189,7 @@ public partial class LibraryView : UserControl
             if (TopOf() is not { } top) return;
             var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
-                Title = "Chọn các file .pptx của thánh lễ",
+                Title = Loc.T("Chọn các file .pptx của thánh lễ"),
                 AllowMultiple = true,
                 FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx" } } }
             });
@@ -1171,13 +1212,13 @@ public partial class LibraryView : UserControl
                 else unknown.Add(System.IO.Path.GetFileNameWithoutExtension(f.Path));
             }
             OrderChanged();
-            MainWindow.Current?.Toast($"Đã tự xếp {placed} bài. Hãy kiểm tra lại." +
-                (unknown.Count > 0 ? " Chưa nhận ra (tự kéo vào ô): " + string.Join(", ", unknown) : ""), 14);
+            MainWindow.Current?.Toast(Loc.TF("Đã tự xếp {0} bài. Hãy kiểm tra lại.", placed) +
+                (unknown.Count > 0 ? Loc.T(" Chưa nhận ra (tự kéo vào ô): ") + string.Join(", ", unknown) : ""), 14);
         }
         catch (Exception ex)
         {
             Logger.Error("Tự xếp lễ lỗi", ex);
-            MainWindow.Current?.Toast("Không tự xếp được: " + ex.Message);
+            MainWindow.Current?.Toast(Loc.T("Không tự xếp được: ") + ex.Message);
         }
     }
 
@@ -1187,7 +1228,7 @@ public partial class LibraryView : UserControl
         {
             if (OrderStore.Instance.Latest() is not { } last)
             {
-                MainWindow.Current?.Toast("Chưa có lễ nào đã lưu để nhân bản");
+                MainWindow.Current?.Toast(Loc.T("Chưa có lễ nào đã lưu để nhân bản"));
                 return;
             }
             var from = last.Name;
@@ -1197,14 +1238,14 @@ public partial class LibraryView : UserControl
             _order = last;
             OrderName.Text = last.Name;
             OrderChanged();
-            MainWindow.Current?.Toast($"Đã nhân bản từ \"{from}\". Sửa xong bấm Lưu lễ");
+            MainWindow.Current?.Toast(Loc.TF("Đã nhân bản từ \"{0}\". Sửa xong bấm Lưu lễ", from));
         }
-        catch (Exception ex) { Logger.Error("Nhân bản lễ lỗi", ex); MainWindow.Current?.Toast("Không nhân bản được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Nhân bản lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không nhân bản được: ") + ex.Message); }
     }
 
     async void OnShowOrder(object? s, RoutedEventArgs e)
     {
-        if (_order.Slots.All(x => x.Empty || x.Off)) { MainWindow.Current?.Toast("Lễ chưa có bài nào đang bật"); return; }
+        if (_order.Slots.All(x => x.Empty || x.Off)) { MainWindow.Current?.Toast(Loc.T("Lễ chưa có bài nào đang bật")); return; }
         RecordSung();
         if (MainWindow.Current is { } win) await win.ShowOrderAsync(_order);
     }
@@ -1227,20 +1268,20 @@ public partial class LibraryView : UserControl
     void ChooseSlotFor(SongRow song, Control anchor)
     {
         var menu = new MenuFlyout();
-        menu.Items.Add(new MenuItem { Header = $"Cho \"{song.Title}\" vào phần nào?", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = Loc.TF("Cho \"{0}\" vào phần nào?", song.Title), IsEnabled = false });
         int suggest = OrderStore.SuggestSlot(_order, _part, song.Parts);
         for (int i = 0; i < _order.Slots.Count; i++)
         {
             int idx = i;
             var sl = _order.Slots[i];
-            string head = $"{i + 1}. {sl.Part}" + (sl.Off ? " (đang tắt)" : "")
-                + (sl.Empty ? "  · trống" : "  · đang có: " + sl.Title + " (sẽ thay)") + (i == suggest ? "  ★ gợi ý" : "");
+            string head = $"{i + 1}. {Loc.T(sl.Part)}" + (sl.Off ? Loc.T(" (đang tắt)") : "")
+                + (sl.Empty ? Loc.T("  · trống") : Loc.T("  · đang có: ") + sl.Title + Loc.T(" (sẽ thay)")) + (i == suggest ? Loc.T("  ★ gợi ý") : "");
             var item = new MenuItem { Header = head };
             item.Click += (_, _) => PutIntoSlot(song, idx);
             menu.Items.Add(item);
         }
         menu.Items.Add(new Separator());
-        var more = new MenuItem { Header = "+ Thêm phần mới ở cuối rồi cho vào" };
+        var more = new MenuItem { Header = Loc.T("+ Thêm phần mới ở cuối rồi cho vào") };
         more.Click += (_, _) =>
         {
             _order.Slots.Add(new OrderSlot { Part = song.Parts.FirstOrDefault() ?? "Khác" });
@@ -1256,7 +1297,7 @@ public partial class LibraryView : UserControl
         OrderStore.Assign(_order.Slots[idx], song.Id, song.Title, FileOf(song));
         OrderChanged();
         GuideDialog.Mark(GuideDialog.StepAddSong);
-        MainWindow.Current?.Toast($"Đã cho \"{song.Title}\" vào phần {idx + 1}. {_order.Slots[idx].Part}");
+        MainWindow.Current?.Toast(Loc.TF("Đã cho \"{0}\" vào phần {1}. {2}", song.Title, idx + 1, Loc.T(_order.Slots[idx].Part)));
     }
 
     void AddToOrder(SongRow song)
@@ -1276,22 +1317,22 @@ public partial class LibraryView : UserControl
     {
         BuildOrderTemplates();
         bool unsaved = OrderStore.Instance.Unsaved(_order);   // 12.14
-        SaveOrderBtn.Content = unsaved ? "● Lưu lễ" : "Lưu lễ";
-        ToolTip.SetTip(SaveOrderBtn, unsaved ? "Lễ có thay đổi chưa lưu" : "Lễ đã lưu");
+        SaveOrderBtn.Content = Loc.T(unsaved ? "● Lưu lễ" : "Lưu lễ");
+        ToolTip.SetTip(SaveOrderBtn, Loc.T(unsaved ? "Lễ có thay đổi chưa lưu" : "Lễ đã lưu"));
         var day = MassDate.Parse(_order.Date);   // 12.10
         MassDay.SelectedDate = day?.ToDateTime(TimeOnly.MinValue);
-        DayLabel.Text = day is { } dd ? LiturgyCalendar.Describe(dd).Label : "";
+        DayLabel.Text = day is { } dd ? LiturgyCalendar.Describe(dd).Display : "";
         DayLabel.IsVisible = day != null;
-        CountdownBtn.Content = _order.CountdownTime.Length > 0 ? "Đếm ngược: " + _order.CountdownTime : "Đếm ngược: tắt";
+        CountdownBtn.Content = _order.CountdownTime.Length > 0 ? Loc.T("Đếm ngược: ") + _order.CountdownTime : Loc.T("Đếm ngược: tắt");
         Slots.Children.Clear();
         for (int i = 0; i < _order.Slots.Count; i++) {
             Slots.Children.Add(MakeSlot(i));
             var slot = _order.Slots[i];
             if (OrderStore.KindOf(slot.Part) == OrderStore.KindSong)
-                Slots.Children.Add(SlotButton("🎲 Ngẫu nhiên " + slot.Part, "Tự chọn một bài đã phân loại " + slot.Part, () =>
+                Slots.Children.Add(SlotButton(Loc.T("🎲 Ngẫu nhiên ") + Loc.T(slot.Part), Loc.T("Tự chọn một bài đã phân loại ") + Loc.T(slot.Part), () =>
                 {
                     if (PickRandom(slot)) OrderChanged();
-                    else MainWindow.Current?.Toast("Chưa có bài " + slot.Part + " nào được phân loại " + OrderSeason());
+                    else MainWindow.Current?.Toast(Loc.TF("Chưa có bài {0} nào được phân loại {1}", Loc.T(slot.Part), Loc.T(OrderSeason())));
                 }));
         }
         Slots.Children.Add(MakeEndZone());
@@ -1300,7 +1341,7 @@ public partial class LibraryView : UserControl
     /// <summary>Vạch cuối danh sách ô: thả ô mới hoặc một ô đang có vào đây để đưa xuống cuối thứ tự lễ.</summary>
     Border MakeEndZone()
     {
-        var hint = new TextBlock { Text = "▼ Thả vào đây để đưa xuống cuối", FontSize = 12, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        var hint = new TextBlock { Text = Loc.T("▼ Thả vào đây để đưa xuống cuối"), FontSize = 12, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
         hint.Classes.Add("muted");
         var zone = new Border { Padding = new Thickness(6), Background = Brushes.Transparent, Child = hint };
         DragDrop.SetAllowDrop(zone, true);
@@ -1327,7 +1368,7 @@ public partial class LibraryView : UserControl
         var all = OrderStore.Instance.Templates();
         foreach (var t in all)
         {
-            var b = new Button { Content = t.Name, FontSize = 17 };
+            var b = new Button { Content = Loc.T(t.Name), FontSize = 17 };
             b.Classes.Add("chip");
             b.Classes.Set("active", t.Name == _order.Template);
             b.Click += (_, _) => { _order = OrderStore.Apply(t, _order); OrderChanged(); GuideDialog.Mark(GuideDialog.StepType); };
@@ -1349,9 +1390,9 @@ public partial class LibraryView : UserControl
     {
         var slot = _order.Slots[i];
         string kind = OrderStore.KindOf(slot.Part);   // 12.1b: ghi loại phần khi không phải bài hát
-        var name = new TextBlock { Text = $"{i + 1}. " + slot.Part.ToUpperInvariant() + (kind == OrderStore.KindSong ? "" : " · " + kind.ToUpperInvariant()) + (slot.Off ? " · ĐANG TẮT" : "") };
+        var name = new TextBlock { Text = $"{i + 1}. " + Loc.T(slot.Part).ToUpperInvariant() + (kind == OrderStore.KindSong ? "" : " · " + Loc.T(kind).ToUpperInvariant()) + (slot.Off ? Loc.T(" · ĐANG TẮT") : "") };
         name.Classes.Add("caps");
-        var content = new TextBlock { Text = slot.Empty ? "Ô trống" : slot.Title, TextWrapping = TextWrapping.Wrap };
+        var content = new TextBlock { Text = slot.Empty ? Loc.T("Ô trống") : slot.Title, TextWrapping = TextWrapping.Wrap };
         if (slot.Empty) content.Classes.Add("muted");
 
         var dashed = new Rectangle
@@ -1367,17 +1408,17 @@ public partial class LibraryView : UserControl
         if (slot.Off) { name.Opacity = 0.5; content.Opacity = 0.5; }
 
         var buttons = new WrapPanel();
-        buttons.Children.Add(SlotButton(slot.Off ? "Bật" : "Tắt", slot.Off ? "Bật lại phần này để đưa lên màn chiếu" : "Tắt phần này: vẫn giữ bài nhưng không đưa lên màn chiếu",
+        buttons.Children.Add(SlotButton(Loc.T(slot.Off ? "Bật" : "Tắt"), Loc.T(slot.Off ? "Bật lại phần này để đưa lên màn chiếu" : "Tắt phần này: vẫn giữ bài nhưng không đưa lên màn chiếu"),
             () => { slot.Off = !slot.Off; OrderChanged(); }));
-        buttons.Children.Add(SlotButton("Soạn chữ", "Gõ hoặc dán chữ thẳng vào phần này, không cần lưu vào thư viện", () => TypeIntoSlot(slot)));
-        buttons.Children.Add(SlotButton("Video", "Chèn một video (.mp4) vào phần này; video được nhúng vào một slide và phát bằng PowerPoint", () => VideoIntoSlot(slot)));
-        buttons.Children.Add(SlotButton("Kinh", "Chọn một kinh trong thư viện Kinh để đưa vào phần này", () => PrayerIntoSlot(slot)));
-        buttons.Children.Add(SlotButton("Sách", "Chọn một bài trong sách hát cho phần này", () => BookIntoSlot(slot)));
-        buttons.Children.Add(SlotButton("Chọn câu", "Tìm bài, chọn từng câu muốn chiếu và lặp điệp khúc", () => PickIntoSlot(slot)));
-        if (i > 0) buttons.Children.Add(SlotButton("▲", "Đưa bài này lên một ô trong thứ tự lễ", () => { OrderStore.Move(_order, i, i - 1); OrderChanged(); }));
-        if (i < _order.Slots.Count - 1) buttons.Children.Add(SlotButton("▼", "Đưa bài này xuống một ô trong thứ tự lễ", () => { OrderStore.Move(_order, i, i + 1); OrderChanged(); }));
-                buttons.Children.Add(SlotButton("✕", "Bỏ ô này khỏi thứ tự lễ, không xoá bài trong thư viện", () => { _order.Slots.Remove(slot); OrderChanged(); }));
-        buttons.Children.Add(SlotButton("↻", "Reset phần này: bỏ file hoặc các file đang có để nhập bài mới", () => { OrderStore.Assign(slot, 0, "", ""); OrderChanged(); }));
+        buttons.Children.Add(SlotButton(Loc.T("Soạn chữ"), Loc.T("Gõ hoặc dán chữ thẳng vào phần này, không cần lưu vào thư viện"), () => TypeIntoSlot(slot)));
+        buttons.Children.Add(SlotButton(Loc.T("Video"), Loc.T("Chèn một video (.mp4) vào phần này; video được nhúng vào một slide và phát bằng PowerPoint"), () => VideoIntoSlot(slot)));
+        buttons.Children.Add(SlotButton(Loc.T("Kinh"), Loc.T("Chọn một kinh trong thư viện Kinh để đưa vào phần này"), () => PrayerIntoSlot(slot)));
+        buttons.Children.Add(SlotButton(Loc.T("Sách"), Loc.T("Chọn một bài trong sách hát cho phần này"), () => BookIntoSlot(slot)));
+        buttons.Children.Add(SlotButton(Loc.T("Chọn câu"), Loc.T("Tìm bài, chọn từng câu muốn chiếu và lặp điệp khúc"), () => PickIntoSlot(slot)));
+        if (i > 0) buttons.Children.Add(SlotButton(Loc.T("▲"), Loc.T("Đưa bài này lên một ô trong thứ tự lễ"), () => { OrderStore.Move(_order, i, i - 1); OrderChanged(); }));
+        if (i < _order.Slots.Count - 1) buttons.Children.Add(SlotButton(Loc.T("▼"), Loc.T("Đưa bài này xuống một ô trong thứ tự lễ"), () => { OrderStore.Move(_order, i, i + 1); OrderChanged(); }));
+                buttons.Children.Add(SlotButton(Loc.T("✕"), Loc.T("Bỏ ô này khỏi thứ tự lễ, không xoá bài trong thư viện"), () => { _order.Slots.Remove(slot); OrderChanged(); }));
+        buttons.Children.Add(SlotButton(Loc.T("↻"), Loc.T("Reset phần này: bỏ file hoặc các file đang có để nhập bài mới"), () => { OrderStore.Assign(slot, 0, "", ""); OrderChanged(); }));
 
         var inner = new StackPanel { Margin = new Thickness(10, 7), Spacing = 2 };
         inner.Children.Add(name);
@@ -1401,7 +1442,7 @@ public partial class LibraryView : UserControl
             OrderStore.Assign(slot, 0, made.Title, made.Path);
             OrderChanged();
         }
-        catch (Exception ex) { Logger.Error("Soạn chữ vào lễ lỗi", ex); MainWindow.Current?.Toast("Không soạn được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Soạn chữ vào lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không soạn được: ") + ex.Message); }
     }
 
     /// <summary>12.7a: chèn video vào một phần lễ bằng cách nhúng vào file .pptx một slide (không thêm thư viện phát).</summary>
@@ -1412,23 +1453,23 @@ public partial class LibraryView : UserControl
             if (TopOf() is not Window top) return;
             var picked = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
             {
-                Title = "Chọn video để chèn vào " + slot.Part + " (nên dùng .mp4)",
+                Title = Loc.T("Chọn video để chèn vào ") + Loc.T(slot.Part) + Loc.T(" (nên dùng .mp4)"),
                 FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Video") { Patterns = new[] { "*.mp4", "*.m4v", "*.mov", "*.wmv", "*.avi" } } }
             });
             if (picked.Count == 0) return;
             string video = picked[0].Path.LocalPath;
             var info = new FileInfo(video);
             string advice = VideoSlide.Advice(info.Name, info.Exists ? info.Length : 0);
-            MainWindow.Current?.Toast("Đang đưa video vào file lễ…" + (advice.Length > 0 ? " " + advice : ""), advice.Length > 0 ? 12 : 6);
+            MainWindow.Current?.Toast(Loc.T("Đang đưa video vào file lễ…") + (advice.Length > 0 ? " " + advice : ""), advice.Length > 0 ? 12 : 6);
             string name = VideoSlide.NameOf(video);
             bool playOnNext = SettingsStore.Load().VideoPlayOnNext;   // 12.7d
             string path = await Task.Run(() => VideoSlide.Create(OrderStore.Instance.TextDir, video, name, playOnNext));
             if (!_order.Slots.Contains(slot)) return;
             OrderStore.Assign(slot, 0, name, path);
             OrderChanged();
-            MainWindow.Current?.Toast("Đã chèn video. Hãy chiếu thử cả đoạn trên máy nhà thờ trước giờ lễ.", 10);
+            MainWindow.Current?.Toast(Loc.T("Đã chèn video. Hãy chiếu thử cả đoạn trên máy nhà thờ trước giờ lễ."), 10);
         }
-        catch (Exception ex) { Logger.Error("Chèn video vào lễ lỗi", ex); MainWindow.Current?.Toast("Không chèn được video: " + ex.Message, 10); }
+        catch (Exception ex) { Logger.Error("Chèn video vào lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không chèn được video: ") + ex.Message, 10); }
     }
 
     /// <summary>12.2b: chọn kinh từ thư viện Kinh cho một phần lễ.</summary>
@@ -1447,7 +1488,7 @@ public partial class LibraryView : UserControl
             OrderChanged();
             GuideDialog.Mark(GuideDialog.StepAddPrayer);
         }
-        catch (Exception ex) { Logger.Error("Đưa kinh vào lễ lỗi", ex); MainWindow.Current?.Toast("Không thêm được kinh: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Đưa kinh vào lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không thêm được kinh: ") + ex.Message); }
     }
 
     /// <summary>12.3b: chọn bài từ sách hát cho một phần lễ.</summary>
@@ -1462,7 +1503,7 @@ public partial class LibraryView : UserControl
             OrderChanged();
             GuideDialog.Mark(GuideDialog.StepAddSong);
         }
-        catch (Exception ex) { Logger.Error("Đưa bài từ sách vào lễ lỗi", ex); MainWindow.Current?.Toast("Không thêm được bài: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Đưa bài từ sách vào lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không thêm được bài: ") + ex.Message); }
     }
 
     /// <summary>12.5b: chọn bài và từng câu cho một phần lễ.</summary>
@@ -1477,19 +1518,19 @@ public partial class LibraryView : UserControl
             OrderChanged();
             GuideDialog.Mark(GuideDialog.StepAddSong);
         }
-        catch (Exception ex) { Logger.Error("Chọn câu cho lễ lỗi", ex); MainWindow.Current?.Toast("Không thêm được bài: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Chọn câu cho lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không thêm được bài: ") + ex.Message); }
     }
 
     async void OnSongBooks(object? s, RoutedEventArgs e)
     {
         try { if (TopOf() is Window top) await SongBookDialog.AskAsync(top, null); }
-        catch (Exception ex) { Logger.Error("Mở sách hát lỗi", ex); MainWindow.Current?.Toast("Không mở được sách hát: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở sách hát lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được sách hát: ") + ex.Message); }
     }
 
     void OnGuide(object? s, RoutedEventArgs e)
     {
         try { if (TopOf() is Window top) GuideDialog.Open(top); }
-        catch (Exception ex) { Logger.Error("Mở hướng dẫn nhanh lỗi", ex); MainWindow.Current?.Toast("Không mở được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở hướng dẫn nhanh lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được: ") + ex.Message); }
     }
 
     /// <summary>Cửa sổ chính khi màn Thư viện không đang hiện (gọi từ thanh trên của màn chiếu, 12.14d).</summary>
@@ -1507,11 +1548,11 @@ public partial class LibraryView : UserControl
         var menu = new MenuFlyout();
         void Add(string header, Action act)
         {
-            var item = new MenuItem { Header = header };
+            var item = new MenuItem { Header = Loc.T(header) };
             item.Click += (_, _) =>
             {
                 try { act(); }
-                catch (Exception ex) { Logger.Error("Menu ⋯ lỗi: " + header, ex); MainWindow.Current?.Toast("Không làm được: " + ex.Message); }
+                catch (Exception ex) { Logger.Error("Menu ⋯ lỗi: " + header, ex); MainWindow.Current?.Toast(Loc.T("Không làm được: ") + ex.Message); }
             };
             menu.Items.Add(item);
         }
@@ -1535,13 +1576,13 @@ public partial class LibraryView : UserControl
     async void OnSlideStyle(object? s, RoutedEventArgs e)
     {
         try { if (TopOf() is Window top) await SlideStyleDialog.ShowFor(top); }
-        catch (Exception ex) { Logger.Error("Mở giao diện chiếu lỗi", ex); MainWindow.Current?.Toast("Không mở được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở giao diện chiếu lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được: ") + ex.Message); }
     }
 
     async void OnPrayers(object? s, RoutedEventArgs e)
     {
         try { if (TopOf() is Window top) await PrayerDialog.AskAsync(top, null); }
-        catch (Exception ex) { Logger.Error("Mở thư viện Kinh lỗi", ex); MainWindow.Current?.Toast("Không mở được thư viện Kinh: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở thư viện Kinh lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được thư viện Kinh: ") + ex.Message); }
     }
 
     /// <summary>12.9: thêm màn hình chính vào đầu lễ. Huỷ thì không thêm gì.</summary>
@@ -1557,7 +1598,7 @@ public partial class LibraryView : UserControl
             _order.Slots.Insert(0, slot);
             OrderChanged();
         }
-        catch (Exception ex) { Logger.Error("Thêm màn hình chính lỗi", ex); MainWindow.Current?.Toast("Không thêm được: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Thêm màn hình chính lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không thêm được: ") + ex.Message); }
     }
 
     /// <summary>Mở Lịch phụng vụ ở ngày lễ đang chọn (không có thì hôm nay); nút "Soạn lễ cho ngày này" trong lịch gọi <see cref="PickMassDay"/>.</summary>
@@ -1574,7 +1615,7 @@ public partial class LibraryView : UserControl
         if (TopOf()?.FocusManager?.GetFocusedElement() is TextBox or CalendarDatePicker) return;
         e.Handled = true;
         try { OpenCalendar(); }
-        catch (Exception ex) { Logger.Error("Mở lịch bằng phím L lỗi", ex); MainWindow.Current?.Toast("Không mở được lịch: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Mở lịch bằng phím L lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không mở được lịch: ") + ex.Message); }
     }
 
     /// <summary>13.6c, 13.6g: \"Soạn lễ cho ngày này\" ở màn Lịch: đặt ngày lễ (như chọn ở ô Chọn ngày lễ) rồi điền bài đọc đã nhập tay của ngày đó
@@ -1588,10 +1629,10 @@ public partial class LibraryView : UserControl
             if (done.Count > 0)
             {
                 OrderChanged();
-                MainWindow.Current?.Toast("Đã điền sẵn từ bài đọc của ngày: " + string.Join(", ", done));
+                MainWindow.Current?.Toast(Loc.T("Đã điền sẵn từ bài đọc của ngày: ") + string.Join(", ", done));
             }
         }
-        catch (Exception ex) { Logger.Error("Điền bài đọc vào lễ lỗi", ex); MainWindow.Current?.Toast("Không điền được bài đọc: " + ex.Message); }
+        catch (Exception ex) { Logger.Error("Điền bài đọc vào lễ lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không điền được bài đọc: ") + ex.Message); }
     }
 
     /// <summary>12.10: chọn ngày lễ thì hiện tên ngày phụng vụ, đặt tên lễ (nếu chưa tự đặt) và lọc đúng mùa.</summary>
@@ -1686,23 +1727,23 @@ public partial class LibraryView : UserControl
         if (!_armReset)
         {
             _armReset = true;
-            ResetAllBtn.Content = "⚠ BẤM LẦN NỮA để xoá hết bài";
+            ResetAllBtn.Content = Loc.T("⚠ BẤM LẦN NỮA để xoá hết bài");
             ResetAllBtn.Background = Brushes.Firebrick; ResetAllBtn.Foreground = Brushes.White;
             Avalonia.Threading.DispatcherTimer.RunOnce(() =>
             {
                 if (!_armReset) return;
                 _armReset = false;
-                ResetAllBtn.Content = "↻ Reset tất cả";
+                ResetAllBtn.Content = Loc.T("↻ Reset tất cả");
                 ResetAllBtn.ClearValue(BackgroundProperty); ResetAllBtn.ClearValue(ForegroundProperty);
             }, TimeSpan.FromSeconds(5));
             return;
         }
         _armReset = false;
-        ResetAllBtn.Content = "↻ Reset tất cả";
+        ResetAllBtn.Content = Loc.T("↻ Reset tất cả");
         ResetAllBtn.ClearValue(BackgroundProperty); ResetAllBtn.ClearValue(ForegroundProperty);
         foreach (var slot in _order.Slots) OrderStore.Assign(slot, 0, "", "");
         OrderChanged();
-        MainWindow.Current?.Toast("Đã bỏ hết bài, nhập mới từ đầu");
+        MainWindow.Current?.Toast(Loc.T("Đã bỏ hết bài, nhập mới từ đầu"));
     }
 
     string OrderSeason() => MassDate.Parse(_order.Date) is { } d
@@ -1729,19 +1770,19 @@ public partial class LibraryView : UserControl
     {
         int n = _order.Slots.Count(x => x.Empty && !x.Off && OrderStore.KindOf(x.Part) == OrderStore.KindSong && PickRandom(x));
         if (n > 0) OrderChanged();
-        MainWindow.Current?.Toast(n > 0 ? $"Đã chọn ngẫu nhiên {n} bài {OrderSeason()}" : "Không có ô trống nào có bài đúng " + OrderSeason());
+        MainWindow.Current?.Toast(n > 0 ? Loc.TF("Đã chọn ngẫu nhiên {0} bài {1}", n, Loc.T(OrderSeason())) : Loc.T("Không có ô trống nào có bài đúng ") + Loc.T(OrderSeason()));
     }
 
     void OnSaveCurrentTemplate(object? s, RoutedEventArgs e)
     {
         try
         {
-            if (_order.Template.Length == 0) { MainWindow.Current?.Toast("Chưa chọn bộ lễ. Hãy gõ tên mới rồi bấm Lưu tên mới"); return; }
+            if (_order.Template.Length == 0) { MainWindow.Current?.Toast(Loc.T("Chưa chọn bộ lễ. Hãy gõ tên mới rồi bấm Lưu tên mới")); return; }
             OrderStore.Instance.OverwriteTemplate(_order.Template, _order.Slots.Select(x => x.Part));
             OrderChanged();
-            MainWindow.Current?.Toast("Đã lưu vào bộ lễ " + _order.Template);
+            MainWindow.Current?.Toast(Loc.T("Đã lưu vào bộ lễ ") + _order.Template);
         }
-        catch (Exception ex) { MainWindow.Current?.Toast("Không lưu được bộ lễ: " + ex.Message); }
+        catch (Exception ex) { MainWindow.Current?.Toast(Loc.T("Không lưu được bộ lễ: ") + ex.Message); }
     }
 
     void OnSaveTemplate(object? s, RoutedEventArgs e)
@@ -1749,14 +1790,14 @@ public partial class LibraryView : UserControl
         try
         {
             string name = (TemplateName.Text ?? "").Trim();
-            if (name.Length == 0) { MainWindow.Current?.Toast("Hãy gõ tên bộ lễ vào ô \"Tên bộ lễ mới\" rồi bấm Lưu thành bộ lễ"); return; }
+            if (name.Length == 0) { MainWindow.Current?.Toast(Loc.T("Hãy gõ tên bộ lễ vào ô \"Tên bộ lễ mới\" rồi bấm Lưu thành bộ lễ")); return; }
             OrderStore.Instance.SaveTemplate(name, _order.Slots.Select(x => x.Part));
             _order.Template = name;
             TemplateName.Text = "";
             OrderChanged();
-            MainWindow.Current?.Toast("Đã lưu bộ lễ " + name + ". Lần sau chỉ cần chọn bộ lễ này là có thứ tự lễ");
+            MainWindow.Current?.Toast(Loc.T("Đã lưu bộ lễ ") + name + Loc.T(". Lần sau chỉ cần chọn bộ lễ này là có thứ tự lễ"));
         }
-        catch (Exception ex) { MainWindow.Current?.Toast("Không lưu được bộ lễ: " + ex.Message); }
+        catch (Exception ex) { MainWindow.Current?.Toast(Loc.T("Không lưu được bộ lễ: ") + ex.Message); }
     }
 
     /// <summary>12.1c: hộp tạo/sửa cấu trúc. Đang chọn mẫu tự tạo thì sửa chính nó; đang chọn mẫu có sẵn thì lấy các phần của nó làm điểm bắt đầu, phải đặt tên mới.
@@ -1776,20 +1817,20 @@ public partial class LibraryView : UserControl
             var saved = OrderStore.Instance.Templates().First(t => t.Name == r.Name);
             _order = OrderStore.Apply(saved, _order);
             OrderChanged();
-            MainWindow.Current?.Toast("Đã lưu cấu trúc " + r.Name);
+            MainWindow.Current?.Toast(Loc.T("Đã lưu cấu trúc ") + r.Name);
         }
-        catch (ArgumentException ex) { MainWindow.Current?.Toast("Không lưu được cấu trúc: " + ex.Message); }
-        catch (Exception ex) { Logger.Error("Sửa cấu trúc lỗi", ex); MainWindow.Current?.Toast("Không lưu được cấu trúc: " + ex.Message); }
+        catch (ArgumentException ex) { MainWindow.Current?.Toast(Loc.T("Không lưu được cấu trúc: ") + ex.Message); }
+        catch (Exception ex) { Logger.Error("Sửa cấu trúc lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không lưu được cấu trúc: ") + ex.Message); }
     }
 
     async void OnDeleteTemplate(object? s, RoutedEventArgs e)
     {
         try
         {
-            if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, "xoá mẫu lễ")) return;
+            if (MainWindow.Current is not { } w || !await PinDialog.AllowAsync(w, Loc.T("xoá mẫu lễ"))) return;
             if (OrderStore.Instance.DeleteTemplate(_order.Template)) { _order.Template = ""; OrderChanged(); }
         }
-        catch (Exception ex) { Logger.Error("Xoá mẫu lỗi", ex); MainWindow.Current?.Toast("Không xoá được mẫu"); }
+        catch (Exception ex) { Logger.Error("Xoá mẫu lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xoá được mẫu")); }
     }
 
     void OnBack(object? s, RoutedEventArgs e) => MainWindow.Current?.Navigate("show");

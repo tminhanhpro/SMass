@@ -16,7 +16,7 @@ public sealed class LiveDialog : Window
     public LiveDialog(Action<bool> streaming)
     {
         _streaming = streaming;
-        Title = "Phát trực tiếp (OBS)";
+        Title = Loc.T("Phát trực tiếp (OBS)");
         Width = 420;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -41,50 +41,50 @@ public sealed class LiveDialog : Window
 
     async Task Load()
     {
-        var ticker = new CheckBox { Content = "Chữ chạy trên livestream" };
-        Add(_panel, "Tạo cảnh SMass / cập nhật chữ chạy", async () =>
+        var ticker = new CheckBox { Content = Loc.T("Chữ chạy trên livestream") };
+        Add(_panel, Loc.T("Tạo cảnh SMass / cập nhật chữ chạy"), async () =>
         {
             await ObsSlides.SetupAsync(ticker.IsChecked == true, TickerDialog.Message);
-            _status.Text = "Đã cập nhật cảnh SMass trong OBS";
+            _status.Text = Loc.T("Đã cập nhật cảnh SMass trong OBS");
         });
         _panel.Children.Add(ticker);
 
         // Bắt đầu và dừng đều phải bấm hai lần để tránh lỡ tay trong giờ lễ
         bool armed = false;
         Button go = null!;
-        go = Add(_panel, "Bắt đầu / dừng phát", async () =>
+        go = Add(_panel, Loc.T("Bắt đầu / dừng phát"), async () =>
         {
             bool on = (await ObsClient.Request("GetStreamStatus")).GetProperty("outputActive").GetBoolean();
-            if (!armed) { armed = true; go.Content = on ? "Bấm lần nữa để DỪNG PHÁT" : "Bấm lần nữa để BẮT ĐẦU PHÁT"; return; }
+            if (!armed) { armed = true; go.Content = on ? Loc.T("Bấm lần nữa để DỪNG PHÁT") : Loc.T("Bấm lần nữa để BẮT ĐẦU PHÁT"); return; }
             armed = false;
-            go.Content = "Bắt đầu / dừng phát";
+            go.Content = Loc.T("Bắt đầu / dừng phát");
             await ObsClient.Request(on ? "StopStream" : "StartStream");
             _streaming(!on);
-            _status.Text = on ? "Đã dừng phát" : "Đã bắt đầu phát";
+            _status.Text = on ? Loc.T("Đã dừng phát") : Loc.T("Đã bắt đầu phát");
         });
 
-        var self = new Button { Content = "Phát bằng app (không cần OBS): YouTube, Facebook" };
+        var self = new Button { Content = Loc.T("Phát bằng app (không cần OBS): YouTube, Facebook") };
         self.Click += (_, _) => new SelfLiveDialog().Show(this);
         _panel.Children.Add(self);
 
-        var dev = new Button { Content = "Máy quay và micro cho chế độ tự phát (không cần OBS)" };
+        var dev = new Button { Content = Loc.T("Máy quay và micro cho chế độ tự phát (không cần OBS)") };
         dev.Click += (_, _) => new LiveDeviceDialog().ShowDialog(this);
         _panel.Children.Add(dev);
 
-        var guide = new Button { Content = "Hướng dẫn phát YouTube + Facebook cùng lúc" };
+        var guide = new Button { Content = Loc.T("Hướng dẫn phát YouTube + Facebook cùng lúc") };
         guide.Click += (_, _) => new MultiStreamGuide().ShowDialog(this);
         _panel.Children.Add(guide);
 
         try
         {
             var list = await ObsClient.Request("GetSceneList");
-            _panel.Children.Add(new TextBlock { Text = "Chuyển cảnh:" });
+            _panel.Children.Add(new TextBlock { Text = Loc.T("Chuyển cảnh:") });
             foreach (var sc in list.GetProperty("scenes").EnumerateArray().Reverse())
             {
                 string name = sc.GetProperty("sceneName").GetString()!;
                 Add(_panel, name, () => ObsClient.Request("SetCurrentProgramScene", new { sceneName = name }));
             }
         }
-        catch (Exception ex) { Logger.Error("Không kết nối OBS", ex); _status.Text = "Chưa kết nối được OBS. Vào Cài đặt > Livestream. " + ex.Message; }
+        catch (Exception ex) { Logger.Error("Không kết nối OBS", ex); _status.Text = Loc.T("Chưa kết nối được OBS. Vào Cài đặt > Livestream. ") + ex.Message; }
     }
 }

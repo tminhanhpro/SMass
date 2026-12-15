@@ -9,17 +9,17 @@ public sealed class ClashDialog : Window
 {
     ClashDialog(IEnumerable<string> titles)
     {
-        Title = "Bài trùng";
+        Title = Loc.T("Bài trùng");
         Width = 520;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var panel = new StackPanel { Margin = new Thickness(20), Spacing = 12 };
         panel.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap,
-            Text = "Máy này có bài cùng tên nhưng nội dung khác:\n• " + string.Join("\n• ", titles) + "\n\nLễ này dùng bản nào? File trong máy không bị đè." });
-        Add(panel, "Dùng bản trong gói", false);
-        Add(panel, "Dùng bản trong máy", true);
-        Add(panel, "Hủy", null);
+            Text = Loc.T("Máy này có bài cùng tên nhưng nội dung khác:\n• ") + string.Join("\n• ", titles) + Loc.T("\n\nLễ này dùng bản nào? File trong máy không bị đè.") });
+        Add(panel, Loc.T("Dùng bản trong gói"), false);
+        Add(panel, Loc.T("Dùng bản trong máy"), true);
+        Add(panel, Loc.T("Hủy"), null);
         Content = panel;
     }
 

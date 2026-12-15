@@ -82,7 +82,7 @@ public sealed class ReadingStore
     /// <summary>Lưu một phần; tham chiếu và chữ đều trống thì xoá phần đó.</summary>
     public void Save(DateOnly d, string part, string? reference, string? text)
     {
-        if (!Parts.Contains(part)) throw new ArgumentException("Phần bài đọc không hợp lệ: " + part);
+        if (!Parts.Contains(part)) throw new ArgumentException(Loc.T("Phần bài đọc không hợp lệ: ") + part);
         string r = (reference ?? "").Trim(), t = (text ?? "").Trim();
         var next = All.Where(x => !(x.Date == Key(d) && x.Part == part)).ToList();
         if (r.Length > 0 || t.Length > 0) next.Add(new Reading(Key(d), part, r, t));
@@ -110,7 +110,7 @@ public sealed class ReadingStore
     public ReadingImportCounts Import(IEnumerable<Reading> items, bool overwrite)
     {
         var list = items.ToList();
-        foreach (var r in list) if (!Parts.Contains(r.Part)) throw new ArgumentException("Phần bài đọc không hợp lệ: " + r.Part);
+        foreach (var r in list) if (!Parts.Contains(r.Part)) throw new ArgumentException(Loc.T("Phần bài đọc không hợp lệ: ") + r.Part);
         var next = All.ToList();
         int added = 0, replaced = 0, kept = 0, same = 0;
         foreach (var r in list)

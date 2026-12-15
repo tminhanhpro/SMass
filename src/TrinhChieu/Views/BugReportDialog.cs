@@ -17,12 +17,12 @@ public sealed class BugReportDialog : Window
 
     static readonly string[] Cases =
     {
-        "App bị treo, đơ, tự tắt, hoặc hiện bảng báo lỗi màu đỏ.",
-        "Màn chiếu không lên, hiện sai, đen màn, hoặc bấm GO không được.",
-        "Slide sai chữ, mất hình, mất bài, hoặc mở file PowerPoint không được.",
-        "Phát trực tiếp bị đứt, mất tiếng hoặc mất hình.",
-        "Sửa chữ không lưu được, hoặc thư viện bài bị mất, bị lỗi dữ liệu.",
-        "Bất cứ lỗi nào mà bạn không rõ vì sao.",
+        Loc.T("App bị treo, đơ, tự tắt, hoặc hiện bảng báo lỗi màu đỏ."),
+        Loc.T("Màn chiếu không lên, hiện sai, đen màn, hoặc bấm GO không được."),
+        Loc.T("Slide sai chữ, mất hình, mất bài, hoặc mở file PowerPoint không được."),
+        Loc.T("Phát trực tiếp bị đứt, mất tiếng hoặc mất hình."),
+        Loc.T("Sửa chữ không lưu được, hoặc thư viện bài bị mất, bị lỗi dữ liệu."),
+        Loc.T("Bất cứ lỗi nào mà bạn không rõ vì sao."),
     };
 
     readonly StackPanel _main = new() { Spacing = 14 };
@@ -34,7 +34,7 @@ public sealed class BugReportDialog : Window
 
     BugReportDialog()
     {
-        Title = "Gửi báo lỗi";
+        Title = Loc.T("Gửi báo lỗi");
         Width = 640;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -51,19 +51,19 @@ public sealed class BugReportDialog : Window
 
     void BuildMain()
     {
-        _main.Children.Add(Text("🐞 GỬI BÁO LỖI", 26, true));
-        _main.Children.Add(Text("Khi app gặp sự cố, hãy báo cho nhóm hỗ trợ để được sửa nhanh.", 16));
-        _main.Children.Add(Text("Các trường hợp CẦN lưu file lỗi để gửi kèm:", 17, true));
+        _main.Children.Add(Text(Loc.T("🐞 GỬI BÁO LỖI"), 26, true));
+        _main.Children.Add(Text(Loc.T("Khi app gặp sự cố, hãy báo cho nhóm hỗ trợ để được sửa nhanh."), 16));
+        _main.Children.Add(Text(Loc.T("Các trường hợp CẦN lưu file lỗi để gửi kèm:"), 17, true));
         var list = new StackPanel { Spacing = 5, Margin = new Thickness(8, 0, 0, 0) };
         foreach (var c in Cases) list.Children.Add(Text("•  " + c, 15));
         _main.Children.Add(list);
-        _main.Children.Add(Text("File lỗi chỉ gồm nhật ký hoạt động và thông tin máy. Không có mật khẩu, khoá luồng, mã PIN hay file bài của bạn.", 14, muted: true));
+        _main.Children.Add(Text(Loc.T("File lỗi chỉ gồm nhật ký hoạt động và thông tin máy. Không có mật khẩu, khoá luồng, mã PIN hay file bài của bạn."), 14, muted: true));
 
-        _save = Make("💾  LƯU FILE LỖI", "#1565C0", "#FFFFFF");
+        _save = Make(Loc.T("💾  LƯU FILE LỖI"), "#1565C0", "#FFFFFF");
         _save.Click += async (_, _) => await SaveAsync();
-        var zalo = Make("💬  MỞ NHÓM ZALO", "#0068FF", "#FFFFFF");
+        var zalo = Make(Loc.T("💬  MỞ NHÓM ZALO"), "#0068FF", "#FFFFFF");
         zalo.Click += (_, _) => { _main.IsVisible = false; _noticeWarn.IsVisible = !_saved; _notice.IsVisible = true; };
-        var close = Make("ĐÓNG", "#757575", "#FFFFFF");
+        var close = Make(Loc.T("ĐÓNG"), "#757575", "#FFFFFF");
         close.IsCancel = true;
         close.Click += (_, _) => Close();
 
@@ -80,22 +80,22 @@ public sealed class BugReportDialog : Window
 
     void BuildNotice()
     {
-        _notice.Children.Add(Text("TRƯỚC KHI VÀO NHÓM ZALO", 24, true));
-        _notice.Children.Add(Text("Xin bạn nhắn thật rõ cho mọi người biết bạn gặp lỗi gì, để được giúp nhanh. Bạn cứ kể ngắn gọn các ý sau:", 16));
+        _notice.Children.Add(Text(Loc.T("TRƯỚC KHI VÀO NHÓM ZALO"), 24, true));
+        _notice.Children.Add(Text(Loc.T("Xin bạn nhắn thật rõ cho mọi người biết bạn gặp lỗi gì, để được giúp nhanh. Bạn cứ kể ngắn gọn các ý sau:"), 16));
         var list = new StackPanel { Spacing = 8, Margin = new Thickness(8, 0, 0, 0) };
-        list.Children.Add(Text("1.  Bạn đang làm gì thì bị lỗi (ví dụ: đang bấm GO ở phần Bài hát nhập lễ).", 15));
-        list.Children.Add(Text("2.  App bị sao (ví dụ: đứng hình, hiện chữ đỏ, màn chiếu bị đen, không nghe tiếng).", 15));
-        list.Children.Add(Text("3.  Lỗi xảy ra mỗi lần hay thỉnh thoảng, và là lần đầu hay đã bị nhiều lần.", 15));
+        list.Children.Add(Text(Loc.T("1.  Bạn đang làm gì thì bị lỗi (ví dụ: đang bấm GO ở phần Bài hát nhập lễ)."), 15));
+        list.Children.Add(Text(Loc.T("2.  App bị sao (ví dụ: đứng hình, hiện chữ đỏ, màn chiếu bị đen, không nghe tiếng)."), 15));
+        list.Children.Add(Text(Loc.T("3.  Lỗi xảy ra mỗi lần hay thỉnh thoảng, và là lần đầu hay đã bị nhiều lần."), 15));
         _notice.Children.Add(list);
-        _notice.Children.Add(Text("📷 Nếu được, hãy chụp hình màn hình chỗ bị lỗi (bấm phím Windows + Shift + S, hoặc chụp màn hình bằng điện thoại) rồi gửi kèm vào nhóm. Càng nhiều hình càng dễ tìm ra lỗi.", 15, true));
-        _notice.Children.Add(Text("📎 Nhớ gửi kèm file lỗi đã lưu vào nhóm.", 15));
+        _notice.Children.Add(Text(Loc.T("📷 Nếu được, hãy chụp hình màn hình chỗ bị lỗi (bấm phím Windows + Shift + S, hoặc chụp màn hình bằng điện thoại) rồi gửi kèm vào nhóm. Càng nhiều hình càng dễ tìm ra lỗi."), 15, true));
+        _notice.Children.Add(Text(Loc.T("📎 Nhớ gửi kèm file lỗi đã lưu vào nhóm."), 15));
         _notice.Children.Add(_noticeWarn);
-        _noticeWarn.Text = "Bạn chưa lưu file lỗi. Hãy bấm QUAY LẠI, chọn LƯU FILE LỖI trước rồi mới mở nhóm Zalo.";
+        _noticeWarn.Text = Loc.T("Bạn chưa lưu file lỗi. Hãy bấm QUAY LẠI, chọn LƯU FILE LỖI trước rồi mới mở nhóm Zalo.");
 
-        var open = Make("ĐÃ HIỂU, MỞ ZALO", "#0068FF", "#FFFFFF");
+        var open = Make(Loc.T("ĐÃ HIỂU, MỞ ZALO"), "#0068FF", "#FFFFFF");
         open.IsDefault = true;
         open.Click += (_, _) => OpenZalo();
-        var back = Make("QUAY LẠI", "#757575", "#FFFFFF");
+        var back = Make(Loc.T("QUAY LẠI"), "#757575", "#FFFFFF");
         back.IsCancel = true;
         back.Click += (_, _) => { _notice.IsVisible = false; _main.IsVisible = true; };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
@@ -114,7 +114,7 @@ public sealed class BugReportDialog : Window
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Lưu file báo lỗi",
+                Title = Loc.T("Lưu file báo lỗi"),
                 SuggestedFileName = BugReport.SuggestedName(),
                 DefaultExtension = "zip",
                 FileTypeChoices = new[] { new FilePickerFileType("File zip") { Patterns = new[] { "*.zip" } } },
@@ -124,13 +124,13 @@ public sealed class BugReportDialog : Window
             await using (var st = await file.OpenWriteAsync()) await st.WriteAsync(zip);
             _saved = true;
             _status.Foreground = new SolidColorBrush(Color.Parse("#2E7D32"));
-            _status.Text = $"✔ Đã lưu file lỗi ({logs} ngày nhật ký). Bấm MỞ NHÓM ZALO rồi gửi file này vào nhóm.";
+            _status.Text = Loc.TF("✔ Đã lưu file lỗi ({0} ngày nhật ký). Bấm MỞ NHÓM ZALO rồi gửi file này vào nhóm.", logs);
         }
         catch (Exception ex)
         {
             Logger.Error("Tạo file báo lỗi lỗi", ex);
             _status.Foreground = new SolidColorBrush(Color.Parse("#E53935"));
-            _status.Text = "Không tạo được file báo lỗi: " + ex.Message;
+            _status.Text = Loc.T("Không tạo được file báo lỗi: ") + ex.Message;
         }
         finally { _save.IsEnabled = true; }
     }
@@ -141,7 +141,7 @@ public sealed class BugReportDialog : Window
         catch (Exception ex)
         {
             Logger.Error("Mở nhóm Zalo lỗi", ex);
-            _noticeWarn.Text = "Không mở được Zalo. Hãy tự mở Zalo và vào nhóm hỗ trợ: " + ZaloGroup;
+            _noticeWarn.Text = Loc.T("Không mở được Zalo. Hãy tự mở Zalo và vào nhóm hỗ trợ: ") + ZaloGroup;
             _noticeWarn.IsVisible = true;
         }
     }

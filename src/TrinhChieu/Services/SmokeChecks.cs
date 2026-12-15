@@ -7,6 +7,7 @@ public static class SmokeChecks
 {
     public static string Run()
     {
+        Loc.ForceLang("vi");   // 14.7: các câu so chữ tiếng Việt trong tự kiểm tra luôn chạy ở Tiếng Việt
         var bad = new List<string>();
         void Check(string name, Func<string> test)
         {
@@ -25,6 +26,14 @@ public static class SmokeChecks
             return "";
         });
 
+        // 14.9d: bản English cũng phải nằm trong exe
+        Check("Hướng dẫn một trang English", () =>
+        {
+            using var s = AssetLoader.Open(new Uri("avares://TrinhChieu/Assets/quick-guide-1-page.html"));
+            using var r = new StreamReader(s);
+            return r.ReadToEnd().Contains("<html lang=\"en\">") ? "" : "không phải bản English";
+        });
+
         // 10.2: so phiên bản, đọc bản phát hành, quy tắc không báo trong giờ lễ (không cần mạng)
         Check("Kiểm tra bản mới", UpdateCheck.SelfTest);
 
@@ -36,6 +45,9 @@ public static class SmokeChecks
 
         // 12.7c: nhắc dung lượng gói lễ
         Check("Dung lượng gói lễ", ServicePackage.SelfTest);
+
+        // 14.9c: bản English của trang điện thoại còn khớp trang gốc
+        Check("Trang điện thoại English", () => PhoneLang.Check(Views.ShowView.PhonePage));
 
         // 12.4c: phân loại đuôi file bài
         Check("Đuôi file bài", () =>

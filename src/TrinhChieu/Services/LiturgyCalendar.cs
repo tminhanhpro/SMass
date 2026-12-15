@@ -3,7 +3,11 @@ namespace TrinhChieu.Services;
 /// <summary>Lịch phụng vụ offline (Công giáo La-tinh): mùa, tên Chúa nhật, màu theme gợi ý.</summary>
 public static class LiturgyCalendar
 {
-    public sealed record Info(string Season, string ThemeKey, string Label);
+    public sealed record Info(string Season, string ThemeKey, string Label)
+    {
+        /// <summary>14.7d-2: tên để HIỂN THỊ theo ngôn ngữ đang chọn. <see cref="Label"/> giữ tiếng Việt vì được dùng làm tên lễ lưu và để so sánh.</summary>
+        public string Display => LiturgyDay.Show(Label);
+    }
 
     public static DateOnly Easter(int y)
     {

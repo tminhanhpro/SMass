@@ -145,7 +145,7 @@ public partial class ShowView
             if (frac is { } fr) { fx = fr.X; fy = fr.Y; }
             if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
 
-            Show("Đang mở ô sửa…");
+            Show(Loc.T("Đang mở ô sửa…"));
             var view = await EditCache.GetAsync(path, id, fx, fy);
             _saveState.IsVisible = false;
             if (item != _item || sel != _sel) return;
@@ -175,7 +175,7 @@ public partial class ShowView
         catch (Exception ex)
         {
             Logger.Error("Mở ô sửa chữ lỗi", ex);
-            MainWindow.Current?.Toast("Không sửa được: " + ex.Message);
+            MainWindow.Current?.Toast(Loc.T("Không sửa được: ") + ex.Message);
         }
         finally { _opening = false; if (_inline == null) _saveState.IsVisible = false; }
     }
@@ -236,7 +236,7 @@ public partial class ShowView
         foreach (var line in pick)
         {
             var box = new TextBox { Text = line.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 16, IsReadOnly = line.OldFont };
-            if (line.OldFont) ToolTip.SetTip(box, "Font cũ (VNI/TCVN3): hãy sửa trong PowerPoint");
+            if (line.OldFont) ToolTip.SetTip(box, Loc.T("Font cũ (VNI/TCVN3): hãy sửa trong PowerPoint"));
             Wire(line, box);
             list.Children.Add(box);
         }
@@ -254,7 +254,7 @@ public partial class ShowView
         {
             if (Clean(f) == f.Saved) return;
             if (_go) EnterEditByTyping();   // vừa gõ chữ: nút EDIT bật, màn chiếu đứng hình
-            Show("Đang lưu…");
+            Show(Loc.T("Đang lưu…"));
             _saveTimer.Stop(); _saveTimer.Start();
         };
         box.AddHandler(PointerPressedEvent, (_, _) => _inlineArmed = false, RoutingStrategies.Tunnel);   // bấm chuột vào chữ = muốn sửa: mọi phím là gõ chữ
@@ -312,13 +312,13 @@ public partial class ShowView
             foreach (var f in _fields) if (changes.TryGetValue(f.Index, out var t)) f.Saved = t;
             _inlineWrote = true;
             GuideDialog.Mark(GuideDialog.StepEditText);
-            Show($"Đã lưu lúc {DateTime.Now:HH:mm:ss}");
+            Show(Loc.TF("Đã lưu lúc {0:HH:mm:ss}", DateTime.Now));
             return true;
         }
         catch (Exception ex)
         {
             Logger.Error("Tự lưu chữ lỗi", ex);
-            Show("Chưa lưu được: " + ex.Message);
+            Show(Loc.T("Chưa lưu được: ") + ex.Message);
             return false;
         }
     }

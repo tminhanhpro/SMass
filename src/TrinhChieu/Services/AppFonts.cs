@@ -18,7 +18,7 @@ public static class AppFonts
 
     /// <summary>13.5c: câu gợi ý khi danh sách font thiếu có font SMass đóng gói (rỗng nếu không có).</summary>
     public static string HintFor(IEnumerable<string> missing) =>
-        missing.Any(IsBundled) ? " Font Be Vietnam Pro có sẵn trong SMass: vào Cài đặt > Giao diện > \"Cài bộ font của SMass\"." : "";
+        missing.Any(IsBundled) ? Loc.T(" Font Be Vietnam Pro có sẵn trong SMass: vào Cài đặt > Giao diện > \"Cài bộ font của SMass\".") : "";
 
     /// <summary>Họ font để vẽ trong app: font đóng gói thì dùng bản đóng gói (máy chưa cài vẫn hiện đúng); tên khác thì dùng như cũ.</summary>
     public static FontFamily Family(string? name)
