@@ -408,6 +408,7 @@ public partial class ShowView : UserControl
         string? path = picked[0].TryGetLocalPath();
         if (path == null) { MainWindow.Current?.Toast("Không lấy được đường dẫn file"); return; }
 
+        SetMode(false);   // thêm file mới vào một phần lễ: mặc định EDIT bật, GO tắt (màn chiếu đứng hình tới khi bấm GO)
         await LoadDeckAsync(path, 0);
     }
 
