@@ -67,7 +67,9 @@ public sealed class BugReportDialog : Window
         close.IsCancel = true;
         close.Click += (_, _) => Close();
 
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12 };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        _save.Margin = new Thickness(0, 0, 6, 0);
+        zalo.Margin = new Thickness(6, 0, 0, 0);
         row.Children.Add(_save);
         row.Children.Add(zalo);
         Grid.SetColumn(zalo, 1);
@@ -96,7 +98,9 @@ public sealed class BugReportDialog : Window
         var back = Make("QUAY LẠI", "#757575", "#FFFFFF");
         back.IsCancel = true;
         back.Click += (_, _) => { _notice.IsVisible = false; _main.IsVisible = true; };
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12 };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        back.Margin = new Thickness(0, 0, 6, 0);
+        open.Margin = new Thickness(6, 0, 0, 0);
         row.Children.Add(back);
         row.Children.Add(open);
         Grid.SetColumn(open, 1);
