@@ -28,9 +28,11 @@ public sealed class ExitDialog : Window
         panel.Children.Add(Text("⚠ BẠN MUỐN TẮT APP?", 30, true));
         panel.Children.Add(Text("Nếu đang trong giờ lễ, hãy bấm TIẾP TỤC SỬ DỤNG.", 18));
         if (TrinhChieu.Services.SelfLive.IsRunning) panel.Children.Add(Text("App đang PHÁT TRỰC TIẾP. Thoát app là ngắt livestream.", 18, true));
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 16 };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         row.Children.Add(exit);            // trái: thoát (đỏ)
         row.Children.Add(stay);            // phải: tiếp tục (xanh lá)
+        exit.Margin = new Thickness(0, 0, 8, 0);
+        stay.Margin = new Thickness(8, 0, 0, 0);
         Grid.SetColumn(stay, 1);
         panel.Children.Add(row);
         Content = panel;
