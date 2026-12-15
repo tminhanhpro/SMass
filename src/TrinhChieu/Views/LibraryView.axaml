@@ -42,10 +42,10 @@
       <TextBlock x:Name="SearchStatus" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="False"/>
       <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
       <Button x:Name="SeasonBtn" Classes="chip" FontWeight="Bold" Content="Theo Mùa ▾">
-        <Button.Flyout><Flyout Placement="BottomEdgeAlignedLeft"><WrapPanel x:Name="SeasonChips" Orientation="Vertical" MaxHeight="600"/></Flyout></Button.Flyout>
+        <Button.Flyout><Flyout Placement="BottomEdgeAlignedLeft"><StackPanel Spacing="6"><Button Classes="chip" HorizontalAlignment="Stretch" Content="✕ Bỏ chọn, xem tất cả" Click="OnClearSeason"/><WrapPanel x:Name="SeasonChips" Orientation="Vertical" MaxHeight="560"/></StackPanel></Flyout></Button.Flyout>
       </Button>
       <Button x:Name="PartBtn" Classes="chip" FontWeight="Bold" Content="Phần lễ ▾">
-        <Button.Flyout><Flyout Placement="BottomEdgeAlignedLeft"><WrapPanel x:Name="PartChips" Orientation="Vertical" MaxHeight="600"/></Flyout></Button.Flyout>
+        <Button.Flyout><Flyout Placement="BottomEdgeAlignedLeft"><StackPanel Spacing="6"><Button Classes="chip" HorizontalAlignment="Stretch" Content="✕ Bỏ chọn, xem tất cả" Click="OnClearPart"/><WrapPanel x:Name="PartChips" Orientation="Vertical" MaxHeight="560"/></StackPanel></Flyout></Button.Flyout>
       </Button>
       </StackPanel>
       
@@ -62,7 +62,7 @@
       </ScrollViewer>
       
     </Grid>
-    <Border Grid.Row="2" Grid.Column="1" Classes="panel">
+    <Border Grid.Row="2" Grid.Column="1" Classes="panel" Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2">
       <ScrollViewer><StackPanel Spacing="8">
 <TextBlock Classes="caps" FontSize="15" Margin="0,8,0,0" Text="① SOẠN LỄ"/>
 <TextBox x:Name="OrderName" Watermark="Tên lễ"/>
@@ -74,7 +74,7 @@
 <WrapPanel x:Name="OrderTemplates"/>
 <Button Classes="chip" Content="Tạo / sửa cấu trúc…" Click="OnEditStructure" ToolTip.Tip="Thêm, bớt, đổi tên, đổi thứ tự các phần của lễ rồi lưu thành bộ lễ"/>
 <TextBlock Classes="caps" FontSize="15" Margin="0,8,0,0" Text="③ CHỌN BÀI: NHẬP LỄ → KẾT LỄ"/>
-<Button Classes="chip" Content="🎲 Ngẫu nhiên cho các ô trống" Click="OnRandomAll"/>
+<WrapPanel><Button Classes="chip" Content="🎲 Ngẫu nhiên các ô trống" Click="OnRandomAll"/><Button x:Name="ResetAllBtn" Classes="chip" Content="↻ Reset tất cả" Click="OnResetAll" ToolTip.Tip="Bỏ hết bài trong mọi phần của thứ tự lễ để nhập mới từ đầu (giữ nguyên các phần)"/></WrapPanel>
 <StackPanel x:Name="Slots" Spacing="8"/>
 <WrapPanel>
               <ComboBox x:Name="AddPartBox" Width="160" Margin="0,0,8,8"/>

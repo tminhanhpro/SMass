@@ -1376,8 +1376,8 @@ public partial class LibraryView : UserControl
         buttons.Children.Add(SlotButton("Chọn câu", "Tìm bài, chọn từng câu muốn chiếu và lặp điệp khúc", () => PickIntoSlot(slot)));
         if (i > 0) buttons.Children.Add(SlotButton("▲", "Đưa bài này lên một ô trong thứ tự lễ", () => { OrderStore.Move(_order, i, i - 1); OrderChanged(); }));
         if (i < _order.Slots.Count - 1) buttons.Children.Add(SlotButton("▼", "Đưa bài này xuống một ô trong thứ tự lễ", () => { OrderStore.Move(_order, i, i + 1); OrderChanged(); }));
-        if (!slot.Empty) buttons.Children.Add(SlotButton("Bỏ bài", "Để ô trống", () => { OrderStore.Assign(slot, 0, "", ""); OrderChanged(); }));
-        buttons.Children.Add(SlotButton("✕", "Bỏ ô này khỏi thứ tự lễ, không xoá bài trong thư viện", () => { _order.Slots.Remove(slot); OrderChanged(); }));
+                buttons.Children.Add(SlotButton("✕", "Bỏ ô này khỏi thứ tự lễ, không xoá bài trong thư viện", () => { _order.Slots.Remove(slot); OrderChanged(); }));
+        buttons.Children.Add(SlotButton("↻", "Reset phần này: bỏ file hoặc các file đang có để nhập bài mới", () => { OrderStore.Assign(slot, 0, "", ""); OrderChanged(); }));
 
         var inner = new StackPanel { Margin = new Thickness(10, 7), Spacing = 2 };
         inner.Children.Add(name);
@@ -1654,6 +1654,44 @@ public partial class LibraryView : UserControl
     {
         _order.Slots.Add(new OrderSlot { Part = AddPartBox.SelectedItem as string ?? "Khác" });
         OrderChanged();
+    }
+
+    void OnClearSeason(object? s, RoutedEventArgs e) => ClearFilter(() => _season = "");
+    void OnClearPart(object? s, RoutedEventArgs e) => ClearFilter(() => _part = "");
+
+    void ClearFilter(Action clear)
+    {
+        clear();
+        RefreshChips();
+        _shown = PageSize;
+        _ = RefreshListAsync();
+    }
+
+    bool _armReset;
+
+    /// <summary>Reset tất cả: bấm lần 1 hiện cảnh báo đỏ, bấm lần 2 trong 5 giây mới xoá.</summary>
+    void OnResetAll(object? s, RoutedEventArgs e)
+    {
+        if (!_armReset)
+        {
+            _armReset = true;
+            ResetAllBtn.Content = "⚠ BẤM LẦN NỮA để xoá hết bài";
+            ResetAllBtn.Background = Brushes.Firebrick; ResetAllBtn.Foreground = Brushes.White;
+            Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+            {
+                if (!_armReset) return;
+                _armReset = false;
+                ResetAllBtn.Content = "↻ Reset tất cả";
+                ResetAllBtn.ClearValue(BackgroundProperty); ResetAllBtn.ClearValue(ForegroundProperty);
+            }, TimeSpan.FromSeconds(5));
+            return;
+        }
+        _armReset = false;
+        ResetAllBtn.Content = "↻ Reset tất cả";
+        ResetAllBtn.ClearValue(BackgroundProperty); ResetAllBtn.ClearValue(ForegroundProperty);
+        foreach (var slot in _order.Slots) OrderStore.Assign(slot, 0, "", "");
+        OrderChanged();
+        MainWindow.Current?.Toast("Đã bỏ hết bài, nhập mới từ đầu");
     }
 
     string OrderSeason() => MassDate.Parse(_order.Date) is { } d
