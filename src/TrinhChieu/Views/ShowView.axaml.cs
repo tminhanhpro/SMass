@@ -245,10 +245,16 @@ public partial class ShowView : UserControl
         finally { _loadingOrder = false; }
     }
 
+    /// <summary>Phần chưa có bài: trong lễ đã soạn thì để trống (một slide không chữ), không dùng slide mẫu giả.</summary>
+    SlideItem[] SlidesOf(int item) =>
+        _deck.TryGetValue(item, out var real) ? real
+        : _order != null ? new[] { new SlideItem("Chưa có bài", "") }
+        : SampleData.Slides(_parts[item]);
+
     void LoadItem(int item, int slide)
     {
         _item = item;
-        _slides = _deck.TryGetValue(item, out var real) ? real : SampleData.Slides(_parts[item]);
+        _slides = SlidesOf(item);
         _sel = Math.Min(slide, _slides.Length - 1);
         if (_go) _live = _sel;
         BuildThumbs();
@@ -1017,7 +1023,7 @@ public partial class ShowView : UserControl
     bool IsRefrain(int item, int idx)
     {
         if (_refrain.TryGetValue(item, out var marks)) return idx >= 0 && idx < marks.Length && marks[idx];
-        var sl = _deck.TryGetValue(item, out var d) ? d : SampleData.Slides(_parts[item]);
+        var sl = SlidesOf(item);
         return idx >= 0 && idx < sl.Length && sl[idx].Label == "Điệp khúc";
     }
 
