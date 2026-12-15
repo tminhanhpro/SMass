@@ -105,7 +105,7 @@
 <Button Classes="chip" Content="Xoá" Click="OnDeleteOrder"/>
 </WrapPanel>
 <Button Classes="chip active" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    Content="Ghép thành một lần chiếu" Tag="Giai đoạn 4.3" Click="OnStub"/>
+                    Content="Ghép thành một lần chiếu" ToolTip.Tip="Ghép mọi bài trong lễ thành một lần chiếu, giữa hai bài có hình chờ" Click="OnShowOrder"/>
       </StackPanel></ScrollViewer>
     </Border>
     <!-- 3.2: hiện khi kéo file hoặc thư mục vào cửa sổ -->

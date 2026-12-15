@@ -17,6 +17,8 @@
           <Button Classes="chip" Content="Mở lễ" Click="OnOrderOpen" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Mở một lễ đã lưu để soạn"/>
           <Button Classes="chip" Content="Lễ mới" Click="OnOrderNew" MinHeight="40" VerticalAlignment="Center" ToolTip.Tip="Bắt đầu một lễ mới cùng mẫu. Lễ chưa lưu thì hỏi lại trước"/>
           <Button Classes="chip" Content="⋯" MinWidth="40" MinHeight="40" Click="OnOrderMore" VerticalAlignment="Center" ToolTip.Tip="Menu gom: kiểm tra buổi lễ, lịch phụng vụ, hướng dẫn nhanh, giao diện chiếu, gói lễ, sao lưu" AutomationProperties.Name="Menu thêm"/>
+          <Button x:Name="MassBtn" Content="Đang Lễ: TẮT" Click="OnMassToggle" MinHeight="40" VerticalAlignment="Center" FontWeight="Bold"
+                  Foreground="White" Background="#2E7D32" CornerRadius="10" ToolTip.Tip="Bật (đỏ) thì không thoát được app. Tắt (xanh) thì thoát bình thường"/>
           <Button x:Name="DayChip" Classes="chip" Click="OnDayChip" MaxWidth="300" MinHeight="40" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Border x:Name="DayDot" Width="14" Height="14" CornerRadius="7" BorderBrush="#808080" BorderThickness="1" VerticalAlignment="Center"/>

@@ -1746,9 +1746,4 @@ public partial class LibraryView : UserControl
     void OnBack(object? s, RoutedEventArgs e) => MainWindow.Current?.Navigate("show");
 
     void OnPasteOpen(object? s, RoutedEventArgs e) => MainWindow.Current?.Navigate("paste");
-
-    void OnStub(object? s, RoutedEventArgs e)
-    {
-        if (s is Button b) MainWindow.Current?.Toast($"{b.Content}: sẽ làm ở {b.Tag}");
-    }
 }

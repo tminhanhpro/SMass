@@ -35,6 +35,7 @@ public partial class ShowView
 
     void InitInline()
     {
+        InitMassButton();
         if (Preview.Parent is not Panel host) return;
         Grid.SetRow(_overlay, Grid.GetRow(Preview));
         _overlay.Margin = Preview.Margin;

@@ -82,6 +82,12 @@ public partial class MainWindow : Window
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
+        if (ShowView.MassOn && e.CloseReason != WindowCloseReason.OSShutdown)
+        {
+            e.Cancel = true;
+            Toast("Đang Lễ: không thoát được. Tắt nút \"Đang Lễ\" trước", 6);
+            return;
+        }
         if (_exitConfirmed || e.IsProgrammatic || e.CloseReason != WindowCloseReason.WindowClosing) return;
         e.Cancel = true;
         if (_askingExit) return;
