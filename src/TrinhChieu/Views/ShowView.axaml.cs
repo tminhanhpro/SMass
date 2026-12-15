@@ -146,7 +146,25 @@ public partial class ShowView : UserControl
             b.Classes.Add("chip");
             b.Classes.Set("active", i == _item);
             b.Click += (_, _) => { LoadItem(idx, 0); BuildOrder(); };
-            OrderList.Children.Add(b);
+            if (_order != null && i < _firstExtra)
+            {
+                var reset = new Button { Content = "↻", FontWeight = FontWeight.Bold, MinWidth = 40, Margin = new Avalonia.Thickness(6, 0, 0, 0) };
+                reset.Classes.Add("chip");
+                ToolTip.SetTip(reset, "Reset phần này: bỏ file hiện có để nhập bài mới");
+                reset.Click += (_, _) => ResetFromList(idx);
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { b, reset } };
+                Grid.SetColumn(reset, 1);
+                OrderList.Children.Add(row);
+            }
+            else OrderList.Children.Add(b);
+        }
+        if (_order != null)
+        {
+            var all = new Button { Content = "↻ Reset tất cả", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+            all.Classes.Add("chip");
+            ToolTip.SetTip(all, "Bỏ hết bài ở mọi phần để nhập mới từ đầu");
+            all.Click += (_, _) => ResetFromList(null);
+            OrderList.Children.Add(all);
         }
     }
 

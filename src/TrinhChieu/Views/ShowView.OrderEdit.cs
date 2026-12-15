@@ -38,23 +38,46 @@ public partial class ShowView
     }
 
     /// <summary>Khung cảnh báo đỏ: chỉ làm khi bấm Đồng ý.</summary>
+    void RebuildOrderUi() { if (_orderEditing) BuildOrderEditor(); else BuildOrder(); }
+
     void Warn(string text, Action yes)
     {
-        BuildOrderEditor();
+        RebuildOrderUi();
         var ok = new Button { Content = "Đồng ý", Background = Brushes.White, Foreground = Brushes.DarkRed };
         var no = new Button { Content = "Huỷ", Background = Brushes.White, Foreground = Brushes.Black };
         ok.Click += (_, _) =>
         {
             try { yes(); }
-            catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast("Không làm được: " + ex.Message); BuildOrderEditor(); }
+            catch (Exception ex) { Logger.Error("Sửa thứ tự lễ lỗi", ex); MainWindow.Current?.Toast("Không làm được: " + ex.Message); RebuildOrderUi(); }
         };
-        no.Click += (_, _) => BuildOrderEditor();
+        no.Click += (_, _) => RebuildOrderUi();
         var box = new StackPanel { Spacing = 8 };
         box.Children.Add(new TextBlock { Text = "⚠ " + text, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White, FontWeight = FontWeight.Bold });
         box.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { ok, no } });
         var card = new Border { Background = Brushes.Firebrick, CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Child = box };
         OrderList.Children.Insert(0, card);
         card.BringIntoView();
+    }
+
+    /// <summary>Reset ngay ở danh sách thường: bỏ bài khỏi phần (hoặc mọi phần) rồi nạp lại lễ.</summary>
+    void ResetFromList(int? shownIndex)
+    {
+        if (MainWindow.Current is not { } w) return;
+        if (_go) { w.Toast("Đang GO. Hãy chuyển sang EDIT rồi mới reset", 6); return; }
+        var live = w.CurrentOrder.Slots.Where(x => !x.Off).ToList();
+        string what = shownIndex is { } k && k < live.Count
+            ? $"BỎ file đang có ở số {k + 1}. {live[k].Part}? (phần vẫn giữ trong thứ tự lễ)"
+            : "BỎ HẾT bài ở mọi phần của thứ tự lễ? (các phần vẫn giữ nguyên)";
+        Warn(what, () =>
+        {
+            w.EditOrder(o =>
+            {
+                var act = o.Slots.Where(x => !x.Off).ToList();
+                if (shownIndex is { } i) { if (i < act.Count) OrderStore.Assign(act[i], 0, "", ""); }
+                else foreach (var x in o.Slots) OrderStore.Assign(x, 0, "", "");
+            });
+            _ = w.ReloadOrderAsync();
+        });
     }
 
     void BuildOrderEditor()
