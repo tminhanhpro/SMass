@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using TrinhChieu.Controls;
+using TrinhChieu.Services;
 
 namespace TrinhChieu.Views;
 

@@ -1,5 +1,6 @@
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using TrinhChieu.Services;
 
 namespace TrinhChieu.Views;
 
