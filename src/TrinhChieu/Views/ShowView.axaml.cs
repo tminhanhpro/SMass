@@ -789,7 +789,8 @@ public partial class ShowView : UserControl
             win.Toast("CHƯA THẤY MÀN HÌNH THỨ HAI. Cắm HDMI, bấm Windows + P, chọn Extend (Mở rộng) rồi bấm lại", 10);
             return;
         }
-        var w = new OutputWindow(other.Bounds.Position) { KeyForward = HandleForwardedKey, FocusBack = () => MainWindow.Current?.Activate() };   // 12.11c
+        Logger.Info("Bật màn chiếu: " + string.Join(" | ", win.Screens.All.Select(x => $"{x.Bounds} x{x.Scaling}{(x.IsPrimary ? " chính" : "")}")) + " -> chọn " + other.Bounds);
+        var w = new OutputWindow(other) { KeyForward = HandleForwardedKey, FocusBack = () => MainWindow.Current?.Activate() };   // 12.11c
         EventHandler closeWithApp = (_, _) => w.Close();
         win.Closed += closeWithApp;
         w.Closed += (_, _) => { win.Closed -= closeWithApp; _out = null; KeepAwake.Set(false); SetOutputBtn(false); };

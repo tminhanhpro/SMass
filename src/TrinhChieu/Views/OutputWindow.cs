@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using TrinhChieu.Controls;
 using TrinhChieu.Services;
@@ -49,8 +50,11 @@ public sealed class OutputWindow : Window
         Canvas.SetLeft(_ticker, _x);
     }
 
-    public OutputWindow(PixelPoint at)
+    readonly Screen _target;
+
+    public OutputWindow(Screen target)
     {
+        _target = target;
         Title = Loc.T("SMass · Màn chiếu");
         SystemDecorations = SystemDecorations.None;
         ShowInTaskbar = false;
@@ -58,7 +62,11 @@ public sealed class OutputWindow : Window
         Topmost = true;
         Background = Brushes.Black;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Position = at;
+        // 14.x: đặt sẵn đúng vị trí VÀ kích thước của màn hình đích (đổi từ pixel thật sang đơn vị của Avalonia), không chỉ trông vào FullScreen
+        Position = target.Bounds.Position;
+        double sc = target.Scaling > 0 ? target.Scaling : 1;
+        Width = target.Bounds.Width / sc;
+        Height = target.Bounds.Height / sc;
         _cover.Child = _coverText;
         var grid = new Grid();
         grid.Children.Add(_slide);
@@ -77,7 +85,37 @@ public sealed class OutputWindow : Window
         PointerPressed += (_, _) => FocusBack?.Invoke();
         Closed += (_, _) => _timer.Stop();
         ApplyTicker();
-        Opened += (_, _) => WindowState = WindowState.FullScreen;
+        Opened += (_, _) => Cover();
+    }
+
+    /// <summary>Kéo cửa sổ lên đúng màn hình thứ hai rồi mới toàn màn hình; nếu Windows vẫn để sai chỗ thì phủ kín màn đó bằng cửa sổ không viền.</summary>
+    void Cover()
+    {
+        Position = _target.Bounds.Position;
+        Dispatcher.UIThread.Post(() =>
+        {
+            WindowState = WindowState.FullScreen;
+            DispatcherTimer.RunOnce(Verify, TimeSpan.FromMilliseconds(500));
+        }, DispatcherPriority.Background);
+    }
+
+    void Verify()
+    {
+        try
+        {
+            var now = Screens.ScreenFromWindow(this);
+            bool ok = now != null && now.Bounds == _target.Bounds && WindowState == WindowState.FullScreen;
+            Services.Logger.Info($"Màn chiếu: đích {_target.Bounds} x{_target.Scaling}, thực tế {now?.Bounds.ToString() ?? "?"}, vị trí {Position}, trạng thái {WindowState}, {(ok ? "ĐÚNG" : "SAI -> phủ kín bằng cửa sổ không viền")}");
+            if (ok) return;
+            WindowState = WindowState.Normal;
+            double sc = _target.Scaling > 0 ? _target.Scaling : 1;
+            Position = _target.Bounds.Position;
+            Width = _target.Bounds.Width / sc;
+            Height = _target.Bounds.Height / sc;
+            Topmost = true;
+            Position = _target.Bounds.Position;
+        }
+        catch (Exception ex) { Services.Logger.Error("Đặt màn chiếu lên màn hình thứ hai lỗi", ex); }
     }
 
     public void Update(string? image, IBrush? cover, string? coverText, bool countdown = false)
