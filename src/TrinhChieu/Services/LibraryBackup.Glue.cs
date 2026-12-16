@@ -31,7 +31,7 @@ public static partial class LibraryBackup
     }
 
     /// <summary>Nơi đặt file bài khi khôi phục: Tài liệu\SMass (người dùng nhìn thấy và sửa được).</summary>
-    public static string RestoredFilesRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SMass");
+    public static string RestoredFilesRoot => Path.Combine(AppPaths.Data, "Tai-lieu");
 
     public static BackupInfo InspectFile(string zipPath) => Inspect(zipPath, LibraryDb.CheckFile, LibraryDb.CurrentSchema);
 

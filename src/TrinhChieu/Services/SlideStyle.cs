@@ -49,7 +49,7 @@ public sealed record SlideStyle(string Background = "0B1020", string Text = "FFF
 
     public static readonly string[] Fonts = { "Arial", "Times New Roman", "Tahoma", "Calibri", "Be Vietnam Pro" };
 
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "orders", "giao-dien", "slide.style");
+    static string FilePath => Path.Combine(AppPaths.Data, "orders", "giao-dien", "slide.style");
 
     /// <summary>Nhận "#aabbcc" hoặc "AABBCC"; sai thì null.</summary>
     public static string? Color(string? s)

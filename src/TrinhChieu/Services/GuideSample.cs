@@ -1,7 +1,7 @@
 namespace TrinhChieu.Services;
 
 /// <summary>12.18d: bài tập mẫu "Hát Lên Mừng Chúa" cho Hướng dẫn nhanh. Lời do app tự viết ngắn để tập (không phải bài hát có bản quyền).
-/// File nằm ở %AppData%\TrinhChieu\huong-dan, tạo lại nếu bị xoá; bài được thêm vào thư viện một lần.</summary>
+/// File nằm ở Data\huong-dan, tạo lại nếu bị xoá; bài được thêm vào thư viện một lần.</summary>
 public static class GuideSample
 {
     public const string Title = "Hát Lên Mừng Chúa (bài tập mẫu)";
@@ -22,8 +22,7 @@ cho muôn nhà hòa thuận yêu thương.
 Lời Người soi sáng bước đường con,
 suốt đời xin hát mừng Danh Người.";
 
-    public static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "huong-dan", "Hat-Len-Mung-Chua.pptx");
+    public static string FilePath => Path.Combine(AppPaths.Data, "huong-dan", "Hat-Len-Mung-Chua.pptx");
 
     /// <summary>Tạo file mẫu nếu chưa có và thêm vào thư viện nếu chưa có. Trả về (đường dẫn, true nếu vừa thêm vào thư viện).</summary>
     public static (string Path, bool AddedToLibrary) Ensure()

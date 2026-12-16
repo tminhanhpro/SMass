@@ -11,8 +11,8 @@ public static class ServicePackage
     /// <summary>Bài trong gói trùng tên file với bài trong máy nhưng nội dung khác.</summary>
     public sealed record Clash(int Slot, string Title, string LocalPath);
 
-    static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-    static string Parish => Path.Combine(AppData, "TrinhChieu", "parish.img");
+
+    static string Parish => Path.Combine(AppPaths.Data, "parish.img");
 
     public const long BigBytes = 700L * 1024 * 1024, Fat32Bytes = 3500L * 1024 * 1024;
 
@@ -121,7 +121,7 @@ public static class ServicePackage
         using var zip = ZipFile.OpenRead(package);
         var m = Read(zip);
         var local = LibraryDb.Instance.FileList().Where(f => File.Exists(f.Path)).ToList();
-        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SMass", "Goi-le", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+        string root = Path.Combine(AppPaths.Data, "Tai-lieu", "Goi-le", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
         // Đường dẫn của máy kia không dùng được: xóa hết, chỉ ô nào có file mới được điền lại
         foreach (var s in m.Order.Slots) { s.Path = ""; s.SongId = 0; }
         var added = new List<string>();

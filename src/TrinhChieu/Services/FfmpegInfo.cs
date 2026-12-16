@@ -19,10 +19,10 @@ public static class FfmpegInfo
     public static IEnumerable<string> SearchDirs()
     {
         yield return Path.Combine(AppContext.BaseDirectory, "ffmpeg");
-        yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "ffmpeg");
+        yield return Path.Combine(AppPaths.Data, "ffmpeg");
     }
 
-    /// <summary>Đường dẫn ffmpeg.exe tìm thấy (thư mục của app, %AppData%\TrinhChieu\ffmpeg, rồi PATH), hoặc null.</summary>
+    /// <summary>Đường dẫn ffmpeg.exe tìm thấy (thư mục của app, Data\ffmpeg, rồi PATH), hoặc null.</summary>
     public static string? Locate()
     {
         string exe = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";

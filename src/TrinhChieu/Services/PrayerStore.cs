@@ -17,7 +17,7 @@ public sealed class PrayerStore
 
     public PrayerStore(string ordersDir) => _file = Path.Combine(ordersDir, "kinh", "thu-vien.kinh");
 
-    public static PrayerStore Instance { get; } = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "orders"));
+    public static PrayerStore Instance { get; } = new(Path.Combine(AppPaths.Data, "orders"));
 
     /// <summary>File hỏng thì ném lỗi, không coi là rỗng (tránh lần lưu sau ghi đè mất kinh).</summary>
     List<Prayer> All => _all ??= File.Exists(_file)

@@ -122,7 +122,7 @@ public static partial class Loc
         // ---- Chuyển .ppt cũ sang .pptx (DeckConvert) ----
         d["File {0} cũ: đang chuyển sang .pptx để sửa được, vài giây..."] = "Old {0} file: converting to .pptx so it can be edited, a few seconds...";
         d["Đã chuyển thành {0} (cạnh file cũ, file cũ giữ nguyên). Từ nay bài này sửa được"] = "Converted to {0} (next to the old file, which is left unchanged). This song can now be edited";
-        d["Đã chuyển thành bản .pptx để sửa, lưu trong %AppData%\\TrinhChieu\\converted"] = "Converted to a .pptx copy for editing, saved in %AppData%\\TrinhChieu\\converted";
+        d["Đã chuyển thành bản .pptx để sửa, lưu trong Data\\converted"] = "Converted to a .pptx copy for editing, saved in Data\\converted";
         d["Chưa chuyển được sang .pptx nên bài này chỉ xem và chiếu được: "] = "Could not convert to .pptx, so this song can only be viewed and shown: ";
 
         // ---- Chọn slide (DeckPick) ----

@@ -41,7 +41,7 @@ public static partial class LibraryBackup
     const string Manifest = "manifest.json";
     const string DbEntry = "library.db";
 
-    public static string DefaultDataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu");
+    public static string DefaultDataDir => AppPaths.Data;
 
     static string PendingDir(string dataDir) => Path.Combine(dataDir, "restore-pending");
     static string BeforeDir(string dataDir) => Path.Combine(dataDir, "before-restore");

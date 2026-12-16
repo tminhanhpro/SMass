@@ -15,7 +15,7 @@ public sealed class SongBookStore
 
     public SongBookStore(string ordersDir) => _file = Path.Combine(ordersDir, "sach", "sach-hat.sach");
 
-    public static SongBookStore Instance { get; } = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "orders"));
+    public static SongBookStore Instance { get; } = new(Path.Combine(AppPaths.Data, "orders"));
 
     /// <summary>File hỏng thì ném lỗi, không coi là rỗng (tránh ghi đè mất sách).</summary>
     List<SongBook> All => _all ??= File.Exists(_file)

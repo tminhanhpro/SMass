@@ -1,7 +1,7 @@
 namespace TrinhChieu.Services;
 
 /// <summary>File .ppt/.pps cũ (nhị phân) và .ppsx không sửa chữ được. Chuyển một lần sang .pptx cùng tên cạnh file gốc (file gốc giữ nguyên);
-/// đã có sẵn .pptx cùng tên thì dùng luôn. Cạnh file gốc không ghi được thì chuyển vào %AppData%\TrinhChieu\converted.
+/// đã có sẵn .pptx cùng tên thì dùng luôn. Cạnh file gốc không ghi được thì chuyển vào Data\converted.
 /// Dùng ở màn chiếu (xem trước, sửa) và ở hộp xem trước trong Thư viện.</summary>
 public static class DeckConvert
 {
@@ -14,7 +14,7 @@ public static class DeckConvert
         if (!Needs(path) || !File.Exists(path)) return path;
         string name = Path.GetFileNameWithoutExtension(path);
         string beside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "", name + ".pptx");
-        string fallbackDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "converted",
+        string fallbackDir = Path.Combine(AppPaths.Data, "converted",
             Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToLowerInvariant())))[..8]);
         string fallback = Path.Combine(fallbackDir, name + ".pptx");
         if (File.Exists(beside)) return beside;
@@ -33,7 +33,7 @@ public static class DeckConvert
             r = await PowerPointService.Instance.ConvertToPptxAsync(path, fallback);
             if (r.Ok && File.Exists(fallback))
             {
-                say?.Invoke(Loc.T("Đã chuyển thành bản .pptx để sửa, lưu trong %AppData%\\TrinhChieu\\converted"), 8);
+                say?.Invoke(Loc.T("Đã chuyển thành bản .pptx để sửa, lưu trong Data\\converted"), 8);
                 return fallback;
             }
         }

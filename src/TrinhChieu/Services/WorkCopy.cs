@@ -1,6 +1,6 @@
 namespace TrinhChieu.Services;
 
-/// <summary>13.3: sửa trên BẢN LÀM VIỆC. PowerPoint mở bản chép trong %AppData%\TrinhChieu\work, không bao giờ giữ file gốc,
+/// <summary>13.3: sửa trên BẢN LÀM VIỆC. PowerPoint mở bản chép trong Data\work, không bao giờ giữ file gốc,
 /// nên việc lưu đè file gốc không còn vướng "file đang được dùng" (OneDrive, USB, diệt virus, hai tiến trình PowerPoint...).
 /// Lưu / GO: app bảo PowerPoint lưu bản làm việc, sao lưu file gốc (giữ 3 bản), rồi chép bản làm việc đè file gốc.
 /// File gốc bị đổi từ nơi khác trong lúc sửa thì KHÔNG đè: bản sửa được lưu thành file mới cạnh file gốc.</summary>
@@ -86,7 +86,7 @@ public static class WorkCopy
     static readonly Dictionary<string, Session> Sessions = new();
     static readonly object Gate = new();
 
-    public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "work");
+    public static string Root => Path.Combine(AppPaths.Data, "work");
 
     static string Key(string path) => Path.GetFullPath(path).ToLowerInvariant();
 

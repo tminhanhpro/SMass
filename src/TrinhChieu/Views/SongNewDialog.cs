@@ -106,7 +106,7 @@ public sealed class SongNewDialog : Window
         if (_res.Slides.Count == 0 || title.Length == 0) { _note.Text = Loc.T("Cần có tên bài và lời để tạo slide."); return; }
         try
         {
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SMass", "Bai-moi");
+            string dir = Path.Combine(AppPaths.Data, "Tai-lieu", "Bai-moi");
             Directory.CreateDirectory(dir);
             string path = Path.Combine(dir, Safe(title) + ".pptx");
             for (int n = 2; File.Exists(path) || LibraryDb.Instance.FindSongByPath(path) != null; n++)

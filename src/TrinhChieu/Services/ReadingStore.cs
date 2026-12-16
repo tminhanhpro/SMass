@@ -28,7 +28,7 @@ public sealed class ReadingStore
         _db = db;
     }
 
-    public static ReadingStore Instance { get; } = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "orders"), () => LibraryDb.Instance);
+    public static ReadingStore Instance { get; } = new(Path.Combine(AppPaths.Data, "orders"), () => LibraryDb.Instance);
 
     /// <summary>Bài tải về của một ngày. Cơ sở dữ liệu lỗi thì ghi nhật ký và coi như chưa có (bài nhập tay vẫn dùng được).</summary>
     IReadOnlyList<Reading> Fetched(DateOnly d)

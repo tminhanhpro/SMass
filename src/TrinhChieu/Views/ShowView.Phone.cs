@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Collections.Generic;
@@ -68,6 +68,12 @@ public partial class ShowView
         }
         // 13.4h: bật/tắt màn chiếu từ điện thoại (trang đã hỏi xác nhận). Không đổi slide nên dùng được cả khi EDIT.
         if (c == "screen") OnToggleOutput(null, new RoutedEventArgs());
+        // EDIT và GO như bấm trên máy: GO lưu, nạp bản mới rồi mới đưa lên màn (trạng thái mới tới điện thoại qua kết nối đẩy)
+        if (!_confirmEnd && !_loadingOrder)
+        {
+            if (c == "edit" && _go) OnEdit(null, new RoutedEventArgs());
+            else if (c == "go" && !_go && GoBtn.IsEnabled) OnGo(null, new RoutedEventArgs());
+        }
         if (_go && !_confirmEnd && !_loadingOrder)
         {
             if (c == "parish") ToggleCover(ParishBtn);
@@ -88,6 +94,7 @@ public partial class ShowView
             ["n"] = _live + 1, ["total"] = _slides.Length, ["info"] = info, ["cur"] = PhoneLine(_live), ["nxt"] = PhoneLine(_live + 1),
             ["song"] = _deckName.TryGetValue(_item, out var name) ? name : _parts.Length > _item ? Loc.T(_parts[_item]) : "",
             ["item"] = _item,
+            ["go"] = _go,
             ["lang"] = Loc.Lang,   // 14.9c: đổi ngôn ngữ trên máy chiếu thì điện thoại tải lại trang
             ["scr"] = _out != null,   // 13.4h: màn chiếu đang bật
             ["reh"] = _rehearsing,
@@ -114,21 +121,29 @@ public partial class ShowView
     internal const string PhonePage = """
 <!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SMass</title><style>:root{--bg:#14141c;--fg:#fff;--bt:#2c2c3c;--dim:#aab;--z:1}html.light{--bg:#f2f2f7;--fg:#14141c;--bt:#dcdce6;--dim:#55556a}
-body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font-family:system-ui;text-align:center}
-button{width:100%;margin-top:12px;border:0;border-radius:14px;font-size:28px;padding:22px;background:var(--bt);color:var(--fg);touch-action:manipulation}
-#next{background:#7c5cff;color:#fff;padding:64px}#n{font-size:44px;margin:8px}
-#cur{font-size:calc(26px*var(--z));white-space:pre-line;margin-top:8px}#nxt{font-size:calc(19px*var(--z));white-space:pre-line;color:var(--dim);margin-top:8px}
-.ui{width:48%;font-size:20px;padding:14px;margin-top:20px}#scr{font-size:18px;color:var(--dim);margin:4px}</style>
-<div id="t"></div><div id="song"></div><div id="n">–</div><div id="i">Đang kết nối...</div><div id="scr"></div>
-<button id="lock">🔓 Khoá nút</button><div id="ro_" style="display:none;font-size:22px;padding:14px;border-radius:14px;background:#2c2c3c;margin-top:12px">👁 Chỉ xem · máy này không điều khiển được</div>
-<div id="cur"></div><div id="nxt"></div>
-<button id="next">Tới ▶</button><button id="prev">◀ Lui</button><button id="black">Màn đen</button><button id="white">Màn trắng</button><button id="parish">Hình giáo xứ</button><button id="refrain">Về điệp khúc</button>
-<button id="songprev">⏮ Bài trước</button><button id="songnext">Bài sau ⏭</button>
-<div style="margin-top:12px"><input id="num" type="number" inputmode="numeric" min="1" placeholder="Số slide" style="width:42%;font-size:24px;padding:16px;border-radius:12px;border:0;box-sizing:border-box"> <button id="goslide" style="width:52%">Đến slide</button></div>
-<button id="order">📋 Danh sách lễ</button><div id="list"></div>
-<button id="tick">Chữ chạy: tắt</button><button id="screen">Bật/tắt màn chiếu</button>
-<div style="margin-top:12px"><input id="tm" type="text" maxlength="200" placeholder="Dòng chữ chạy" style="width:100%;font-size:22px;padding:14px;border-radius:12px;border:0;box-sizing:border-box"><button id="tmset">Đặt chữ chạy</button></div>
-<div><button class="ui" id="zm">Chữ nhỏ hơn A−</button> <button class="ui" id="zp">Chữ lớn hơn A+</button><button class="ui" id="th" style="width:100%">☀/🌙 Đổi sáng / tối</button></div>
+*{box-sizing:border-box}body{margin:0 auto;max-width:440px;padding:8px 10px;background:var(--bg);color:var(--fg);font-family:system-ui;text-align:center}
+button{width:100%;min-height:54px;border:0;border-radius:12px;font-size:17px;font-weight:600;padding:6px;background:var(--bt);color:var(--fg);touch-action:manipulation}
+input{width:100%;min-width:0;min-height:54px;font-size:18px;padding:8px 10px;border-radius:12px;border:0}
+.r{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:8px}.nav{grid-auto-flow:row;grid-template-columns:1fr 2fr}
+#next,#prev{min-height:84px;font-size:22px}#next{background:#7c5cff;color:#fff}
+#edit,#go{opacity:.55}#edit.on{opacity:1;background:#2e7d32;color:#fff}#go.on{opacity:1;background:#c62828;color:#fff}
+body.editing .live{opacity:.35;pointer-events:none}
+#head{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--dim)}#n{font-size:30px;font-weight:700}#i,#scr{font-size:14px;color:var(--dim)}
+#text{height:18vh;overflow:auto;margin-top:6px}#cur{font-size:calc(20px*var(--z));white-space:pre-line}#nxt{font-size:calc(15px*var(--z));white-space:pre-line;color:var(--dim);margin-top:6px}
+#list button{margin-top:6px}hr{border:0;border-top:1px solid var(--bt);margin:16px 0 0}</style>
+<div id="head"><span id="t"></span><span id="song"></span></div><div id="n">–</div><div id="i">Đang kết nối...</div><div id="scr"></div>
+<div id="ro_" style="display:none;font-size:18px;padding:10px;border-radius:12px;background:var(--bt);margin-top:8px">👁 Chỉ xem · máy này không điều khiển được</div>
+<div id="text"><div id="cur"></div><div id="nxt"></div></div>
+<div class="r"><button id="edit">✎ EDIT</button><button id="go">▶ GO</button></div>
+<div class="r nav live"><button id="prev">◀ Lui</button><button id="next">Tới ▶</button></div>
+<div class="r live"><button id="songprev">⏮ Bài trước</button><button id="refrain">Về điệp khúc</button><button id="songnext">Bài sau ⏭</button></div>
+<div class="r live"><button id="black">Màn đen</button><button id="white">Màn trắng</button><button id="parish">Hình giáo xứ</button></div>
+<div class="r"><input class="live" id="num" type="number" inputmode="numeric" min="1" placeholder="Số slide"><button class="live" id="goslide">Đến slide</button><button id="order">📋 Danh sách lễ</button></div>
+<div id="list"></div>
+<hr><div class="r"><input id="tm" type="text" maxlength="200" placeholder="Dòng chữ chạy"></div>
+<div class="r"><button id="tmset">Đặt chữ chạy</button><button id="tick">Chữ chạy: tắt</button></div>
+<div class="r"><button id="screen">Bật/tắt màn chiếu</button><button id="lock">🔓 Khoá nút</button></div>
+<div class="r"><button class="ui" id="zm">Chữ nhỏ hơn A−</button><button class="ui" id="zp">Chữ lớn hơn A+</button><button class="ui" id="th">☀/🌙 Đổi sáng / tối</button></div>
 <script>
 const k=new URLSearchParams(location.search).get('k');let busy=false;
 let dev='';try{dev=localStorage.getItem('smd')||'';if(!dev){dev=Math.random().toString(36).slice(2,10);localStorage.setItem('smd',dev)}}catch(e){}
@@ -143,7 +158,7 @@ if(r.status==403){i.textContent='Đã bị ngắt. Quét lại mã QR';return}
 apply(await r.json(),c)
 }
 catch(e){i.textContent='Mất kết nối, đang thử lại...'}finally{busy=false}}
-function apply(d,c){if(d.lang&&d.lang!==document.documentElement.lang){location.reload();return}scrOn=!!d.scr;scr.textContent='Màn chiếu: '+(d.scr?'BẬT':'tắt')+(d.reh?' · đang tập dượt':'');if(!!d.ro!==ro){ro=!!d.ro;setLock(locked,true)}tick.textContent='Chữ chạy: '+(d.tick?'BẬT':'tắt');if(document.activeElement!==tm&&c!='tmset')tm.value=d.tm||'';if(d.order)renderList(d.order,d.item);n.textContent=d.n+' / '+d.total;i.textContent=d.info;song.textContent=d.song;if(c!='state')navigator.vibrate?.(30);cur.textContent=d.cur;nxt.textContent=d.nxt?'Kế: '+d.nxt:''}
+function apply(d,c){if(d.lang&&d.lang!==document.documentElement.lang){location.reload();return}scrOn=!!d.scr;go.classList.toggle('on',!!d.go);edit.classList.toggle('on',!d.go);document.body.classList.toggle('editing',!d.go);scr.textContent='Màn chiếu: '+(d.scr?'BẬT':'tắt')+(d.reh?' · đang tập dượt':'');if(!!d.ro!==ro){ro=!!d.ro;setLock(locked,true)}tick.textContent='Chữ chạy: '+(d.tick?'BẬT':'tắt');if(document.activeElement!==tm&&c!='tmset')tm.value=d.tm||'';if(d.order)renderList(d.order,d.item);n.textContent=d.n+' / '+d.total;i.textContent=d.info;song.textContent=d.song;if(c!='state')navigator.vibrate?.(30);cur.textContent=d.cur;nxt.textContent=d.nxt?'Kế: '+d.nxt:''}
 // 13.4i: kết nối đẩy (SSE). Trạng thái hiện ngay khi máy chiếu đổi; hỏng thì tự quay về hỏi mỗi 1,5 giây.
 let es=null,live=false,lastMsg=0;
 function startStream(){if(!window.EventSource||es)return;

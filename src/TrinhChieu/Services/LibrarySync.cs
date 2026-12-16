@@ -22,7 +22,7 @@ public static partial class LibrarySync
 
     static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = 11 * 1024 * 1024 };
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "sync.json");
+    static string FilePath => Path.Combine(AppPaths.Data, "sync.json");
 
     public static Config Load()
     {
@@ -111,7 +111,7 @@ public static partial class LibrarySync
             if (choice == 1) { c.Songs[s.Id] = new Seen(s.Hash, local!); Save(c); return false; }
             var data = await Download(c, s);
             // bản mới giữ cả hai thì vào thư mục riêng theo nội dung, không đè bản đã tải trước
-            same = choice == 0 ? local! : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "SMass", "Thu-vien-chung", s.Id, s.Hash[..8], name);
+            same = choice == 0 ? local! : Path.Combine(AppPaths.Data, "Tai-lieu", "Thu-vien-chung", s.Id, s.Hash[..8], name);
             if (choice == 0) BackupService.Backup(same);
             Directory.CreateDirectory(Path.GetDirectoryName(same)!);
             await File.WriteAllBytesAsync(same + ".tmp", data);

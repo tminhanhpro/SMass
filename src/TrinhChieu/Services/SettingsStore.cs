@@ -33,7 +33,7 @@ public sealed class CustomDayEntry
 
 public static class SettingsStore
 {
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "settings.json");
+    static string FilePath => Path.Combine(AppPaths.Data, "settings.json");
 
     public static AppSettings Load()
     {

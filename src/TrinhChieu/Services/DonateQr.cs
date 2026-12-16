@@ -4,7 +4,7 @@ using Avalonia.Platform;
 namespace TrinhChieu.Services;
 
 /// <summary>10.3: mã QR đóng góp ở Cài đặt > Giới thiệu. App KHÔNG tự tạo mã ngân hàng và không giữ số tài khoản nào:
-/// chủ dự án chọn đúng ảnh QR do ngân hàng cấp, app chép vào %AppData%\TrinhChieu\donate-qr.img (rút USB hay đổi tên file gốc vẫn còn).
+/// chủ dự án chọn đúng ảnh QR do ngân hàng cấp, app chép vào Data\donate-qr.img (rút USB hay đổi tên file gốc vẫn còn).
 /// Ảnh chỉ được dùng ở màn Giới thiệu; không có mã nào đưa ra màn chiếu, livestream hay điện thoại điều khiển.
 /// Nếu có file Assets\qr-dong-gop.png trong mã nguồn thì dùng làm ảnh mặc định khi người dùng chưa chọn ảnh riêng.</summary>
 public static class DonateQr
@@ -13,7 +13,7 @@ public static class DonateQr
     static readonly string[] Exts = { ".png", ".jpg", ".jpeg", ".bmp" };
     const string DefaultAsset = "avares://TrinhChieu/Assets/qr-dong-gop.png";
 
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "donate-qr.img");
+    static string FilePath => Path.Combine(AppPaths.Data, "donate-qr.img");
 
     /// <summary>Đã chọn ảnh riêng trên máy này chưa (khác với ảnh mặc định đóng trong app).</summary>
     public static bool HasCustom => File.Exists(FilePath);

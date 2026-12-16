@@ -184,7 +184,7 @@ public static partial class SlideTextCheck
     static string OriginalFile(string path, int slideId)
     {
         var hash = System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToLowerInvariant()));
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "shrink", Convert.ToHexString(hash) + "-" + slideId + ".xml");
+        return Path.Combine(AppPaths.Data, "shrink", Convert.ToHexString(hash) + "-" + slideId + ".xml");
     }
 
     public static bool HasOriginalSize(string path, int slideId) => File.Exists(OriginalFile(path, slideId));

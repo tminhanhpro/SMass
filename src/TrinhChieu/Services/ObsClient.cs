@@ -15,7 +15,7 @@ public static class ObsClient
         public bool Enabled { get; set; }
     }
 
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "obs.json");
+    static string FilePath => Path.Combine(AppPaths.Data, "obs.json");
     static ClientWebSocket? _ws;
     static readonly SemaphoreSlim Gate = new(1, 1);
 

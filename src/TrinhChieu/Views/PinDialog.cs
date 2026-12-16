@@ -99,7 +99,7 @@ public sealed class PinDialog : Window
             else Fail(r, Loc.T("Mã đặt lại không đúng."));
         }
         box = Box("XXXX-XXXX", false, Ok);
-        _body.Children.Add(new TextBlock { Text = Loc.T("Mất cả mã đặt lại: đóng app, xoá file %AppData%\\TrinhChieu\\pin.json rồi mở lại."), TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 12 });
+        _body.Children.Add(new TextBlock { Text = Loc.T("Mất cả mã đặt lại: đóng app, xoá file Data\\pin.json rồi mở lại."), TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 12 });
         Buttons((Loc.T("Huỷ"), () => Close(false)), (Loc.T("Bỏ PIN"), Ok));
         box.Focus();
     }

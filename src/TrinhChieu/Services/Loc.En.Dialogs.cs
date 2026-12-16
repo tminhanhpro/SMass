@@ -142,7 +142,7 @@ public static partial class Loc
         d["Quên PIN: nhập mã đặt lại đã chép lúc đặt PIN"] = "Forgot PIN: enter the reset code you wrote down when you set the PIN";
         d["Đã bỏ PIN. Vào Cài đặt để đặt PIN mới."] = "The PIN was removed. Go to Settings to set a new PIN.";
         d["Mã đặt lại không đúng."] = "Wrong reset code.";
-        d["Mất cả mã đặt lại: đóng app, xoá file %AppData%\\TrinhChieu\\pin.json rồi mở lại."] = "Lost the reset code too: close the app, delete the file %AppData%\\TrinhChieu\\pin.json, then open the app again.";
+        d["Mất cả mã đặt lại: đóng app, xoá file Data\\pin.json rồi mở lại."] = "Lost the reset code too: close the app, delete the file Data\\pin.json, then open the app again.";
         d["Bỏ PIN"] = "Remove PIN";
         d["Đặt PIN mới (4 đến 8 chữ số)"] = "Set a new PIN (4 to 8 digits)";
         d["PIN phải gồm 4 đến 8 chữ số."] = "The PIN must have 4 to 8 digits.";

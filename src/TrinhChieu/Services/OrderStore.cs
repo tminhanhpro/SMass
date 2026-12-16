@@ -30,7 +30,7 @@ public sealed class ServiceOrder
 /// <summary>Mẫu lễ: danh sách tên các ô.</summary>
 public sealed record OrderTemplate(string Name, string[] Parts, bool BuiltIn);
 
-/// <summary>Giai đoạn 4: mẫu lễ và thứ tự lễ, lưu trong %AppData%\TrinhChieu\orders (mau = mẫu tự tạo, dang-soan.json = bản đang soạn).
+/// <summary>Giai đoạn 4: mẫu lễ và thứ tự lễ, lưu trong Data\orders (mau = mẫu tự tạo, dang-soan.json = bản đang soạn).
 /// Cả thư mục nằm trong gói sao lưu.</summary>
 public sealed class OrderStore
 {
@@ -69,7 +69,7 @@ public sealed class OrderStore
 
     public OrderStore(string dir) => _dir = dir;
 
-    public static OrderStore Instance { get; } = new(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "orders"));
+    public static OrderStore Instance { get; } = new(System.IO.Path.Combine(AppPaths.Data, "orders"));
 
     string TemplateDir => System.IO.Path.Combine(_dir, "mau");
     string Draft => System.IO.Path.Combine(_dir, "dang-soan.json");

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace TrinhChieu.Services;
 
-/// <summary>9.1b: máy quay và micro đã chọn cho chế độ tự phát (không qua OBS). Lưu ở %AppData%\TrinhChieu\live.json
+/// <summary>9.1b: máy quay và micro đã chọn cho chế độ tự phát (không qua OBS). Lưu ở Data\live.json
 /// (không nằm trong gói sao lưu, vì tên thiết bị chỉ đúng trên máy này). Lưu tên thiết bị, bố cục (9.2) và nơi phát: địa chỉ máy chủ + khoá luồng cất mã hoá (9.3).</summary>
 public static class LiveSetup
 {
@@ -57,7 +57,7 @@ public static class LiveSetup
         public Config Copy() => (Config)MemberwiseClone();
     }
 
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "live.json");
+    static string FilePath => Path.Combine(AppPaths.Data, "live.json");
 
     public static Config Load()
     {

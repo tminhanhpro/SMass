@@ -23,7 +23,7 @@ public sealed class GuideDialog : Window
         ("Dừng chiếu", "Bấm Esc rồi xác nhận.", "show", "GoBtn"),
     };
 
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "huong-dan.txt");
+    static string FilePath => Path.Combine(AppPaths.Data, "huong-dan.txt");
     static GuideDialog? _open;
 
     /// <summary>Số thứ tự các bước, để nơi khác gọi <see cref="Mark"/> khi người dùng làm đúng.</summary>

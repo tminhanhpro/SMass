@@ -27,7 +27,7 @@ public sealed class PinService
 
     public PinService(string file) => _file = file;
 
-    public static PinService Instance { get; } = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "pin.json"));
+    public static PinService Instance { get; } = new(Path.Combine(AppPaths.Data, "pin.json"));
 
     Data? Load()
     {

@@ -939,7 +939,7 @@ public partial class ShowView : UserControl
     sealed record Resume(ServiceOrder Order, int Item, int Slide);
     ServiceOrder? _order;
     string _lastResume = "";
-    static string ResumeFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "resume.json");
+    static string ResumeFile => Path.Combine(AppPaths.Data, "resume.json");
 
     void SaveResume()
     {

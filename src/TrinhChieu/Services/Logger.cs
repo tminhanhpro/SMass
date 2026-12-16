@@ -3,7 +3,7 @@ namespace TrinhChieu.Services;
 public static class Logger
 {
     static readonly object Gate = new();
-    public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "logs");
+    public static string Dir => Path.Combine(AppPaths.Data, "logs");
 
     static void Write(string level, string msg)
     {

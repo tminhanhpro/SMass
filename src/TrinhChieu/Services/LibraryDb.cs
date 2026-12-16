@@ -25,7 +25,7 @@ public sealed record SongRow(long Id, string Title, bool Favorite, string[] Seas
     public DateOnly? LastSung => SungDates.Length == 0 ? null : SungDates.Max();
 }
 
-/// <summary>Bước 3.1: cơ sở dữ liệu thư viện bằng SQLite (file library.db trong %AppData%\TrinhChieu).
+/// <summary>Bước 3.1: cơ sở dữ liệu thư viện bằng SQLite (file library.db trong Data).
 /// Bảng: songs (bài, ⭐), files (file pptx của bài), song_seasons (nhiều mùa), song_parts (nhiều phần lễ), sung_dates (ngày đã hát).
 /// Mọi hàm là đồng bộ; khi gọi từ giao diện thì bọc trong Task.Run. Xoá bài thì file, mùa, phần lễ, ngày hát của bài tự xoá theo.</summary>
 public sealed class LibraryDb
@@ -45,7 +45,7 @@ public sealed class LibraryDb
         get
         {
             lock (Gate)
-                return _instance ??= new LibraryDb(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "library.db"));
+                return _instance ??= new LibraryDb(Path.Combine(AppPaths.Data, "library.db"));
         }
     }
 

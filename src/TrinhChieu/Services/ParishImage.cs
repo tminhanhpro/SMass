@@ -3,10 +3,10 @@ using Avalonia.Media.Imaging;
 
 namespace TrinhChieu.Services;
 
-/// <summary>5.3: hình chờ giáo xứ. Chép vào %AppData%\TrinhChieu\parish.img nên rút USB hay đổi tên file gốc vẫn còn.</summary>
+/// <summary>5.3: hình chờ giáo xứ. Chép vào Data\parish.img nên rút USB hay đổi tên file gốc vẫn còn.</summary>
 public static class ParishImage
 {
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "parish.img");
+    static string FilePath => Path.Combine(AppPaths.Data, "parish.img");
     static IBrush? _brush;
     static bool _loaded;
 

@@ -21,7 +21,7 @@ VersionInfoVersion={#AppVersion}.0
 ; Ai muốn cài cho mọi tài khoản thì chọn ở hộp hỏi lúc mở bộ cài.
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-DefaultDirName={autopf}\SMass
+DefaultDirName={code:DefaultDir}
 DefaultGroupName=SMass
 DisableProgramGroupPage=yes
 OutputDir=..\setup-out
@@ -60,11 +60,11 @@ vi.ButtonCancel=Hủy
 vi.ButtonFinish=&Xong
 vi.ButtonBrowse=&Chọn...
 vi.WelcomeLabel1=Cài đặt [name]
-vi.WelcomeLabel2=Bộ cài này sẽ cài [name/ver] lên máy của bạn.%n%nThư viện bài hát, lễ đã soạn và cài đặt của bạn nằm ở thư mục riêng (%AppData%\TrinhChieu) nên cài bản mới hoặc gỡ app KHÔNG làm mất chúng.%n%nNên đóng các cửa sổ khác trước khi tiếp tục. Không nên cài khi đang có thánh lễ.
+vi.WelcomeLabel2=Bộ cài này sẽ cài [name/ver] lên máy của bạn.%n%nThư viện bài hát, lễ đã soạn và cài đặt của bạn nằm trong thư mục Data ngay trong thư mục cài app; cài bản mới hoặc gỡ app KHÔNG làm mất chúng.%n%nNên đóng các cửa sổ khác trước khi tiếp tục. Không nên cài khi đang có thánh lễ.
 vi.FinishedHeadingLabel=Đã cài xong [name]
 vi.FinishedLabelNoIcons=Đã cài xong [name] trên máy của bạn.
 vi.FinishedLabel=Đã cài xong [name] trên máy của bạn. Mở app bằng biểu tượng SMass trong menu Start hoặc trên màn hình nền.
-en.WelcomeLabel2=This will install [name/ver] on your computer.%n%nYour song library, prepared Masses and settings are kept in a separate folder (%AppData%\TrinhChieu), so installing a new version or uninstalling the app does NOT delete them.%n%nClose other windows before you continue. Do not install while a Mass is in progress.
+en.WelcomeLabel2=This will install [name/ver] on your computer.%n%nYour song library, prepared Masses and settings are kept in the Data folder inside the install folder, so installing a new version or uninstalling the app does NOT delete them.%n%nClose other windows before you continue. Do not install while a Mass is in progress.
 
 [CustomMessages]
 vi.DesktopIcon=Tạo biểu tượng SMass trên màn hình nền
@@ -77,6 +77,10 @@ en.RunApp=Open SMass now
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:IconGroup}"
 
+[Dirs]
+; Mọi dữ liệu người dùng nằm ở đây; cấp quyền ghi cho người dùng thường. Gỡ app không xoá thư mục này.
+Name: "{app}\Data"; Permissions: users-modify; Flags: uninsneveruninstall
+
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "SMass.exe"; Flags: ignoreversion
 
@@ -87,4 +91,24 @@ Name: "{autodesktop}\SMass"; Filename: "{app}\SMass.exe"; Tasks: desktopicon
 [Run]
 Filename: "{app}\SMass.exe"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent
 
-; Gỡ cài đặt chỉ xoá file chương trình. Cố ý KHÔNG xoá %AppData%\TrinhChieu (thư viện, lễ đã soạn, cài đặt, nhật ký).
+; Gỡ cài đặt chỉ xoá file chương trình. Cố ý KHÔNG xoá {app}\Data (thư viện, lễ đã soạn, cài đặt, nhật ký).
+
+[Code]
+function GetDriveType(Root: String): Cardinal;
+  external 'GetDriveTypeW@kernel32.dll stdcall';
+
+// Ưu tiên ổ cứng D, E, F (bỏ qua USB, đĩa CD, ổ mạng); không có thì ổ Windows (C).
+function DefaultDir(Param: String): String;
+var
+  Drives: String;
+  I: Integer;
+begin
+  Drives := 'DEF';
+  for I := 1 to Length(Drives) do
+    if (GetDriveType(Drives[I] + ':\') = 3) and DirExists(Drives[I] + ':\') then
+    begin
+      Result := Drives[I] + ':\SMass';
+      Exit;
+    end;
+  Result := ExpandConstant('{sd}\SMass');
+end;

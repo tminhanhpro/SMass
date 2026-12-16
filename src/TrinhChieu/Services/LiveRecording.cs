@@ -12,15 +12,7 @@ public static class LiveRecording
     /// <summary>Còn trống dưới mức này thì nhắc người phát.</summary>
     public const long LowSpaceBytes = 3L * 1024 * 1024 * 1024;
 
-    public static string DefaultDir
-    {
-        get
-        {
-            string v = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-            if (string.IsNullOrEmpty(v)) v = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            return Path.Combine(v, "SMass");
-        }
-    }
+    public static string DefaultDir => Path.Combine(AppPaths.Data, "Video");
 
     public static string DirFor(LiveSetup.Config c) => string.IsNullOrWhiteSpace(c.RecordDir) ? DefaultDir : c.RecordDir.Trim();
 

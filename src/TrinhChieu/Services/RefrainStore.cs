@@ -11,7 +11,7 @@ public static class RefrainStore
         @"^[\s\(\[\-–•*]*(?:[ĐÐ]\s*\.?\s*K|[ĐÐ]IỆP\s+KHÚC|DIEP\s+KHUC|DK)(?![\p{L}\p{N}])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "refrain.json");
+    static string FilePath => Path.Combine(AppPaths.Data, "refrain.json");
 
     // đường dẫn file (chữ thường) -> { SlideID -> true: đánh dấu ĐK, false: bỏ ĐK }
     static Dictionary<string, Dictionary<string, bool>>? _cache;

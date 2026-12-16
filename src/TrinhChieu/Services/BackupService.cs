@@ -8,7 +8,7 @@ public static class BackupService
 {
     public const int Keep = 3;
 
-    static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "backups");
+    static string Root => Path.Combine(AppPaths.Data, "backups");
 
     /// <summary>Thư mục sao lưu riêng của một file (theo tên + mã rút gọn của đường dẫn đầy đủ).</summary>
     public static string FolderFor(string path)
