@@ -29,7 +29,7 @@ public partial class ShowView
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Children = { part } };
         var swap = new Button { Content = "⇄" };
         swap.Classes.Add("chip");
-        ToolTip.SetTip(swap, "Thay phần này bằng file khác (file tổng lễ giữ nguyên)");
+        ToolTip.SetTip(swap, Loc.T("Thay phần này bằng file khác (file tổng lễ giữ nguyên)"));
         swap.Click += async (_, _) => await SwapAsync(i, false);
         Grid.SetColumn(swap, 1);
         row.Children.Add(swap);
@@ -37,7 +37,7 @@ public partial class ShowView
         {
             var back = new Button { Content = "↻" };
             back.Classes.Add("chip");
-            ToolTip.SetTip(back, "Dùng lại nội dung trong file tổng lễ");
+            ToolTip.SetTip(back, Loc.T("Dùng lại nội dung trong file tổng lễ"));
             back.Click += async (_, _) => await SwapAsync(i, true);
             Grid.SetColumn(back, 2);
             row.Children.Add(back);
@@ -63,7 +63,7 @@ public partial class ShowView
                 {
                     var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                     {
-                        Title = "Chọn file thay cho phần này",
+                        Title = Loc.T("Chọn file thay cho phần này"),
                         FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.pps", "*.ppsx" } } },
                     });
                     if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } p) return;
@@ -95,7 +95,7 @@ public partial class ShowView
 
     Button LocateButton()
     {
-        var b = new Button { Content = "📍 Định vị phần lễ", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var b = new Button { Content = Loc.T("📍 Định vị phần lễ"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
         b.Classes.Add("chip");
         b.Click += async (_, _) =>
         {
@@ -108,7 +108,7 @@ public partial class ShowView
                 {
                     var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                     {
-                        Title = "Chọn file tổng lễ",
+                        Title = Loc.T("Chọn file tổng lễ"),
                         FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.pps", "*.ppsx" } } },
                     });
                     if (picked.Count == 0) return;

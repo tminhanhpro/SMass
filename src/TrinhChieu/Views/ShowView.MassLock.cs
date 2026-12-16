@@ -10,8 +10,9 @@ public partial class ShowView
     /// <summary>true = đang trong thánh lễ, không cho thoát app.</summary>
     public static bool MassOn { get; private set; }
 
-    void OnMassToggle(object? s, RoutedEventArgs e)
+    async void OnMassToggle(object? s, RoutedEventArgs e)
     {
+        if (MassOn && (MainWindow.Current is not { } owner || !await ConfirmOffDialog.AskMassAsync(owner))) { Focus(); return; }
         MassOn = !MassOn;
         MassBtn.Content = Loc.T(MassOn ? "● Đang Lễ: BẬT" : "Đang Lễ: TẮT");
         var brush = new SolidColorBrush(Color.Parse(MassOn ? "#C62828" : "#2E7D32"));

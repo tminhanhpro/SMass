@@ -196,60 +196,51 @@ public sealed class PowerPointService : IPowerPointService
             var shapes = new List<object>();
             Collect(slide.Shapes, shapes);
 
-            dynamic? hit = null;
-            double best = double.MaxValue;
+            // lấy chữ của MỌI hộp trên slide (không chỉ hộp được bấm) để sửa chung trong một khung
+            var paras = new List<ParaInfo>();
+            var blank = new List<object>();
             foreach (dynamic s in shapes)
             {
                 try
                 {
-                    if ((int)s.HasTextFrame == 0 || (int)s.TextFrame.HasText == 0) continue;
-                    double l = s.Left, t = s.Top, w = s.Width, h = s.Height, x = fx * sw, y = fy * sh;
-                    bool inside = !(x < l || x > l + w || y < t || y > t + h);
-                    if (!inside)
+                    if ((int)s.HasTextFrame == 0 || (int)s.TextFrame.HasText == 0 || (double)s.Rotation != 0) continue;
+                    int kind = 0;
+                    try { kind = (int)s.PlaceholderFormat.Type; } catch { /* không phải placeholder */ }
+                    if (kind is 13 or 15 or 16) continue;   // số trang, chân trang, ngày: để nguyên trên nền
+
+                    dynamic frame = s.TextFrame;
+                    dynamic range = frame.TextRange;
+                    double left = (double)s.Left + (double)frame.MarginLeft;
+                    double wide = (double)s.Width - (double)frame.MarginLeft - (double)frame.MarginRight;
+                    int count = range.Paragraphs().Count;
+                    for (int i = 1; i <= count; i++)
                     {
-                        // chữ tràn ra ngoài hộp: bấm vào phần chữ tràn vẫn tính là hộp này
+                        dynamic p = range.Paragraphs(i, 1);
+                        string text = ((string)p.Text).TrimEnd('\r', '\n').Replace('\v', '\n');
+                        if (text.Trim().Length == 0) continue;
+                        dynamic f = p.Characters(1, 1).Font;
+                        // Giãn dòng của PowerPoint thường chặt hơn của Avalonia: đo khoảng cách dòng thật để ô sửa không bị trôi xuống dưới
+                        double linePt = 0;
                         try
                         {
-                            dynamic tr = s.TextFrame.TextRange;
-                            double bl = tr.BoundLeft, bt = tr.BoundTop, bw = tr.BoundWidth, bh = tr.BoundHeight;
-                            inside = x >= bl && x <= bl + bw && y >= bt && y <= bt + bh;
+                            int nl = p.Lines().Count;
+                            if (nl > 1) linePt = ((double)p.Lines(nl, 1).BoundTop - (double)p.Lines(1, 1).BoundTop) / (nl - 1);
                         }
-                        catch { /* không đọc được vùng chữ thì coi như bấm ngoài */ }
+                        catch { linePt = 0; }
+                        paras.Add(new ParaInfo(text, (string)f.Name, (double)f.Size, (int)f.Color.RGB, (int)f.Bold != 0, (int)f.Italic != 0,
+                            (int)p.ParagraphFormat.Alignment, left / sw, (double)p.BoundTop / sh, wide / sw, linePt));
                     }
-                    if (!inside || w * h >= best) continue;
-                    hit = s; best = w * h;
+                    blank.Add((object)s);
                 }
-                catch { /* hình không đọc được thì bỏ qua */ }
-            }
-            if (hit == null || (double)hit!.Rotation != 0) return null;
-
-            dynamic frame = hit!.TextFrame;
-            dynamic range = frame.TextRange;
-            double left = (double)hit.Left + (double)frame.MarginLeft;
-            double wide = (double)hit.Width - (double)frame.MarginLeft - (double)frame.MarginRight;
-            var paras = new List<ParaInfo>();
-            int count = range.Paragraphs().Count;
-            for (int i = 1; i <= count; i++)
-            {
-                dynamic p = range.Paragraphs(i, 1);
-                string text = ((string)p.Text).TrimEnd('\r', '\n').Replace('\v', '\n');
-                if (text.Length == 0) continue;
-                dynamic f = p.Characters(1, 1).Font;
-                // Giãn dòng của PowerPoint thường chặt hơn của Avalonia: đo khoảng cách dòng thật để ô sửa không bị trôi xuống dưới
-                double linePt = 0;
-                try
-                {
-                    int nl = p.Lines().Count;
-                    if (nl > 1) linePt = ((double)p.Lines(nl, 1).BoundTop - (double)p.Lines(1, 1).BoundTop) / (nl - 1);
-                }
-                catch { linePt = 0; }
-                paras.Add(new ParaInfo(text, (string)f.Name, (double)f.Size, (int)f.Color.RGB, (int)f.Bold != 0, (int)f.Italic != 0,
-                    (int)p.ParagraphFormat.Alignment, left / sw, (double)p.BoundTop / sh, wide / sw, linePt));
+                catch (Exception ex) { Logger.Error("Đọc hộp chữ để sửa lỗi", ex); }
             }
             if (paras.Count == 0) return null;
 
-            try { frame.AutoSize = 0; } catch { }   // hộp tự co theo chữ thì giữ nguyên cỡ khi bỏ chữ
-            range.Text = "";
+            foreach (dynamic s in blank)
+            {
+                try { s.TextFrame.AutoSize = 0; } catch { }   // hộp tự co theo chữ thì giữ nguyên cỡ khi bỏ chữ
+                s.TextFrame.TextRange.Text = "";
+            }
             ExportOne(pres, slide, outPng, width);
             return new EditView(outPng, sh, paras.ToArray());
         }), null, "Chuẩn bị sửa chữ trên hình");

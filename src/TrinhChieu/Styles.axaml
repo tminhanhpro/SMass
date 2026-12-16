@@ -197,35 +197,16 @@
     <Setter Property="Background" Value="{DynamicResource PanelAltBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
   </Style>
-  <!-- Ô gõ đè trên slide: trong suốt, chỉ viền mảnh để biết đang sửa -->
+  <!-- Ô gõ đè trên slide: trong suốt, không viền riêng; cả slide chỉ có một khung vàng (ShowView.Inline) -->
   <Style Selector="TextBox.onslide /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderBrush" Value="#60FFC400"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="0"/>
   </Style>
   <Style Selector="TextBox.onslide:pointerover /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderBrush" Value="#FFFFC400"/>
+    <Setter Property="BorderThickness" Value="0"/>
   </Style>
   <Style Selector="TextBox.onslide:focus /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderBrush" Value="#FFFFC400"/>
-    <Setter Property="BorderThickness" Value="1"/>
-  </Style>
-  <!-- Ô gõ nằm trong khung sửa thường (một khung viền vàng bao tất cả): không nền, không viền riêng, chữ trắng -->
-  <Style Selector="TextBox.inframe">
-    <Setter Property="Padding" Value="4,2"/>
-    <Setter Property="Foreground" Value="White"/>
-  </Style>
-  <Style Selector="TextBox.inframe /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-  </Style>
-  <Style Selector="TextBox.inframe:pointerover /template/ Border#PART_BorderElement">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-  </Style>
-  <Style Selector="TextBox.inframe:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
   </Style>

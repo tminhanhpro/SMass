@@ -327,12 +327,13 @@ public sealed class SelfLiveDialog : Window
     {
         if (_busy) return;
         bool running = SelfLive.IsRunning;
-        // Bắt đầu và dừng đều phải bấm hai lần (như hộp OBS) để tránh lỡ tay trong giờ lễ
-        if (!_armed)
+        // Bắt đầu phải bấm hai lần; dừng phải xác nhận ở hộp cảnh báo, để tránh lỡ tay trong giờ lễ
+        if (running) { if (!await ConfirmOffDialog.AskLiveAsync(this)) return; }
+        else if (!_armed)
         {
-            if (!running && !SaveConfig(out _)) return;
+            if (!SaveConfig(out _)) return;
             _armed = true;
-            _go.Content = running ? Loc.T("Bấm lần nữa để DỪNG PHÁT") : Loc.T("Bấm lần nữa để BẮT ĐẦU PHÁT (khán giả sẽ thấy)");
+            _go.Content = Loc.T("Bấm lần nữa để BẮT ĐẦU PHÁT (khán giả sẽ thấy)");
             _ = DisarmLater();
             return;
         }

@@ -154,12 +154,14 @@ public static partial class SlideTextCheck
     public static FitResult ShrinkToFit(string path, int slideId) => Edit(path, slideId, (z, c) =>
     {
         int n = 0, stillOver = 0;
+        var originals = new XElement("shapes");
         double scale = 1, smallest = double.MaxValue;
         foreach (var si in TextShapes(c))
         {
             var body = si.Sp.Element(P + "txBody")!;
             if (FitOf(si, body, c).Fits) continue;
             var (baked, s, fits) = Shrink(si, body, c);
+            originals.Add(new XElement("shape", new XAttribute("id", ShapeId(si.Sp)), new XElement(body)));
             body.ReplaceWith(baked);
             n++;
             if (!fits) stillOver++;
@@ -168,11 +170,85 @@ public static partial class SlideTextCheck
         }
         if (n == 0) return new FitResult(false, Loc.T("Slide này không có chữ tràn khung."));
         SaveDoc(z, c.Part, c.Slide);
+        RememberOriginal(path, slideId, originals);
         string msg = Loc.TF("Đã thu nhỏ chữ cho vừa khung (còn khoảng {0}% cỡ cũ) và lưu file.", (int)Math.Round(scale * 100));
         if (stillOver > 0) msg += " " + Loc.T("Chữ quá nhiều nên đã thu hết mức mà vẫn chưa vừa: hãy rút ngắn chữ hoặc tách sang slide mới.");
         else if (smallest < MinPt * c.H / 540 - 0.01) msg += " " + Loc.TF("Chữ còn khoảng {0} pt, cuối nhà thờ có thể khó đọc.", smallest.ToString("0"));
         return new FitResult(true, msg, 0, scale);
     });
+
+    // ---------- khôi phục cỡ chữ sau khi thu nhỏ ----------
+
+    static string ShapeId(XElement sp) => (string?)sp.Element(P + "nvSpPr")?.Element(P + "cNvPr")?.Attribute("id") ?? "";
+
+    static string OriginalFile(string path, int slideId)
+    {
+        var hash = System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToLowerInvariant()));
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TrinhChieu", "shrink", Convert.ToHexString(hash) + "-" + slideId + ".xml");
+    }
+
+    public static bool HasOriginalSize(string path, int slideId) => File.Exists(OriginalFile(path, slideId));
+
+    /// <summary>Chỉ giữ bản ĐẦU TIÊN của mỗi hộp, để thu nhỏ nhiều lần vẫn về được cỡ gốc.</summary>
+    static void RememberOriginal(string path, int slideId, XElement shapes)
+    {
+        try
+        {
+            var file = OriginalFile(path, slideId);
+            var all = File.Exists(file) ? XElement.Load(file, LoadOptions.PreserveWhitespace) : new XElement("shapes");
+            foreach (var s in shapes.Elements())
+                if (!all.Elements().Any(o => (string?)o.Attribute("id") == (string?)s.Attribute("id"))) all.Add(s);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            all.Save(file, SaveOptions.DisableFormatting);
+        }
+        catch (Exception ex) { Logger.Error("Không nhớ được cỡ chữ cũ", ex); }
+    }
+
+    /// <summary>Trả cỡ chữ (và kiểu tự co) về như trước khi thu nhỏ. Chữ đã sửa sau đó được giữ nguyên, chỉ đổi cỡ.</summary>
+    public static FitResult RestoreSize(string path, int slideId)
+    {
+        var file = OriginalFile(path, slideId);
+        if (!File.Exists(file)) return new FitResult(false, Loc.T("Slide này không có cỡ chữ cũ để khôi phục."));
+        var res = Edit(path, slideId, (z, c) =>
+        {
+            int n = 0;
+            foreach (var saved in XElement.Load(file, LoadOptions.PreserveWhitespace).Elements("shape"))
+            {
+                var sp = c.Slide.Descendants(P + "sp").FirstOrDefault(x => ShapeId(x) == (string?)saved.Attribute("id"));
+                var now = sp?.Element(P + "txBody");
+                var old = saved.Element(P + "txBody");
+                if (now == null || old == null) continue;
+                var oldParas = old.Elements(A + "p").ToList();
+                var nowParas = now.Elements(A + "p").ToList();
+                for (int i = 0; i < nowParas.Count && oldParas.Count > 0; i++)
+                {
+                    var op = oldParas[Math.Min(i, oldParas.Count - 1)];
+                    static bool IsRun(XElement e) => e.Name == A + "r" || e.Name == A + "br" || e.Name == A + "fld";
+                    var oldRuns = op.Elements().Where(IsRun).ToList();
+                    var runs = nowParas[i].Elements().Where(IsRun).ToList();
+                    for (int k = 0; k < runs.Count && oldRuns.Count > 0; k++)
+                        CopySize(oldRuns[Math.Min(k, oldRuns.Count - 1)].Element(A + "rPr"), runs[k], "rPr");
+                    var end = nowParas[i].Element(A + "endParaRPr");
+                    end?.SetAttributeValue("sz", (string?)op.Element(A + "endParaRPr")?.Attribute("sz"));
+                }
+                if (old.Element(A + "bodyPr") is { } bp) now.Element(A + "bodyPr")?.ReplaceWith(new XElement(bp));
+                n++;
+            }
+            if (n == 0) return new FitResult(false, Loc.T("Slide này không có cỡ chữ cũ để khôi phục."));
+            SaveDoc(z, c.Part, c.Slide);
+            return new FitResult(true, Loc.T("Đã khôi phục cỡ chữ ban đầu và lưu file."));
+        });
+        if (res.Ok) try { File.Delete(file); } catch { /* lần sau ghi đè */ }
+        return res;
+
+        static void CopySize(XElement? from, XElement node, string name)
+        {
+            var rPr = node.Element(A + name);
+            string? sz = (string?)from?.Attribute("sz");
+            if (rPr == null) { if (sz == null) return; rPr = new XElement(A + name); node.AddFirst(rPr); }
+            rPr.SetAttributeValue("sz", sz);
+        }
+    }
 
     // ---------- 2) tách sang slide mới ----------
 

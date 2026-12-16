@@ -55,7 +55,8 @@ public sealed class LiveDialog : Window
         go = Add(_panel, Loc.T("Bắt đầu / dừng phát"), async () =>
         {
             bool on = (await ObsClient.Request("GetStreamStatus")).GetProperty("outputActive").GetBoolean();
-            if (!armed) { armed = true; go.Content = on ? Loc.T("Bấm lần nữa để DỪNG PHÁT") : Loc.T("Bấm lần nữa để BẮT ĐẦU PHÁT"); return; }
+            if (on) { if (!await ConfirmOffDialog.AskLiveAsync(this)) return; }
+            else if (!armed) { armed = true; go.Content = Loc.T("Bấm lần nữa để BẮT ĐẦU PHÁT"); return; }
             armed = false;
             go.Content = Loc.T("Bắt đầu / dừng phát");
             await ObsClient.Request(on ? "StopStream" : "StartStream");

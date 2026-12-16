@@ -44,6 +44,7 @@ public static partial class Loc
         FillServices(d);
         FillViews8a(d);
         FillFit(d);
+        FillSupport(d);
         return d;
     }
 

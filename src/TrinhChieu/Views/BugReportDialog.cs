@@ -14,6 +14,7 @@ namespace TrinhChieu.Views;
 public sealed class BugReportDialog : Window
 {
     const string ZaloGroup = "https://zalo.me/g/jiikzmlezhbxzyqcndyg";
+    const string FacebookGroup = "https://m.me/cm/BlWEEX8AgMbtoBTa/?send_source=cm:copy_invite_link";
 
     static readonly string[] Cases =
     {
@@ -63,6 +64,10 @@ public sealed class BugReportDialog : Window
         _save.Click += async (_, _) => await SaveAsync();
         var zalo = Make(Loc.T("💬  MỞ NHÓM ZALO"), "#0068FF", "#FFFFFF");
         zalo.Click += (_, _) => { _main.IsVisible = false; _noticeWarn.IsVisible = !_saved; _notice.IsVisible = true; };
+        var face = Make(Loc.T("👥  MỞ NHÓM FACEBOOK"), "#1877F2", "#FFFFFF");
+        face.Click += (_, _) => Open(FacebookGroup);
+        var remote = Make(Loc.T("🖥  HỖ TRỢ TỪ XA"), "#6A1B9A", "#FFFFFF");
+        remote.Click += (_, _) => RemoteSupportDialog.ShowAsync(this, () => Open(ZaloGroup), () => Open(FacebookGroup));
         var close = Make(Loc.T("ĐÓNG"), "#757575", "#FFFFFF");
         close.IsCancel = true;
         close.Click += (_, _) => Close();
@@ -74,6 +79,13 @@ public sealed class BugReportDialog : Window
         row.Children.Add(zalo);
         Grid.SetColumn(zalo, 1);
         _main.Children.Add(row);
+        var row2 = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        remote.Margin = new Thickness(0, 0, 6, 0);
+        face.Margin = new Thickness(6, 0, 0, 0);
+        row2.Children.Add(remote);
+        row2.Children.Add(face);
+        Grid.SetColumn(face, 1);
+        _main.Children.Add(row2);
         _main.Children.Add(_status);
         _main.Children.Add(close);
     }
@@ -143,6 +155,17 @@ public sealed class BugReportDialog : Window
             Logger.Error("Mở nhóm Zalo lỗi", ex);
             _noticeWarn.Text = Loc.T("Không mở được Zalo. Hãy tự mở Zalo và vào nhóm hỗ trợ: ") + ZaloGroup;
             _noticeWarn.IsVisible = true;
+        }
+    }
+
+    void Open(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex)
+        {
+            Logger.Error("Mở liên kết lỗi: " + url, ex);
+            _status.Foreground = new SolidColorBrush(Color.Parse("#E53935"));
+            _status.Text = Loc.T("Không mở được. Hãy tự mở địa chỉ này: ") + url;
         }
     }
 

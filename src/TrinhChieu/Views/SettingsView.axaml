@@ -173,20 +173,23 @@
                 <TextBlock x:Name="UpdText" Classes="muted" TextWrapping="Wrap" Text="App không bao giờ tự cập nhật. Khi màn chiếu đang bật hoặc đang livestream thì không kiểm tra và không báo."/>
               </StackPanel>
             </Border>
-            <!-- 10.3: QR đóng góp. Ảnh do chủ dự án chọn (app không giữ số tài khoản), chỉ hiện ở màn này -->
-            <TextBlock Text="Đóng góp (không bao giờ hiện lên màn chiếu)"/>
-            <Border Background="White" Width="232" Height="232" HorizontalAlignment="Left">
-              <Grid>
-                <Image x:Name="DonateImg" Margin="8" Stretch="Uniform" IsVisible="False" RenderOptions.BitmapInterpolationMode="None"/>
-                <TextBlock x:Name="DonateEmpty" Text="[QR ngân hàng]" Foreground="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-              </Grid>
+            <Border Classes="panel" Padding="12,9">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="caps" Text="TÁC GIẢ"/>
+                <TextBlock Text="VÕ THÀNH TÂN" FontSize="20" FontWeight="Bold"/>
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="SMass do anh Võ Thành Tân thực hiện, với mong muốn góp một phần nhỏ phục vụ cộng đoàn: giúp người phụ trách trình chiếu trong thánh lễ làm việc nhẹ nhàng, ít sai sót hơn. Mọi góp ý, báo lỗi hay đề nghị tính năng, xin gửi về email bên dưới."/>
+                <SelectableTextBlock Text="tanvodlk@gmail.com" FontWeight="Bold"/>
+              </StackPanel>
             </Border>
-            <TextBox x:Name="DonateNote" Watermark="Dòng chữ dưới mã QR (ví dụ: tên chủ tài khoản, ngân hàng)" MaxLength="120" MaxWidth="480" HorizontalAlignment="Left" LostFocus="OnDonateNoteLost"/>
-            <WrapPanel>
-              <Button x:Name="DonatePickBtn" Classes="chip" Content="Chọn ảnh QR…" Click="OnDonatePick"/>
-              <Button x:Name="DonateClearBtn" Classes="chip" Content="Bỏ ảnh QR" Click="OnDonateClear"/>
-            </WrapPanel>
-            <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Text="Đóng góp hoàn toàn tự nguyện; app miễn phí và đủ chức năng dù không đóng góp. App không giữ số tài khoản nào: hãy chọn đúng ảnh QR do ứng dụng ngân hàng của giáo xứ hoặc người nhận tạo ra. Mã này chỉ hiện ở màn Giới thiệu trên máy điều khiển, không có trên màn chiếu, livestream hay điện thoại điều khiển."/>
+            <!-- Đóng góp cho tác giả: mã QR mặc định ẩn, chỉ hiện khi bấm nút; không đưa ra màn chiếu -->
+            <Border Classes="panel" Padding="12,9">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="caps" Text="☕"/>
+                <TextBlock TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Text="SMass là món quà nhỏ mình gửi đến các giáo xứ, dùng hoàn toàn miễn phí. Nếu app giúp ích cho bạn thì thật là tuyệt vời, đóng góp ý kiến để mình có thêm lửa làm tiếp nhé. Xin cảm ơn và xin Chúa chúc lành cho bạn!"/>
+                <Button x:Name="DonateBtn" Classes="chip" Content="Hiện mã QR" HorizontalAlignment="Left" Click="OnDonateToggle"/>
+                <Image x:Name="DonateImg" Width="280" HorizontalAlignment="Left" IsVisible="False" Source="avares://TrinhChieu/Assets/qr-dong-gop.png" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+              </StackPanel>
+            </Border>
             <Border Classes="panel" Padding="12,9">
               <StackPanel Spacing="6">
                 <TextBlock Classes="caps" Text="DỰ ÁN VÀ GIẤY PHÉP"/>

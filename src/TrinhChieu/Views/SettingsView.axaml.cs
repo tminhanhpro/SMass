@@ -26,9 +26,7 @@ public partial class SettingsView : UserControl
         PptText.Text = PowerPointService.Instance.Check().Summary;
         DbText.Text = LibraryDb.Describe();
         UpdAuto.IsChecked = SettingsStore.Load().AutoCheckUpdate;   // 10.2
-        DonateNote.Text = SettingsStore.Load().DonateNote;          // 10.3
         VideoNextChk.IsChecked = SettingsStore.Load().VideoPlayOnNext;   // 12.7d
-        RefreshDonate();
         ObsUrl.Text = ObsClient.Load().Url;
         RefreshFontState();
         Refresh();
@@ -77,61 +75,19 @@ public partial class SettingsView : UserControl
         finally { UpdBtn.IsEnabled = true; }
     }
 
-    // ---- 10.3: mã QR đóng góp (chỉ ở màn này) ----
+    // mã QR đóng góp: mặc định ẩn, bấm nút mới hiện; rời màn Cài đặt thì ẩn lại
+    void OnDonateToggle(object? s, RoutedEventArgs e) => ShowDonate(!DonateImg.IsVisible);
 
-    void RefreshDonate()
+    void ShowDonate(bool show)
     {
-        var old = DonateImg.Source as IDisposable;
-        var bmp = DonateQr.Load();
-        DonateImg.Source = bmp;
-        old?.Dispose();
-        DonateImg.IsVisible = bmp != null;
-        DonateEmpty.IsVisible = bmp == null;
-        DonateClearBtn.IsEnabled = DonateQr.HasCustom;
+        DonateImg.IsVisible = show;
+        DonateBtn.Content = Loc.T(show ? "Ẩn mã QR" : "Hiện mã QR");
     }
 
-    async void OnDonatePick(object? s, RoutedEventArgs e)
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
-        try
-        {
-            if (MainWindow.Current is { } w && !await PinDialog.AllowAsync(w, Loc.T("đổi mã QR đóng góp"))) return;
-            if (TopLevel.GetTopLevel(this) is not { } top) return;
-            var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = Loc.T("Chọn ảnh mã QR đóng góp (ảnh chụp mã từ ứng dụng ngân hàng, nên cắt vuông sát mã)"),
-                FileTypeFilter = new[] { new FilePickerFileType(Loc.T("Hình ảnh")) { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.bmp" } } }
-            });
-            if (picked.Count == 0) return;
-            string hint = DonateQr.Set(picked[0].Path.LocalPath);
-            RefreshDonate();
-            MainWindow.Current?.Toast(Loc.T("Đã đổi mã QR đóng góp. Hãy quét thử bằng điện thoại cho chắc.") + (hint.Length > 0 ? " " + hint : ""), hint.Length > 0 ? 12 : 8);
-        }
-        catch (Exception ex) { Logger.Error("Chọn ảnh QR đóng góp lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không dùng được hình này: ") + ex.Message, 10); }
-    }
-
-    async void OnDonateClear(object? s, RoutedEventArgs e)
-    {
-        try
-        {
-            if (MainWindow.Current is { } w && !await PinDialog.AllowAsync(w, Loc.T("bỏ mã QR đóng góp"))) return;
-            DonateQr.Remove();
-            RefreshDonate();
-            MainWindow.Current?.Toast(Loc.T("Đã bỏ ảnh QR đóng góp."));
-        }
-        catch (Exception ex) { Logger.Error("Bỏ ảnh QR đóng góp lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không bỏ được ảnh QR: ") + ex.Message, 10); }
-    }
-
-    void OnDonateNoteLost(object? s, RoutedEventArgs e)
-    {
-        try
-        {
-            string t = (DonateNote.Text ?? "").Trim();
-            var st = SettingsStore.Load();
-            if (st.DonateNote == t) return;
-            st.DonateNote = t;
-            SettingsStore.Save(st);
-        }
-        catch (Exception ex) { Logger.Error("Lưu dòng chữ QR đóng góp lỗi", ex); }
+        ShowDonate(false);
+        base.OnDetachedFromVisualTree(e);
     }
 
     void OnVideoNextChanged(object? s, RoutedEventArgs e)
@@ -270,7 +226,7 @@ public partial class SettingsView : UserControl
     void ShowPage()
     {
         int p = TabPage[_tab];
-        P0.IsVisible = p == 0; P1.IsVisible = p == 1; P2.IsVisible = p == 2; P3.IsVisible = p == 3;
+        if (p != 3) ShowDonate(false); P0.IsVisible = p == 0; P1.IsVisible = p == 1; P2.IsVisible = p == 2; P3.IsVisible = p == 3;
     }
 
     void Chips(WrapPanel panel, string[] items, string current, Action<string> onPick)
