@@ -33,6 +33,35 @@ public partial class ShowView
     bool _inlineArmed;                   // ô sửa đang chờ ở chế độ GO: phím chiếu (mũi tên, Space, B, W...) vẫn điều khiển slide, tới khi gõ chữ thật hoặc bấm chuột vào chữ
     string? _inlineBg;                   // ảnh nền đã bỏ chữ của slide đang sửa (null = khung sửa thường)
 
+    double _geoW, _geoH, _geoAspect = 16.0 / 9;   // cỡ khung và tỉ lệ slide lúc dựng ô sửa
+
+    /// <summary>Vị trí và cỡ của slide (nằm giữa khung 16:9, khung này nằm giữa vùng xem trước) trong khung rộng W, cao H.</summary>
+    static (double Scale, double Ox, double Oy) FitSlide(double W, double H, double aspect)
+    {
+        double scale = Math.Min(W / 960, H / 540);
+        double sw = Math.Min(960, 540 * aspect) * scale, sh = Math.Min(540, 960 / aspect) * scale;
+        return (scale, (W - sw) / 2, (H - sh) / 2);
+    }
+
+    /// <summary>Khung xem trước đổi cỡ khi ô sửa đang mở: phóng/thu cả ô theo đúng tỉ lệ của hình slide.
+    /// Mọi toạ độ và cỡ chữ trong ô đều tuyến tính theo (scale, ox, oy) nên một phép biến đổi là khớp.</summary>
+    void RelayoutInline()
+    {
+        try
+        {
+            if (_inline is not { } panel || _geoW <= 0 || _geoH <= 0) return;
+            double W = _overlay.Bounds.Width, H = _overlay.Bounds.Height;
+            if (W <= 0 || H <= 0) return;
+            var (s0, ox0, oy0) = FitSlide(_geoW, _geoH, _geoAspect);
+            var (s1, ox1, oy1) = FitSlide(W, H, _geoAspect);
+            if (s0 <= 0) return;
+            double k = s1 / s0;
+            panel.RenderTransformOrigin = new RelativePoint(0, 0, RelativeUnit.Absolute);
+            panel.RenderTransform = new MatrixTransform(new Matrix(k, 0, 0, k, ox1 - k * ox0, oy1 - k * oy0));
+        }
+        catch (Exception ex) { Logger.Error("Co giãn ô sửa chữ theo khung lỗi", ex); }
+    }
+
     void InitInline()
     {
         InitMassButton();
@@ -41,7 +70,9 @@ public partial class ShowView
         _overlay.Margin = Preview.Margin;
         _overlay.Children.Add(_saveState);
         host.Children.Add(_overlay);
-        Preview.Tapped += (_, e) => { if (_inline == null) OpenInline(e.GetPosition(_overlay)); };   // bấm một lần vào chữ là sửa
+        // thu nhỏ / phóng to cửa sổ: ô sửa chữ co giãn theo, không bị lệch khỏi hình slide
+        _overlay.PropertyChanged += (_, e) => { if (e.Property == Visual.BoundsProperty) RelayoutInline(); };
+        Preview.Tapped += (_, e) => { if (_inline == null && !_go) OpenInline(e.GetPosition(_overlay)); };   // bấm một lần vào chữ là sửa (chỉ ở EDIT; đang GO bấm nhầm vào slide không được nuốt phím chiếu)
         _autoTimer.Tick += (_, _) => AutoOpenInline();
         _saveTimer.Tick += (_, _) => SaveInline();
         // bấm ra ngoài hộp là xong
@@ -54,6 +85,7 @@ public partial class ShowView
     {
         // đổi trang bằng điện thoại hoặc phím chiếu trong lúc ô sửa còn chờ: bỏ ô của trang cũ rồi mở ô cho trang mới
         if (_inline != null && _spot != (_item, _sel)) CloseInline();
+        if (_go) { _autoTimer.Stop(); return; }   // đang GO (chiếu): không tự mở ô sửa, tránh làm chậm và chặn phím chuyển slide
         if (_inline != null || _autoSpot == (_item, _sel)) return;
         _autoTimer.Stop();
         _autoTimer.Start();
@@ -63,6 +95,7 @@ public partial class ShowView
     void AutoOpenInline()
     {
         _autoTimer.Stop();
+        if (_go) return;
         if (_inline != null || _confirmEnd || _rehearsing || !IsEffectivelyVisible || _sel < 0) return;   // tập dượt: không mở ô sửa (tránh lỡ tay ghi vào file thật)
         if (_opening) { _autoTimer.Start(); return; }   // còn đang nạp ảnh sau lần sửa trước: chờ xong rồi mở
         if (_autoSpot == (_item, _sel)) return;
@@ -137,6 +170,7 @@ public partial class ShowView
             int id = ids[sel];
 
             double aspect = SlideEditor.Aspect(path), W = _overlay.Bounds.Width, H = _overlay.Bounds.Height;
+            _geoW = W; _geoH = H; _geoAspect = aspect;
             // slide nằm giữa khung 16:9, khung này lại nằm giữa vùng xem trước
             double scale = Math.Min(W / 960, H / 540);
             double sw = Math.Min(960, 540 * aspect) * scale, sh = Math.Min(540, 960 / aspect) * scale;
@@ -150,7 +184,7 @@ public partial class ShowView
             _saveState.IsVisible = false;
             if (item != _item || sel != _sel) return;
 
-            _inlinePath = path; _inlineSlide = id; _inlineWrote = false; _spot = (item, sel);
+            _inlinePath = path; _inlineSlide = id; _inlineWrote = false; _spot = (item, sel); _warn = "";
             _inlineStale = _deckStamp.TryGetValue(item, out var st) && st != StampOf(path);
             _fields.Clear();
             var panel = view == null ? null : BuildOnSlide(view, SlideEditor.Read(path, id), ox, oy, sw, sh, W, H);
@@ -167,6 +201,7 @@ public partial class ShowView
             _inline = panel;
             _autoSpot = (_item, _sel);
             _overlay.Children.Add(panel);
+            RelayoutInline();   // khung có thể đã đổi cỡ trong lúc chờ nạp ô sửa
             Dispatcher.UIThread.Post(() =>
             {
                 if (_fields.FirstOrDefault()?.Box is not { } box) return;
@@ -209,6 +244,7 @@ public partial class ShowView
                 Foreground = new SolidColorBrush(color), CaretBrush = new SolidColorBrush(color),
                 Width = p.W * sw, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
             };
+            if (p.LinePt > 0) box.LineHeight = p.LinePt * sh / view.SlideHeightPt;   // đúng khoảng cách dòng của PowerPoint: chữ không bị tụt xuống
             box.Classes.Add("onslide");
             // Fluent đổi màu chữ khi rê chuột hoặc đang gõ: ghim lại đúng màu chữ của slide
             box.Resources["TextControlForegroundPointerOver"] = box.Foreground;
@@ -216,9 +252,64 @@ public partial class ShowView
             Canvas.SetLeft(box, ox + p.X * sw);
             Canvas.SetTop(box, oy + p.Y * sh);
             Wire(line, box);
+            EnableNudge(box);
             canvas.Children.Add(box);
         }
         return canvas;
+    }
+
+    /// <summary>Chữ trong ô sửa lệch khung vàng: bấm chuột trái vào VIỀN khung vàng (dải mép ~7px quanh khung) rồi kéo lên/xuống để dời ô cho khớp với chữ trên slide.
+    /// Bấm đúp vào viền = trả về vị trí gốc. Chỉ dời ô gõ trên màn hình, không đổi file slide. Bấm vào giữa khung vẫn là đặt con trỏ / bôi chữ như cũ.</summary>
+    void EnableNudge(TextBox box)
+    {
+        const double Band = 7;
+        bool dragging = false;
+        double startY = 0, startTop = 0, homeTop = double.NaN;
+
+        bool OnEdge(Point pt)
+        {
+            var b = box.Bounds;
+            double t = Math.Min(Band, Math.Min(b.Width, b.Height) / 3);
+            return pt.X < t || pt.Y < t || pt.X > b.Width - t || pt.Y > b.Height - t;
+        }
+
+        box.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!e.GetCurrentPoint(box).Properties.IsLeftButtonPressed || !OnEdge(e.GetPosition(box))) return;
+            if (box.Parent is not Visual parent) return;
+            _inlineArmed = false;                       // đã chủ động thao tác với ô sửa: phím là gõ chữ
+            if (double.IsNaN(homeTop)) homeTop = Canvas.GetTop(box);
+            box.Focus();
+            e.Handled = true;                           // không để TextBox đặt con trỏ / bôi chữ
+            if (e.ClickCount >= 2) { Canvas.SetTop(box, homeTop); return; }
+            dragging = true;
+            startY = e.GetPosition(parent).Y;           // toạ độ trong ô gõ đã tính cả phóng/thu (RenderTransform)
+            startTop = Canvas.GetTop(box);
+            e.Pointer.Capture(box);
+        }, RoutingStrategies.Tunnel);
+
+        box.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (!dragging)
+            {
+                box.Cursor = OnEdge(e.GetPosition(box)) ? new Cursor(StandardCursorType.SizeNorthSouth) : null;
+                return;
+            }
+            if (box.Parent is not Visual parent) return;
+            Canvas.SetTop(box, startTop + (e.GetPosition(parent).Y - startY));
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+
+        box.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (!dragging) return;
+            dragging = false;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+            box.Focus();
+        }, RoutingStrategies.Tunnel);
+
+        box.PointerCaptureLost += (_, _) => dragging = false;
     }
 
     /// <summary>Khung sửa thường: dùng khi hộp chữ xoay, là bảng, font cũ hoặc không hỏi được PowerPoint.</summary>
@@ -299,7 +390,37 @@ public partial class ShowView
 
     static string Clean(Field f) => (f.Box.Text ?? "").Replace("\r", "");
 
-    void Show(string text) { _saveState.Text = text; _saveState.IsVisible = true; }
+    string _saveMsg = "", _warn = "";   // _warn: cảnh báo chữ tràn khung / chữ nhỏ cho slide đang sửa (rỗng = ổn)
+
+    void Show(string text) { _saveMsg = text; RenderState(); }
+
+    /// <summary>Dòng trạng thái ở góc ô sửa: đen khi bình thường, ĐỎ kèm lời cảnh báo khi chữ tràn khung hoặc quá nhỏ.</summary>
+    void RenderState()
+    {
+        _saveState.Text = _warn.Length > 0 ? _saveMsg + "   " + _warn : _saveMsg;
+        _saveState.Background = _warn.Length > 0 ? new SolidColorBrush(Color.Parse("#C62828")) : Brushes.Black;
+        _saveState.FontWeight = _warn.Length > 0 ? FontWeight.Bold : FontWeight.Normal;
+        _saveState.IsVisible = true;
+    }
+
+    /// <summary>Sau mỗi lần tự lưu: dùng đúng bộ kiểm tra của "Kiểm tra trước lễ" (SlideTextCheck, chỉ là ước lượng) cho slide đang sửa.</summary>
+    async void CheckFitAsync(string path, int slideId, int item)
+    {
+        try
+        {
+            int no = _deckIds.TryGetValue(item, out var ids) ? Array.IndexOf(ids, slideId) + 1 : 0;
+            if (no <= 0 || !path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)) return;
+            var r = await Task.Run(() => SlideTextCheck.Check(path));
+            if (_inline == null || _inlinePath != path || _inlineSlide != slideId) return;   // đã đóng ô hoặc đổi trang trong lúc kiểm
+            var issue = r.Issues.FirstOrDefault(i => i.Slide == no);
+            var parts = new List<string>();
+            if (issue is { Overflow: true }) parts.Add(Loc.T("chữ đã tràn khung"));
+            if (issue is { TooSmall: true }) parts.Add(Loc.TF("chữ nhỏ ({0} pt)", issue.SmallestPt.ToString("0")));
+            _warn = parts.Count == 0 ? "" : "⚠ " + string.Join(", ", parts) + Loc.T(": hãy rút ngắn chữ hoặc tách sang trang mới");
+            RenderState();
+        }
+        catch (Exception ex) { Logger.Error("Kiểm tra chữ vừa khung khi sửa lỗi", ex); }
+    }
 
     bool SaveInline()
     {
@@ -315,6 +436,7 @@ public partial class ShowView
             _inlineWrote = true;
             GuideDialog.Mark(GuideDialog.StepEditText);
             Show(Loc.TF("Đã lưu lúc {0:HH:mm:ss}", DateTime.Now));
+            CheckFitAsync(_inlinePath, _inlineSlide, _spot.Item);
             return true;
         }
         catch (Exception ex)
@@ -329,6 +451,7 @@ public partial class ShowView
     {
         if (_inline is not { } panel || !SaveInline()) return;   // lưu lỗi thì giữ ô, không mất chữ
         _inline = null;
+        _warn = "";
         _inlineArmed = false;
         _inlineBg = null;
         _fields.Clear();

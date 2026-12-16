@@ -53,19 +53,19 @@ public partial class ShowView : UserControl
         BuildOrder();
         LoadItem(_item, 2);
         SetMode(true);
-        Clock.Background = Brushes.Transparent;
-        Clock.Cursor = new Cursor(StandardCursorType.Hand);
-        ToolTip.SetTip(Clock, Loc.T("Bấm để bắt đầu / dừng đếm thời lượng livestream"));
+        Clock.IsHitTestVisible = false;   // đồng hồ chỉ để xem: bấm hay rê chuột vào không làm gì (livestream chỉ bật bằng nút "Phát trực tiếp")
         Loc.Changed += OnLangChanged;
         RefreshLang();
-        Clock.PointerPressed += OnLiveTimer;
         UpdateClock();
         TryDelete(Path.Combine(Path.GetTempPath(), "SMass", "slides"));   // dọn ảnh slide của lần chạy trước
         CheckPowerPoint(false);
         UpdateRefrainLabel();
         RefrainKeys.Changed += UpdateRefrainLabel;
         HookSelfLive();   // 9.3c
-        AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
+        // Phím bắt ở cấp CỬA SỔ, không ở cấp ShowView: bấm chuột ra chỗ không nhận phím (dòng chữ, nền...) làm mất tiêu điểm
+        // thì sự kiện phím chỉ tới cửa sổ chứ không xuống tới ShowView, nên Space/→ ngừng chạy giữa chừng.
+        AttachedToVisualTree += (_, _) => { _keyTop = TopLevel.GetTopLevel(this); _keyTop?.AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel); };
+        DetachedFromVisualTree += (_, _) => { _keyTop?.RemoveHandler(KeyDownEvent, OnKeys); _keyTop = null; };
         OutputBtn.AddHandler(PointerReleasedEvent, OnOutputBtnRightClick, RoutingStrategies.Bubble, true);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         t.Tick += (_, _) => UpdateClock();
@@ -127,14 +127,6 @@ public partial class ShowView : UserControl
         if (MainWindow.Current is not { } win) return;
         if (_rehearsing) { win.Toast("ĐANG TẬP DƯỢT: không phát trực tiếp"); return; }
         new LiveDialog(on => { if (on) _liveTimer.Restart(); else _liveTimer.Stop(); UpdateClock(); }).Show(win);
-    }
-
-    void OnLiveTimer(object? s, PointerPressedEventArgs e)
-    {
-        if (_liveTimer.IsRunning) _liveTimer.Stop();   // dừng: giữ số để xem
-        else if (_rehearsing) { MainWindow.Current?.Toast("ĐANG TẬP DƯỢT: không đếm livestream"); return; }
-        else _liveTimer.Restart();
-        UpdateClock();
     }
 
     void BuildOrder()
@@ -373,6 +365,7 @@ public partial class ShowView : UserControl
     void SetMode(bool go)
     {
         _go = go;
+        if (go && _inline != null) CloseInline();   // vào GO: lưu và đóng ô sửa đang mở để phím chiếu không bị ô chữ nuốt
         if (_inline == null) _autoSpot = (-1, -1);   // đổi chế độ thì trang đang xem tự mở lại ô sửa (GO cũng có con trỏ chờ sẵn)
         if (go) _live = _sel;
         GoBtn.Classes.Set("goon", go);      // đang chiếu: đỏ
@@ -604,8 +597,11 @@ public partial class ShowView : UserControl
     /// <summary>12.11c: phím bấm trên cửa sổ màn chiếu, xử lý như bấm ở màn điều khiển.</summary>
     void HandleForwardedKey(KeyEventArgs e) => OnKeys(this, e);
 
+    TopLevel? _keyTop;
+
     void OnKeys(object? s, KeyEventArgs e)
     {
+        if (!IsEffectivelyVisible) return;   // đang ở màn Thư viện/Cài đặt: phím không thuộc màn chiếu
         if (_inline != null)
         {
             // GO + ô sửa mới chỉ chờ (chưa gõ gì): phím chiếu vẫn điều khiển slide. Gõ chữ khác hoặc bấm chuột vào chữ thì thành sửa.
@@ -621,7 +617,10 @@ public partial class ShowView : UserControl
             else if (e.Key is not (Key.Enter or Key.Space or Key.Tab or Key.Left or Key.Right)) e.Handled = true;
             return;
         }
-        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox) return;   // đang gõ chữ chạy thì để yên
+        var focusMgr = TopLevel.GetTopLevel(this)?.FocusManager;
+        // Đang GO mà tiêu điểm còn nằm ở ô "Tên lễ" (hay là ô đầu tiên của app) thì bỏ tiêu điểm đi để phím vẫn chạy slide
+        if (_go && focusMgr?.GetFocusedElement() is TextBox nb && ReferenceEquals(nb, OrderNameBox)) focusMgr.ClearFocus();
+        if (focusMgr?.GetFocusedElement() is TextBox) return;   // đang gõ chữ chạy thì để yên
         if (_go) { OnGoKeys(e); return; }
         if (e.KeyModifiers != KeyModifiers.None) return;
         int? target = e.Key switch

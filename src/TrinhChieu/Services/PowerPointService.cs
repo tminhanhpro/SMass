@@ -19,8 +19,8 @@ public sealed record DeckResult(bool Ok, string Message, string[] Images, int[]?
 
 public sealed record SimpleResult(bool Ok, string Message);
 
-/// <summary>Một đoạn chữ đúng như PowerPoint đang vẽ. X, Y, W tính theo tỉ lệ 0..1 của slide; Align: 1 trái, 2 giữa, 3 phải.</summary>
-public sealed record ParaInfo(string Text, string Font, double SizePt, int Rgb, bool Bold, bool Italic, int Align, double X, double Y, double W);
+/// <summary>Một đoạn chữ đúng như PowerPoint đang vẽ. X, Y, W tính theo tỉ lệ 0..1 của slide; Align: 1 trái, 2 giữa, 3 phải. LinePt: khoảng cách giữa hai dòng liền nhau trong đoạn theo PowerPoint (pt), 0 = đoạn một dòng / không đo được.</summary>
+public sealed record ParaInfo(string Text, string Font, double SizePt, int Rgb, bool Bold, bool Italic, int Align, double X, double Y, double W, double LinePt = 0);
 
 /// <param name="Background">Ảnh slide đã bỏ chữ của hộp đang sửa, để ô gõ nằm đè lên không bị chữ chồng chữ.</param>
 public sealed record EditView(string Background, double SlideHeightPt, ParaInfo[] Paras);
@@ -223,8 +223,16 @@ public sealed class PowerPointService : IPowerPointService
                 string text = ((string)p.Text).TrimEnd('\r', '\n').Replace('\v', '\n');
                 if (text.Length == 0) continue;
                 dynamic f = p.Characters(1, 1).Font;
+                // Giãn dòng của PowerPoint thường chặt hơn của Avalonia: đo khoảng cách dòng thật để ô sửa không bị trôi xuống dưới
+                double linePt = 0;
+                try
+                {
+                    int nl = p.Lines().Count;
+                    if (nl > 1) linePt = ((double)p.Lines(nl, 1).BoundTop - (double)p.Lines(1, 1).BoundTop) / (nl - 1);
+                }
+                catch { linePt = 0; }
                 paras.Add(new ParaInfo(text, (string)f.Name, (double)f.Size, (int)f.Color.RGB, (int)f.Bold != 0, (int)f.Italic != 0,
-                    (int)p.ParagraphFormat.Alignment, left / sw, (double)p.BoundTop / sh, wide / sw));
+                    (int)p.ParagraphFormat.Alignment, left / sw, (double)p.BoundTop / sh, wide / sw, linePt));
             }
             if (paras.Count == 0) return null;
 
