@@ -6,6 +6,20 @@ public static partial class Loc
 {
     static void FillLibrary(Dictionary<string, string> d)
     {
+        // Màn xuất (Cài đặt)
+        d["Nhận diện tất cả"] = "Identify all";
+        d["↻ Dò lại màn hình"] = "↻ Rescan screens";
+        d["Màn {0} · {1}×{2}"] = "Screen {0} · {1}×{2}";
+        d["màn điều khiển"] = "control screen";
+        d["Đây là màn hình đang điều khiển app, không dùng làm màn chiếu khi có từ 2 màn hình"] = "This is the screen that controls the app; it is not used as an output screen when there are 2 or more screens";
+        d["Máy chỉ có 1 màn hình: khi bật màn chiếu, app phủ kín màn này (F11 để tắt)"] = "Only 1 screen: when the output is on, the app covers this screen (F11 turns it off)";
+        d["Máy chỉ có 1 màn hình: khi bật màn chiếu, app phủ kín màn này. Cắm thêm tivi hoặc máy chiếu rồi bấm \"Dò lại màn hình\"."] = "Only 1 screen: when the output is on, the app covers this screen. Plug in a TV or projector, then click \"Rescan screens\".";
+        d["Máy có {0} màn hình, {1} màn dùng được làm màn chiếu. Màn nào Bật sẽ chiếu cùng lúc khi bấm nút Màn chiếu. Máy yếu hoặc chỉ có 1 cổng: chỉ bật 1 màn."] = "This computer has {0} screens, {1} usable as output. Every screen set to On shows at the same time when you click the Output button. Weak computer or only 1 port: turn on just 1 screen.";
+        d["Đã bật màn này làm màn chiếu"] = "This screen is now an output screen";
+        d["Đã tắt màn này, sẽ không chiếu lên đây"] = "This screen is off, nothing will be shown on it";
+        d["Đã dò lại: máy có {0} màn hình"] = "Rescanned: this computer has {0} screens";
+        d["Chưa có màn nào được Bật. Vào Cài đặt > Màn xuất & Livestream để bật màn chiếu"] = "No screen is turned On. Go to Settings > Output & Livestream to turn on an output screen";
+        d["Không lưu được: "] = "Could not save: ";
         // Chọn nhiều bài để xoá / xoá tất cả (xác nhận 2 lần)
         d["☑  Chọn để xoá"] = "☑  Select to delete";
         d["☑  Đang chọn để xoá"] = "☑  Selecting to delete";

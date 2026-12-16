@@ -56,7 +56,7 @@ public partial class ShowView
         if (c == "tick")
         {
             if (TickerDialog.Message.Length == 0) { if (!TickerDialog.On) { /* chưa có chữ để chạy */ } }
-            else { TickerDialog.On = !TickerDialog.On; _out?.ApplyTicker(); }
+            else { TickerDialog.On = !TickerDialog.On; foreach (var o in AllOutputs()) o.ApplyTicker(); }
         }
         else if (c.StartsWith("tickmsg:"))
         {
@@ -64,7 +64,7 @@ public partial class ShowView
             if (msg.Length > 200) msg = msg[..200];
             TickerDialog.Message = msg;
             if (msg.Length == 0) TickerDialog.On = false;
-            _out?.ApplyTicker();
+            foreach (var o in AllOutputs()) o.ApplyTicker();
         }
         // 13.4h: bật/tắt màn chiếu từ điện thoại (trang đã hỏi xác nhận). Không đổi slide nên dùng được cả khi EDIT.
         if (c == "screen") OnToggleOutput(null, new RoutedEventArgs());

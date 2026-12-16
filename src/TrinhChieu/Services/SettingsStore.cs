@@ -17,6 +17,7 @@ public sealed class AppSettings
     public string SkippedVersion { get; set; } = "";    // 10.2: thẻ bản người dùng chọn "Bỏ qua bản này" (ví dụ v0.3.60)
     public bool VideoPlayOnNext { get; set; } = true;     // 12.7d: slide video do app tạo phát khi bấm Tới (tắt nếu PowerPoint báo lỗi)
     public string DonateNote { get; set; } = "";         // 10.3: dòng chữ dưới mã QR đóng góp (tên chủ tài khoản, ngân hàng), tối đa 120 ký tự
+    public List<string>? OutputOn { get; set; }   // màn hình được bật làm màn chiếu (khoá "x,y,WxH"); null = chưa chỉnh ở Cài đặt, app hỏi như trước
     public List<CustomDayEntry> CustomDays { get; set; } = new();   // 13.6e: lễ riêng của giáo xứ       // 3.9: ổ hoặc thư mục sao lưu đã chọn lần trước
 }
 

@@ -365,6 +365,7 @@ public partial class ShowView : UserControl
     void SetMode(bool go)
     {
         _go = go;
+        if (go) EditCache.CancelWarm();   // đang chiếu: dừng việc chuẩn bị sẵn ô sửa để PowerPoint rảnh cho thao tác của người dùng
         if (go && _inline != null) CloseInline();   // vào GO: lưu và đóng ô sửa đang mở để phím chiếu không bị ô chữ nuốt
         if (_inline == null) _autoSpot = (-1, -1);   // đổi chế độ thì trang đang xem tự mở lại ô sửa (GO cũng có con trỏ chờ sẵn)
         if (go) _live = _sel;
@@ -760,11 +761,28 @@ public partial class ShowView : UserControl
 
     /// <summary>Màn đen/trắng/hình giáo xứ theo 3 nút bên phải. Trả về chữ thêm vào nhãn ĐANG CHIẾU.</summary>
     OutputWindow? _out;
+    readonly List<OutputWindow> _extra = new();   // các màn chiếu thêm khi Cài đặt bật từ 2 màn trở lên
+
+    IEnumerable<OutputWindow> AllOutputs()
+    {
+        if (_out != null) yield return _out;
+        foreach (var x in _extra.ToList()) yield return x;
+    }
+
+    /// <summary>Cài đặt đổi Bật/Tắt màn: đang chiếu thì đóng và mở lại theo danh sách mới.</summary>
+    public void ReapplyOutputs()
+    {
+        if (_out == null || _out.OverControl || _rehearsing) return;
+        _outputClosedByUser = false;
+        _out.Close();
+        DispatcherTimer.RunOnce(() => _ = OpenOutputAsync(false), TimeSpan.FromMilliseconds(300));
+    }
 
     void UpdateOutput()
     {
-        _out?.Update(_liveSlide?.Image, LiveCover.IsVisible ? LiveCover.Background : null, LiveCoverText.Text,
-            _counting && BlackBtn.IsChecked != true && WhiteBtn.IsChecked != true && ParishBtn.IsChecked != true);
+        foreach (var o in AllOutputs())
+            o.Update(_liveSlide?.Image, LiveCover.IsVisible ? LiveCover.Background : null, LiveCoverText.Text,
+                _counting && BlackBtn.IsChecked != true && WhiteBtn.IsChecked != true && ParishBtn.IsChecked != true);
         if (!_rehearsing) ObsSlides.Show(LiveCover.IsVisible ? null : _liveSlide?.Image);   // tập dượt thì không đưa lên livestream
         if (!_rehearsing) SelfLive.Show(LiveCover.IsVisible ? null : _liveSlide?.Image);    // 9.3c: bộ phát tự động của app, cũng không phát lúc tập dượt
     }
@@ -827,7 +845,23 @@ public partial class ShowView : UserControl
         Screen? other = null;
         string how;
         bool overControl = false;
-        if (others.Count == 0)
+        var more = new List<Screen>();   // màn thêm khi Cài đặt bật nhiều màn
+        if (others.Count > 0 && !forcePick && ThemeService.Settings.OutputOn is { } cfg)
+        {
+            // đã chỉnh ở Cài đặt > Màn xuất: chiếu đúng các màn được Bật, không hỏi
+            var chosen = others.Where(x => cfg.Contains(ScreenIdentify.Key(x))).ToList();
+            if (chosen.Count == 0)
+            {
+                _outputClosedByUser = true;
+                win.Toast(Loc.T("Chưa có màn nào được Bật. Vào Cài đặt > Màn xuất & Livestream để bật màn chiếu"), 10);
+                return;
+            }
+            other = chosen[0];
+            more = chosen.Skip(1).ToList();
+            how = chosen.Count > 1 ? "theo Cài đặt: " + chosen.Count + " màn" : "theo Cài đặt";
+            if (_out != null) return;
+        }
+        else if (others.Count == 0)
         {
             // 1 màn hình: phủ kín luôn màn này
             other = here ?? win.Screens.Primary;
@@ -857,6 +891,14 @@ public partial class ShowView : UserControl
         win.Closed += closeWithApp;
         w.Closed += (_, _) => { win.Closed -= closeWithApp; _out = null; KeepAwake.Set(false); SetOutputBtn(false); };
         _out = w;
+        foreach (var sc in more)
+        {
+            var x = new OutputWindow(sc, false) { KeyForward = HandleForwardedKey, FocusBack = () => MainWindow.Current?.Activate() };
+            _extra.Add(x);
+            w.Closed += (_, _) => { try { x.Close(); } catch { /* đã đóng */ } };
+            x.Closed += (_, _) => _extra.Remove(x);
+            x.Show();
+        }
         w.Show();
         SetOutputBtn(true);
         KeepAwake.Set(true);
@@ -879,7 +921,7 @@ public partial class ShowView : UserControl
     {
         if (MainWindow.Current is not { } win) return;
         await TickerDialog.ShowAsync(win);
-        _out?.ApplyTicker();
+        foreach (var o in AllOutputs()) o.ApplyTicker();
     }
 
     bool _rehearsing;

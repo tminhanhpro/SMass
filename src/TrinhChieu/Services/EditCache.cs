@@ -39,9 +39,20 @@ public static class EditCache
         return b == null ? (0.5, 0.5) : (b.X + b.W / 2, b.Y + b.H / 2);
     }
 
+    static int _demand;                 // số yêu cầu của người dùng đang chờ: việc chuẩn bị sẵn phải nhường
+    static CancellationTokenSource? _warmCts;
+
+    /// <summary>Người dùng cần ô sửa ngay: việc chuẩn bị sẵn tạm dừng để không chặn hàng chờ PowerPoint.</summary>
     public static async Task<EditView?> GetAsync(string path, int id, double fx, double fy)
     {
-        var key = Key(path, id, fx, fy);
+        Interlocked.Increment(ref _demand);
+        try { return await FetchAsync(path, id, fx, fy); }
+        finally { Interlocked.Decrement(ref _demand); }
+    }
+
+    static async Task<EditView?> FetchAsync(string path, int id, double fx, double fy)
+    {
+        var key = await Task.Run(() => Key(path, id, fx, fy));   // đọc file .pptx để lập khoá: làm ở luồng nền, không đứng giao diện
         if (Ready.TryGetValue(key, out var v) && File.Exists(v.Background)) return v;
         await Gate.WaitAsync();
         try
@@ -55,12 +66,28 @@ public static class EditCache
         finally { Gate.Release(); }
     }
 
+    /// <summary>Dừng việc chuẩn bị sẵn (vào GO, hoặc nạp bài khác).</summary>
+    public static void CancelWarm() => Interlocked.Exchange(ref _warmCts, null)?.Cancel();
+
+    /// <summary>Chuẩn bị sẵn ô sửa cho vài slide đầu của bài. Trước đây làm cho MỌI slide, mỗi slide một lần mở PowerPoint, nên bài dài làm hàng chờ
+    /// kéo dài hàng chục giây và bấm Sửa hay GO phải chờ. Giờ chỉ làm vài slide, nhường ngay khi người dùng cần, các slide khác mở khi bấm tới.</summary>
     public static async Task WarmAsync(string path, int[] ids)
     {
         if (!path.EndsWith(".pptx", StringComparison.OrdinalIgnoreCase)) return;
-        foreach (var id in ids)
+        var cts = new CancellationTokenSource();
+        Interlocked.Exchange(ref _warmCts, cts)?.Cancel();
+        var ct = cts.Token;
+        foreach (var id in ids.Take(3))
         {
-            try { var c = Center(path, id); await GetAsync(path, id, c.X, c.Y); await Task.Delay(50); }
+            try
+            {
+                while (Volatile.Read(ref _demand) > 0) { await Task.Delay(300, ct); }
+                ct.ThrowIfCancellationRequested();
+                var c = await Task.Run(() => Center(path, id));
+                await FetchAsync(path, id, c.X, c.Y);
+                await Task.Delay(200, ct);
+            }
+            catch (OperationCanceledException) { return; }
             catch (Exception ex) { Logger.Error("Chuẩn bị sẵn ô sửa lỗi", ex); return; }
         }
     }

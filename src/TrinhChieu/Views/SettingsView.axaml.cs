@@ -226,6 +226,7 @@ public partial class SettingsView : UserControl
     void ShowPage()
     {
         int p = TabPage[_tab];
+        if (p == 1) BuildScreens();
         if (p != 3) ShowDonate(false); P0.IsVisible = p == 0; P1.IsVisible = p == 1; P2.IsVisible = p == 2; P3.IsVisible = p == 3;
     }
 
@@ -280,6 +281,102 @@ public partial class SettingsView : UserControl
     }
 
     void OnBack(object? s, RoutedEventArgs e) => MainWindow.Current?.Navigate("show");
+
+    // ---------- Màn xuất: dò màn hình thật, Nhận diện, Bật/Tắt ----------
+
+    Avalonia.Platform.Screen? ControlScreen(Window win) => win.Screens.ScreenFromPoint(win.Position) ?? win.Screens.Primary;
+
+    /// <summary>Liệt kê các màn hình đang cắm vào máy: mỗi màn một dòng gồm số, cỡ, nút Bật/Tắt và nút Nhận diện.</summary>
+    void BuildScreens()
+    {
+        ScreenRows.Children.Clear();
+        if (MainWindow.Current is not { } win) return;
+        var all = win.Screens.All.ToList();
+        var here = ControlScreen(win);
+        var on = ThemeService.Settings.OutputOn;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var sc = all[i];
+            int number = i + 1;
+            bool isControl = here != null && sc.Bounds == here.Bounds;
+            string key = ScreenIdentify.Key(sc);
+            var label = new TextBlock
+            {
+                Text = Loc.TF("Màn {0} · {1}×{2}", number, sc.Bounds.Width, sc.Bounds.Height) + (isControl ? "\n" + Loc.T("màn điều khiển") : ""),
+                VerticalAlignment = VerticalAlignment.Center, Width = 190, TextWrapping = TextWrapping.Wrap
+            };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(label);
+            var toggle = new ToggleButton { MinWidth = 72, HorizontalContentAlignment = HorizontalAlignment.Center };
+            toggle.Classes.Add("chip"); toggle.Classes.Add("pill");
+            if (isControl && all.Count > 1)
+            {
+                toggle.Content = Loc.T("Tắt"); toggle.IsChecked = false; toggle.IsEnabled = false;
+                ToolTip.SetTip(toggle, Loc.T("Đây là màn hình đang điều khiển app, không dùng làm màn chiếu khi có từ 2 màn hình"));
+            }
+            else if (all.Count == 1)
+            {
+                toggle.Content = Loc.T("Bật"); toggle.IsChecked = true; toggle.IsEnabled = false;
+                ToolTip.SetTip(toggle, Loc.T("Máy chỉ có 1 màn hình: khi bật màn chiếu, app phủ kín màn này (F11 để tắt)"));
+            }
+            else
+            {
+                toggle.IsChecked = on == null || on.Contains(key);
+                toggle.Content = Loc.T(toggle.IsChecked == true ? "Bật" : "Tắt");
+                toggle.Click += (_, _) => SetScreenOn(key, toggle.IsChecked == true, toggle);
+            }
+            row.Children.Add(toggle);
+            var id = new Button { Content = Loc.T("Nhận diện") };
+            id.Classes.Add("chip"); id.Classes.Add("pill");
+            id.Click += (_, _) => ScreenIdentify.ShowFor(sc, number, Loc.TF("Màn {0} · {1}×{2}", number, sc.Bounds.Width, sc.Bounds.Height) + (isControl ? "\n" + Loc.T("màn điều khiển") : ""));
+            row.Children.Add(id);
+            ScreenRows.Children.Add(row);
+        }
+        int usable = all.Count(sc => here == null || sc.Bounds != here.Bounds);
+        ScreenNote.Text = all.Count <= 1
+            ? Loc.T("Máy chỉ có 1 màn hình: khi bật màn chiếu, app phủ kín màn này. Cắm thêm tivi hoặc máy chiếu rồi bấm \"Dò lại màn hình\".")
+            : Loc.TF("Máy có {0} màn hình, {1} màn dùng được làm màn chiếu. Màn nào Bật sẽ chiếu cùng lúc khi bấm nút Màn chiếu. Máy yếu hoặc chỉ có 1 cổng: chỉ bật 1 màn.", all.Count, usable);
+    }
+
+    void SetScreenOn(string key, bool on, ToggleButton tb)
+    {
+        try
+        {
+            tb.Content = Loc.T(on ? "Bật" : "Tắt");
+            var st = ThemeService.Settings;
+            if (st.OutputOn == null && MainWindow.Current is { } win)
+            {
+                // lần đầu chỉnh: bắt đầu từ trạng thái hiện thấy (mọi màn không phải màn điều khiển đang Bật)
+                var here = ControlScreen(win);
+                st.OutputOn = win.Screens.All.Where(sc => here == null || sc.Bounds != here.Bounds).Select(ScreenIdentify.Key).ToList();
+            }
+            st.OutputOn ??= new List<string>();
+            if (on) { if (!st.OutputOn.Contains(key)) st.OutputOn.Add(key); } else st.OutputOn.Remove(key);
+            SettingsStore.Save(st);
+            MainWindow.Current?.ShowPage.ReapplyOutputs();   // đang chiếu thì áp ngay
+            MainWindow.Current?.Toast(Loc.T(on ? "Đã bật màn này làm màn chiếu" : "Đã tắt màn này, sẽ không chiếu lên đây"), 5);
+        }
+        catch (Exception ex) { Logger.Error("Đổi Bật/Tắt màn chiếu lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không lưu được: ") + ex.Message); }
+    }
+
+    void OnIdentifyAll(object? s, RoutedEventArgs e)
+    {
+        if (MainWindow.Current is not { } win) return;
+        var here = ControlScreen(win);
+        int n = 0;
+        foreach (var sc in win.Screens.All.ToList())
+        {
+            n++;
+            bool isControl = here != null && sc.Bounds == here.Bounds;
+            ScreenIdentify.ShowFor(sc, n, Loc.TF("Màn {0} · {1}×{2}", n, sc.Bounds.Width, sc.Bounds.Height) + (isControl ? "\n" + Loc.T("màn điều khiển") : ""));
+        }
+    }
+
+    void OnScanScreens(object? s, RoutedEventArgs e)
+    {
+        BuildScreens();
+        MainWindow.Current?.Toast(Loc.TF("Đã dò lại: máy có {0} màn hình", MainWindow.Current.Screens.ScreenCount), 4);
+    }
 
     void OnStub(object? s, RoutedEventArgs e)
     {

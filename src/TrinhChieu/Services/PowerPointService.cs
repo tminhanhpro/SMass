@@ -127,6 +127,73 @@ public sealed class PowerPointService : IPowerPointService
         return tcs.Task;
     }
 
+    // ---- Giữ PowerPoint (do app tự mở, ẩn) sống thêm một lúc giữa các việc. Trước đây mỗi việc nhỏ (xuất một slide, mở ô sửa chữ...)
+    // mở PowerPoint từ đầu rồi tắt, mỗi lần mất vài giây tới hơn chục giây nên bấm Sửa / GO rất lâu.
+    static volatile bool _weStartedPpt;
+    static System.Threading.Timer? _idleQuit;
+    const int IdleQuitMs = 120_000;
+
+    /// <summary>Gọi cuối mỗi việc: nếu PowerPoint do app mở thì hẹn tắt sau 2 phút không dùng (và không còn file nào mở, cửa sổ không hiện).</summary>
+    static void NoteUsed(bool weStarted)
+    {
+        if (weStarted) _weStartedPpt = true;
+        if (!_weStartedPpt) return;
+        lock (typeof(PowerPointService))
+        {
+            _idleQuit?.Dispose();
+            _idleQuit = new System.Threading.Timer(_ => QuitIfIdle(), null, IdleQuitMs, System.Threading.Timeout.Infinite);
+        }
+    }
+
+    static void QuitIfIdle()
+    {
+        if (!OperatingSystem.IsWindows() || !_weStartedPpt) return;
+        var th = new Thread(() =>
+        {
+            try
+            {
+                object? raw = GetRunningPowerPoint();
+                if (raw == null) { _weStartedPpt = false; return; }
+                dynamic app = raw;
+                try
+                {
+                    if ((int)app.Presentations.Count == 0) { app.Quit(); _weStartedPpt = false; Logger.Info("Đã tắt PowerPoint ẩn do app mở (không dùng nữa)"); }
+                    else NoteUsed(false);   // còn file mở (có thể người dùng đang sửa): hẹn lại, không đụng
+                }
+                finally { try { Marshal.FinalReleaseComObject(app); } catch { } }
+            }
+            catch (Exception ex) { Logger.Error("Tắt PowerPoint ẩn lỗi", ex); }
+        }) { IsBackground = true, Name = "ppt-com-idle" };
+        th.SetApartmentState(ApartmentState.STA);
+        th.Start();
+    }
+
+    /// <summary>Thoát app: tắt PowerPoint ẩn do app mở (nếu còn) để khỏi sót tiến trình POWERPNT không cửa sổ.</summary>
+    public static void ShutdownOwned()
+    {
+        try
+        {
+            if (!OperatingSystem.IsWindows() || !_weStartedPpt) return;
+            lock (typeof(PowerPointService)) { _idleQuit?.Dispose(); _idleQuit = null; }
+            var th = new Thread(() =>
+            {
+                try
+                {
+                    object? raw = GetRunningPowerPoint();
+                    if (raw == null) return;
+                    dynamic app = raw;
+                    try { if ((int)app.Presentations.Count == 0) app.Quit(); }
+                    finally { try { Marshal.FinalReleaseComObject(app); } catch { } }
+                }
+                catch { /* đang thoát, bỏ qua */ }
+            }) { IsBackground = true };
+            th.SetApartmentState(ApartmentState.STA);
+            th.Start();
+            th.Join(3000);
+        }
+        catch { /* đang thoát */ }
+    }
+
     static Task<T> RunSta<T>(Func<T> work, T fallback, string what)
     {
         var tcs = new TaskCompletionSource<T>();
@@ -284,7 +351,8 @@ public sealed class PowerPointService : IPowerPointService
         finally
         {
             try { if (pres != null) { pres.Saved = -1; pres.Close(); } } catch (Exception ex) { Logger.Error("Đóng file PowerPoint lỗi", ex); }
-            try { if (weStarted && app != null && app.Presentations.Count == 0) app.Quit(); } catch { }
+            NoteUsed(weStarted);   // không tắt ngay: giữ PowerPoint ẩn thêm một lúc cho việc kế tiếp nhanh
+
             try { if (pres != null) Marshal.FinalReleaseComObject(pres); } catch { }
             try { if (app != null) Marshal.FinalReleaseComObject(app); } catch { }
             try { File.Delete(copy); } catch { }
@@ -540,7 +608,7 @@ public sealed class PowerPointService : IPowerPointService
         finally
         {
             try { pres?.Close(); } catch (Exception ex) { Logger.Error("Đóng file PowerPoint lỗi", ex); }
-            try { if (weStarted && app != null && app.Presentations.Count == 0) app.Quit(); } catch { }
+            NoteUsed(weStarted);   // không tắt ngay: giữ PowerPoint ẩn thêm một lúc cho việc kế tiếp nhanh
             try { if (pres != null) Marshal.FinalReleaseComObject(pres); } catch { }
             try { if (app != null) Marshal.FinalReleaseComObject(app); } catch { }
             GC.Collect(); GC.WaitForPendingFinalizers();   // nhả nốt các tham chiếu COM phụ

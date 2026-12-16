@@ -10,6 +10,8 @@ public partial class MainWindow : Window
     public static MainWindow? Current { get; private set; }
 
     readonly ShowView _show = new();
+    /// <summary>Trang chiếu (Cài đặt dùng để áp lại các màn chiếu khi đổi Bật/Tắt).</summary>
+    public ShowView ShowPage => _show;
     readonly LibraryView _lib = new();
     readonly SettingsView _settings = new();
     readonly PasteView _paste = new();
@@ -111,6 +113,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         SelfLive.Shutdown();   // 9.3c: dừng êm buổi phát tự động, không để FFmpeg mồ côi
+        PowerPointService.ShutdownOwned();
         base.OnClosed(e);
     }
 

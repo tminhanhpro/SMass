@@ -65,22 +65,12 @@
           <Border Classes="panel" VerticalAlignment="Top" Margin="0,0,12,0">
             <StackPanel Spacing="10">
               <TextBlock Classes="caps" Text="MÀN XUẤT (TỰ NHẬN DIỆN)"/>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="Tivi 1 · HDMI" VerticalAlignment="Center" Width="110"/>
-                <ToggleButton Classes="chip" Tag="" IsChecked="True" Content="Bật" Click="OnOnOff"/>
-                <Button Classes="chip" Content="Nhận diện" Tag="Giai đoạn 5.1" Click="OnStub"/>
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="Tivi 2 · HDMI" VerticalAlignment="Center" Width="110"/>
-                <ToggleButton Classes="chip" IsChecked="True" Content="Bật" Click="OnOnOff"/>
-                <Button Classes="chip" Content="Nhận diện" Tag="Giai đoạn 5.1" Click="OnStub"/>
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="Tivi 3" VerticalAlignment="Center" Width="110"/>
-                <ToggleButton Classes="chip" Content="Tắt" Click="OnOnOff"/>
-                <Button Classes="chip" Content="Nhận diện" Tag="Giai đoạn 5.1" Click="OnStub"/>
-              </StackPanel>
-              <Border Classes="panel" Padding="12,9"><TextBlock Text="Máy yếu hoặc chỉ có 1 cổng: xuất 1 màn" TextWrapping="Wrap"/></Border>
+              <StackPanel x:Name="ScreenRows" Spacing="10"/>
+              <WrapPanel>
+                <Button Classes="chip pill" Content="Nhận diện tất cả" Click="OnIdentifyAll" ToolTip.Tip="Hiện số thật to trên mọi màn hình trong vài giây"/>
+                <Button Classes="chip pill" Content="↻ Dò lại màn hình" Click="OnScanScreens" ToolTip.Tip="Cắm thêm tivi hoặc máy chiếu rồi bấm để cập nhật danh sách"/>
+              </WrapPanel>
+              <Border Classes="panel" Padding="12,9"><TextBlock x:Name="ScreenNote" Text="Máy yếu hoặc chỉ có 1 cổng: xuất 1 màn" TextWrapping="Wrap"/></Border>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Hình chờ giáo xứ" VerticalAlignment="Center"/>
                 <Button Classes="chip" Content="Chọn hình" Click="OnPickParish"/>
