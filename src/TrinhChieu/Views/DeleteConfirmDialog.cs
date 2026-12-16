@@ -27,7 +27,9 @@ public sealed class DeleteConfirmDialog : Window
         var go = Make(goText, goColor);
         go.Click += (_, _) => Close(true);
 
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 14 };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        go.Margin = new Thickness(0, 0, 7, 0);
+        keep.Margin = new Thickness(7, 0, 0, 0);
         row.Children.Add(go);
         row.Children.Add(keep);
         Grid.SetColumn(keep, 1);
