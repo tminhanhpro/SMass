@@ -624,7 +624,7 @@ public partial class ShowView : UserControl
         if (e.KeyModifiers != KeyModifiers.None) return;
         int? target = e.Key switch
         {
-            Key.Right or Key.Down or Key.PageDown => _sel + 1,
+            Key.Right or Key.Down or Key.PageDown or Key.Space => _sel + 1,
             Key.Left or Key.Up or Key.PageUp => _sel - 1,
             Key.Home => 0,
             Key.End => _slides.Length - 1,
@@ -632,6 +632,8 @@ public partial class ShowView : UserControl
         };
         if (target == null) return;
         e.Handled = true;
+        if (target >= _slides.Length && e.Key != Key.End) { CrossPart(1); return; }
+        if (target < 0) { CrossPart(-1); return; }
         int t = Math.Clamp(target.Value, 0, _slides.Length - 1);
         if (t == _sel) return;
         _sel = t;
@@ -972,32 +974,16 @@ public partial class ShowView : UserControl
         if (next || prev)
         {
             e.Handled = true;
-            if (Covered)
-            {
-                bool advance = _waiting && next && ParishBtn.IsChecked == true && _sel == _slides.Length - 1;
-                _waiting = false;
-                ClearCover();
-                if (advance)
-                {
-                    if (_returnTo is { } back && _item >= _firstExtra) { _returnTo = null; LoadItem(back.Item, back.Slide); }
-                    else LoadItem(_item + 1, 0);
-                    BuildOrder();
-                }
-                return;
-            }   // đang màn đen/trắng: phím đầu tiên chỉ bật lại slide (cần đối chiếu ở 2.8)
+            if (Covered) { _waiting = false; ClearCover(); return; }   // đang màn đen/trắng: phím đầu tiên chỉ bật lại slide
             int t = _sel + (next ? 1 : -1);
             if (t >= _slides.Length)
             {
-                if (SameFull(_item, _item + 1)) { LoadItem(_item + 1, 0); BuildOrder(); return; }   // tổng lễ: chiếu liền mạch
-                bool returning = _item >= _firstExtra && _returnTo != null;
-                if (!returning && _item + 1 >= Math.Min(_parts.Length, _firstExtra)) { MainWindow.Current?.Toast("Đã hết lễ"); return; }
-                _waiting = true;
-                ToggleCover(ParishBtn);
-                MainWindow.Current?.Toast(Loc.T("Hình chờ. Bấm tới lần nữa để ") + (returning ? Loc.T("quay lại chỗ cũ") : Loc.T("sang bài: ") + Loc.T(_parts[_item + 1])));
+                // hết phần: sang thẳng phần kế, như một file PowerPoint dài liền mạch
+                if (_item >= _firstExtra && _returnTo is { } spot) { _returnTo = null; LoadItem(spot.Item, spot.Slide); BuildOrder(); }
+                else if (!CrossPart(1)) MainWindow.Current?.Toast("Đã hết lễ");
                 return;
             }
-            if (t < 0 && SameFull(_item, _item - 1)) { LoadItem(_item - 1, int.MaxValue); BuildOrder(); return; }
-            if (t < 0) { MainWindow.Current?.Toast("Đang ở slide đầu của bài"); return; }
+            if (t < 0) { if (!CrossPart(-1)) MainWindow.Current?.Toast("Đang ở slide đầu của lễ"); return; }
             GoTo(t);
             GuideDialog.Mark(GuideDialog.StepTurn);
             return;

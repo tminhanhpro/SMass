@@ -87,7 +87,7 @@ public partial class ShowView
     {
         if (_inline == null || !SaveInline()) return;
         int t = Math.Clamp(_sel + delta, 0, _slides.Length - 1);
-        if (t == _sel) return;
+        if (t == _sel) { CloseInline(); CrossPart(delta); return; }
         CloseInline();
         _sel = t;
         RefreshAll();
@@ -155,7 +155,9 @@ public partial class ShowView
             _fields.Clear();
             var panel = view == null ? null : BuildOnSlide(view, SlideEditor.Read(path, id), ox, oy, sw, sh, W, H);
             bool onSlide = panel != null;
-            panel ??= BuildPanel(path, id, fx, fy, ox, oy, sw, sh);
+            // Tự mở thì chỉ sửa ngay trên slide; khung ô đen dự phòng chỉ hiện khi người dùng tự bấm vào chữ
+            if (!onSlide && armed) Logger.Error($"Slide {sel + 1} không sửa được ngay trên hình: {(view == null ? "PowerPoint không trả về khối chữ" : "chữ PowerPoint khác chữ trong file")} ({path})");
+            if (!armed) panel ??= BuildPanel(path, id, fx, fy, ox, oy, sw, sh);
             if (panel == null) return;
 
             // GO: ô sửa chỉ chờ sẵn, màn chiếu vẫn chạy. Chữ đầu tiên gõ vào mới chuyển sang EDIT (đứng hình), xem Wire.

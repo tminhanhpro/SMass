@@ -20,7 +20,8 @@ public static class EditCache
         return $"{path}|{id}|{boxes.IndexOf(hit)}|{string.Join("\n", SlideEditor.Read(path, id).Select(l => l.Text))}";
     }
 
-    static string Norm(string s) => s.Replace("\r", "\n").Replace("\v", "\n").Replace("\u000b", "\n").Trim();
+    // so chữ bỏ qua khác biệt khoảng trắng, xuống dòng và cách ghép dấu
+    static string Norm(string s) => string.Join(" ", s.Normalize().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     public static bool Same(string a, string b) => Norm(a) == Norm(b);
 
     public static (double X, double Y) Center(string path, int id)

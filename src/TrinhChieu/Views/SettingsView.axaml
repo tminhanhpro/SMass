@@ -2,9 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="TrinhChieu.Views.SettingsView">
   <Grid RowDefinitions="Auto,Auto,*" Margin="16">
-    <Grid ColumnDefinitions="Auto,*">
+    <Grid ColumnDefinitions="Auto,*,Auto">
       <Button Classes="back" Content="← QUAY LẠI" Click="OnBack"/>
       <TextBlock Grid.Column="1" Text="Cài đặt" FontSize="22" FontWeight="Bold"/>
+      <Button x:Name="BugBtn" Grid.Column="2" Classes="chip" Content="Gửi báo lỗi" Click="OnBugReport"/>
     </Grid>
     <WrapPanel x:Name="Tabs" Grid.Row="1" Margin="0,10,0,4"/>
 
@@ -156,7 +157,6 @@
             <Border Classes="panel" Padding="12,9"><StackPanel Spacing="4"><TextBlock x:Name="VersionText"/><TextBlock x:Name="PptText" Classes="muted"/><TextBlock x:Name="DbText" Classes="muted" TextWrapping="Wrap"/></StackPanel></Border>
             <WrapPanel>
               <Button x:Name="GuideBtn" Classes="chip" Content="Hướng dẫn một trang" Click="OnOnePageGuide"/>
-              <Button x:Name="BugBtn" Classes="chip" Content="Gửi báo lỗi" Click="OnBugReport"/>
               <Button x:Name="DbTestBtn" Classes="chip" Content="Kiểm tra cơ sở dữ liệu" Click="OnDbTest"/>
             </WrapPanel>
             <TextBlock x:Name="DbTestResult" IsVisible="False" TextWrapping="Wrap"/>

@@ -32,8 +32,8 @@ public partial class ShowView
         catch (Exception ex) { Logger.Error("Cập nhật đường dẫn dải trang lỗi", ex); }
     }
 
-    void OnStripPrev(object? s, Avalonia.Interactivity.RoutedEventArgs e) { if (_sel > 0) GoTo(_sel - 1); }
-    void OnStripNext(object? s, Avalonia.Interactivity.RoutedEventArgs e) { if (_sel < _slides.Length - 1) GoTo(_sel + 1); }
+    void OnStripPrev(object? s, Avalonia.Interactivity.RoutedEventArgs e) { if (_sel > 0) GoTo(_sel - 1); else CrossPart(-1); }
+    void OnStripNext(object? s, Avalonia.Interactivity.RoutedEventArgs e) { if (_sel < _slides.Length - 1) GoTo(_sel + 1); else CrossPart(1); }
 
     /// <summary>Cỡ hình thu nhỏ theo thanh trượt; áp cho mọi nhóm đã dựng.</summary>
     void ApplyZoom()

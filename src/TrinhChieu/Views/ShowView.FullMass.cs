@@ -10,7 +10,19 @@ public partial class ShowView
 {
     OrderSlot? FullSlot(int i) => _order != null && i >= 0 && i < _order.Slots.Count && i < _firstExtra && _order.Slots[i].Full.Length > 0 ? _order.Slots[i] : null;
 
-    bool SameFull(int a, int b) => FullSlot(a) is { } x && FullSlot(b) is { } y && x.Full == y.Full;
+    /// <summary>Sang phần kế (dir = 1) hoặc phần trước (-1), bỏ qua phần chưa có bài.</summary>
+    bool CrossPart(int dir)
+    {
+        if (_item >= _firstExtra) return false;
+        for (int j = _item + dir; j >= 0 && j < Math.Min(_parts.Length, _firstExtra); j += dir)
+        {
+            if (_order != null && !_deck.ContainsKey(j)) continue;
+            LoadItem(j, dir > 0 ? 0 : int.MaxValue);
+            BuildOrder();
+            return true;
+        }
+        return false;
+    }
 
     Control FullRow(Button part, int i, OrderSlot slot)
     {
