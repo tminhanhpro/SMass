@@ -58,11 +58,12 @@ public sealed class OutputWindow : Window
         Title = Loc.T("SMass · Màn chiếu");
         SystemDecorations = SystemDecorations.None;
         ShowInTaskbar = false;
+        CanResize = false;
         ShowActivated = false;   // phím bấm vẫn thuộc màn điều khiển
         Topmost = true;
         Background = Brushes.Black;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        // 14.x: đặt sẵn đúng vị trí VÀ kích thước của màn hình đích (đổi từ pixel thật sang đơn vị của Avalonia), không chỉ trông vào FullScreen
+        // đặt sẵn vị trí và cỡ gần đúng; vị trí chính xác (pixel thật) đặt trong Cover()
         Position = target.Bounds.Position;
         double sc = target.Scaling > 0 ? target.Scaling : 1;
         Width = target.Bounds.Width / sc;
@@ -88,35 +89,51 @@ public sealed class OutputWindow : Window
         Opened += (_, _) => Cover();
     }
 
-    /// <summary>Kéo cửa sổ lên đúng màn hình thứ hai rồi mới toàn màn hình; nếu Windows vẫn để sai chỗ thì phủ kín màn đó bằng cửa sổ không viền.</summary>
+    /// <summary>Làm giống app Youtube Player (chiếu được): KHÔNG dùng chế độ FullScreen, mà là cửa sổ không viền
+    /// đặt đúng toạ độ + kích thước pixel thật của màn hình đích, luôn nằm trên cùng, không giành phím,
+    /// và đặt lại toạ độ ngay khi cửa sổ vừa hiện (lần nữa sau 0,3 và 1 giây cho Windows ổn định).</summary>
     void Cover()
     {
-        Position = _target.Bounds.Position;
-        Dispatcher.UIThread.Post(() =>
-        {
-            WindowState = WindowState.FullScreen;
-            DispatcherTimer.RunOnce(Verify, TimeSpan.FromMilliseconds(500));
-        }, DispatcherPriority.Background);
+        Place();
+        DispatcherTimer.RunOnce(Place, TimeSpan.FromMilliseconds(300));
+        DispatcherTimer.RunOnce(() => { Place(); LogState(); }, TimeSpan.FromMilliseconds(1000));
     }
 
-    void Verify()
+    void Place()
+    {
+        try
+        {
+            var b = _target.Bounds;
+            if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } h && h.Handle != IntPtr.Zero)
+            {
+                // pixel thật, không qua đổi DPI của Avalonia (hai màn hình khác tỉ lệ thì đổi DPI dễ làm lệch cỡ)
+                SetWindowPos(h.Handle, HWND_TOPMOST, b.X, b.Y, b.Width, b.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+            else
+            {
+                double sc = _target.Scaling > 0 ? _target.Scaling : 1;
+                Position = b.Position;
+                Width = b.Width / sc;
+                Height = b.Height / sc;
+            }
+        }
+        catch (Exception ex) { Services.Logger.Error("Đặt màn chiếu lên màn hình thứ hai lỗi", ex); }
+    }
+
+    void LogState()
     {
         try
         {
             var now = Screens.ScreenFromWindow(this);
-            bool ok = now != null && now.Bounds == _target.Bounds && WindowState == WindowState.FullScreen;
-            Services.Logger.Info($"Màn chiếu: đích {_target.Bounds} x{_target.Scaling}, thực tế {now?.Bounds.ToString() ?? "?"}, vị trí {Position}, trạng thái {WindowState}, {(ok ? "ĐÚNG" : "SAI -> phủ kín bằng cửa sổ không viền")}");
-            if (ok) return;
-            WindowState = WindowState.Normal;
-            double sc = _target.Scaling > 0 ? _target.Scaling : 1;
-            Position = _target.Bounds.Position;
-            Width = _target.Bounds.Width / sc;
-            Height = _target.Bounds.Height / sc;
-            Topmost = true;
-            Position = _target.Bounds.Position;
+            Services.Logger.Info($"Màn chiếu: đích {_target.Bounds} x{_target.Scaling}, thực tế {now?.Bounds.ToString() ?? "?"}, vị trí {Position}, cỡ {Bounds.Size} x{RenderScaling}, {(now != null && now.Bounds == _target.Bounds ? "ĐÚNG màn hình" : "SAI màn hình")}");
         }
-        catch (Exception ex) { Services.Logger.Error("Đặt màn chiếu lên màn hình thứ hai lỗi", ex); }
+        catch { /* chỉ để ghi log */ }
     }
+
+    static readonly IntPtr HWND_TOPMOST = new(-1);
+    const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 
     public void Update(string? image, IBrush? cover, string? coverText, bool countdown = false)
     {
