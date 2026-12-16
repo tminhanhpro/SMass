@@ -787,6 +787,7 @@ public partial class ShowView : UserControl
     /// <summary>5.1: mở hoặc đóng màn chiếu.</summary>
     void OnToggleOutput(object? s, RoutedEventArgs e)
     {
+        Logger.Info("Bấm nút Màn chiếu (bản MC3: 1 màn phủ kín, 2-3 màn hỏi và nhớ) · đang " + (_out != null ? "BẬT" : "TẮT"));
         if (_out != null) { _outputClosedByUser = true; _out.Close(); return; }
         _outputClosedByUser = false;
         _ = OpenOutputAsync(false);
