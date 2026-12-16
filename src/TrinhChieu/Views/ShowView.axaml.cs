@@ -777,17 +777,26 @@ public partial class ShowView : UserControl
     }
 
     /// <summary>5.1: mở hoặc đóng màn chiếu trên màn hình thứ hai.</summary>
-    void OnToggleOutput(object? s, RoutedEventArgs e)
+    async void OnToggleOutput(object? s, RoutedEventArgs e)
     {
         if (_out != null) { _out.Close(); return; }
         if (_rehearsing) { MainWindow.Current?.Toast("ĐANG TẬP DƯỢT: bấm Tập dượt lần nữa rồi mới bật màn chiếu"); return; }
         if (MainWindow.Current is not { } win) return;
         var here = win.Screens.ScreenFromPoint(win.Position) ?? win.Screens.Primary;
-        var other = win.Screens.All.FirstOrDefault(x => here == null || x.Bounds != here.Bounds);
+        var others = win.Screens.All.Where(x => here == null || x.Bounds != here.Bounds).ToList();
+        var other = others.FirstOrDefault();
         if (other == null)
         {
             win.Toast("CHƯA THẤY MÀN HÌNH THỨ HAI. Cắm HDMI, bấm Windows + P, chọn Extend (Mở rộng) rồi bấm lại", 10);
             return;
+        }
+        if (others.Count > 1 && here != null)
+        {
+            // 3 màn hình trở lên: để người dùng chọn, không tự lấy màn đầu tiên
+            try { other = await ScreenPickDialog.AskAsync(win, here, others); }
+            catch (Exception ex) { Logger.Error("Hộp chọn màn hình lỗi", ex); other = null; }
+            if (other == null) return;
+            if (_out != null) return;   // trong lúc hộp mở có ai bật rồi (vd. từ điện thoại)
         }
         Logger.Info("Bật màn chiếu: " + string.Join(" | ", win.Screens.All.Select(x => $"{x.Bounds} x{x.Scaling}{(x.IsPrimary ? " chính" : "")}")) + " -> chọn " + other.Bounds);
         var w = new OutputWindow(other) { KeyForward = HandleForwardedKey, FocusBack = () => MainWindow.Current?.Activate() };   // 12.11c
