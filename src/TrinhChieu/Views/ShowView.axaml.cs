@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -65,6 +66,7 @@ public partial class ShowView : UserControl
         RefrainKeys.Changed += UpdateRefrainLabel;
         HookSelfLive();   // 9.3c
         AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
+        OutputBtn.AddHandler(PointerReleasedEvent, OnOutputBtnRightClick, RoutingStrategies.Bubble, true);
         var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         t.Tick += (_, _) => UpdateClock();
         t.Start();
@@ -652,6 +654,7 @@ public partial class ShowView : UserControl
             SetMode(true);
             GuideDialog.Mark(GuideDialog.StepStart);
             MainWindow.Current?.Toast(res.Note);
+            AutoOpenOutput();
         }
         finally { GoBtn.IsEnabled = true; }
     }
@@ -776,31 +779,80 @@ public partial class ShowView : UserControl
                                      : Loc.T("Màn chiếu đang TẮT. Bấm để bật màn chiếu trên màn hình thứ hai"));
     }
 
-    /// <summary>5.1: mở hoặc đóng màn chiếu trên màn hình thứ hai.</summary>
-    async void OnToggleOutput(object? s, RoutedEventArgs e)
+    /// <summary>Màn chiếu tự về màn hình: 1 màn thì mở cửa sổ ngay trên màn đó; từ 2 màn trở lên thì hỏi một lần (nhớ lựa chọn
+    /// tới khi tắt app hoặc đổi cách cắm màn hình) rồi lần sau tự chiếu lên màn đã chọn. Bấm CHUỘT PHẢI vào nút màn chiếu để chọn lại.</summary>
+    Avalonia.PixelRect? _pickedBounds;
+    bool _outputClosedByUser;
+
+    /// <summary>5.1: mở hoặc đóng màn chiếu.</summary>
+    void OnToggleOutput(object? s, RoutedEventArgs e)
     {
-        if (_out != null) { _out.Close(); return; }
+        if (_out != null) { _outputClosedByUser = true; _out.Close(); return; }
+        _outputClosedByUser = false;
+        _ = OpenOutputAsync(false);
+    }
+
+    /// <summary>Chuột phải vào nút màn chiếu: chọn lại màn hình.</summary>
+    void OnOutputBtnRightClick(object? s, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Right) return;
+        _pickedBounds = null;
+        if (_out != null) { _out.Close(); }
+        _outputClosedByUser = false;
+        _ = OpenOutputAsync(true);
+    }
+
+    /// <summary>Bấm GO mà màn chiếu chưa mở (và không phải do người dùng tự tắt) thì tự mở.</summary>
+    void AutoOpenOutput()
+    {
+        if (_out == null && !_outputClosedByUser && !_rehearsing) _ = OpenOutputAsync(false);
+    }
+
+    async Task OpenOutputAsync(bool forcePick)
+    {
+        try { await OpenOutputCoreAsync(forcePick); }
+        catch (Exception ex)
+        {
+            Logger.Error("Bật màn chiếu lỗi", ex);
+            MainWindow.Current?.Toast(Loc.T("Không bật được màn chiếu: ") + ex.Message, 12);
+        }
+    }
+
+    async Task OpenOutputCoreAsync(bool forcePick)
+    {
         if (_rehearsing) { MainWindow.Current?.Toast("ĐANG TẬP DƯỢT: bấm Tập dượt lần nữa rồi mới bật màn chiếu"); return; }
         if (MainWindow.Current is not { } win) return;
         var here = win.Screens.ScreenFromPoint(win.Position) ?? win.Screens.Primary;
         var others = win.Screens.All.Where(x => here == null || x.Bounds != here.Bounds).ToList();
-        var other = others.FirstOrDefault();
-        if (other == null)
+        Screen? other = null;
+        string how;
+        bool overControl = false;
+        if (others.Count == 0)
         {
-            // chỉ có 1 màn hình: vẫn chiếu được, mở thành cửa sổ thường ngay trên màn này (kéo sang tivi hoặc bấm đúp để phóng to)
-            Logger.Info("Bật màn chiếu: chỉ thấy 1 màn hình, mở cửa sổ thường");
-            win.Toast("Chỉ có 1 màn hình nên màn chiếu mở thành cửa sổ. Kéo sang tivi/máy chiếu, rồi bấm đúp vào slide để phóng to", 10);
+            // 1 màn hình: phủ kín luôn màn này
+            other = here ?? win.Screens.Primary;
+            overControl = true;
+            how = "1 màn hình: phủ kín màn này";
+            if (other == null) { win.Toast("Không đọc được màn hình của máy, xem nhật ký lỗi", 10); Logger.Error("Màn chiếu: Screens rỗng"); return; }
         }
-        else if (others.Count > 1 && here != null)
+        else
         {
-            // 3 màn hình trở lên: để người dùng chọn, không tự lấy màn đầu tiên
-            try { other = await ScreenPickDialog.AskAsync(win, here, others); }
-            catch (Exception ex) { Logger.Error("Hộp chọn màn hình lỗi", ex); other = null; }
-            if (other == null) return;
+            // màn đã chọn trước đó mà còn cắm thì tự dùng
+            if (!forcePick && _pickedBounds is { } pb) other = others.FirstOrDefault(x => x.Bounds == pb);
+            if (other != null) how = "tự dùng màn đã chọn";
+            else
+            {
+                _pickedBounds = null;
+                try { other = await ScreenPickDialog.AskAsync(win, here ?? others[0], others); }
+                catch (Exception ex) { Logger.Error("Hộp chọn màn hình lỗi", ex); other = null; }
+                if (other == null) { _outputClosedByUser = true; return; }   // huỷ: GO sẽ không tự hỏi lại
+                _pickedBounds = other.Bounds;
+                how = "vừa chọn";
+            }
             if (_out != null) return;   // trong lúc hộp mở có ai bật rồi (vd. từ điện thoại)
         }
-        Logger.Info("Bật màn chiếu: " + string.Join(" | ", win.Screens.All.Select(x => $"{x.Bounds} x{x.Scaling}{(x.IsPrimary ? " chính" : "")}")) + " -> chọn " + (other?.Bounds.ToString() ?? "cửa sổ thường"));
-        var w = new OutputWindow(other) { KeyForward = HandleForwardedKey, FocusBack = () => MainWindow.Current?.Activate() };   // 12.11c
+        Logger.Info("Bật màn chiếu: " + string.Join(" | ", win.Screens.All.Select(x => $"{x.Bounds} x{x.Scaling}{(x.IsPrimary ? " chính" : "")}")) + " -> " + how + " " + other.Bounds);
+        var w = new OutputWindow(other, overControl) { KeyForward = HandleForwardedKey, FocusBack = () => MainWindow.Current?.Activate() };   // 12.11c
         EventHandler closeWithApp = (_, _) => w.Close();
         win.Closed += closeWithApp;
         w.Closed += (_, _) => { win.Closed -= closeWithApp; _out = null; KeepAwake.Set(false); SetOutputBtn(false); };
@@ -808,15 +860,15 @@ public partial class ShowView : UserControl
         w.Show();
         SetOutputBtn(true);
         KeepAwake.Set(true);
-        if (other != null) win.Toast("Đã bật màn chiếu. Nhớ bật \"Không làm phiền\" và tạm hoãn Windows Update trước giờ lễ", 8);
+        if (!overControl) win.Toast("Đã bật màn chiếu. Nhớ bật \"Không làm phiền\" và tạm hoãn Windows Update trước giờ lễ. Chuột phải vào nút màn chiếu để chọn lại màn hình", 8);
         UpdateOutput();
-        if (other != null) win.Activate();
+        if (!overControl) win.Activate();
     }
 
     /// <summary>5.4: rút dây thì đóng màn chiếu, không để nó đè lên màn điều khiển.</summary>
     void CheckOutputScreen()
     {
-        if (_out != null && !_out.Windowed && MainWindow.Current is { } win && win.Screens.ScreenCount < 2)
+        if (_out != null && !_out.OverControl && MainWindow.Current is { } win && win.Screens.ScreenCount < 2)
         {
             _out.Close();
             win.Toast("MẤT MÀN HÌNH THỨ HAI: đã đóng màn chiếu. Cắm lại rồi bấm Bật màn chiếu", 10);

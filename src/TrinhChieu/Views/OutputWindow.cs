@@ -50,41 +50,29 @@ public sealed class OutputWindow : Window
         Canvas.SetLeft(_ticker, _x);
     }
 
-    readonly Screen? _target;
+    readonly Screen _target;
 
-    /// <summary>Máy chỉ có 1 màn hình: màn chiếu mở thành cửa sổ thường (có thanh tiêu đề, kéo được, đổi cỡ được) ngay trên màn đó.
-    /// Bấm đúp vào slide hoặc bấm F11 để phóng to toàn màn hình, bấm lại để thu nhỏ.</summary>
-    public bool Windowed => _target == null;
+    /// <summary>true = máy chỉ có 1 màn hình: màn chiếu phủ kín chính màn này (đè lên màn điều khiển, không luôn-trên cùng để Alt+Tab quay về được).
+    /// Phím vẫn điều khiển được như thường; bấm F11 hoặc nút Màn chiếu (sau Alt+Tab) để tắt.</summary>
+    public bool OverControl { get; }
 
-    public OutputWindow(Screen? target)
+    public OutputWindow(Screen target, bool overControl = false)
     {
         _target = target;
+        OverControl = overControl;
         Title = Loc.T("SMass · Màn chiếu");
+        SystemDecorations = SystemDecorations.None;
+        ShowInTaskbar = overControl;
+        CanResize = false;
+        ShowActivated = overControl;   // 2+ màn: phím bấm vẫn thuộc màn điều khiển; 1 màn: cửa sổ chiếu cần hiện lên trên
+        Topmost = !overControl;
         Background = Brushes.Black;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        if (target == null)
-        {
-            SystemDecorations = SystemDecorations.Full;
-            ShowInTaskbar = true;
-            CanResize = true;
-            Topmost = false;
-            Width = 960;
-            Height = 540;
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        }
-        else
-        {
-            SystemDecorations = SystemDecorations.None;
-            ShowInTaskbar = false;
-            CanResize = false;
-            ShowActivated = false;   // phím bấm vẫn thuộc màn điều khiển
-            Topmost = true;
-            // đặt sẵn vị trí và cỡ gần đúng; vị trí chính xác (pixel thật) đặt trong Cover()
-            Position = target.Bounds.Position;
-            double sc = target.Scaling > 0 ? target.Scaling : 1;
-            Width = target.Bounds.Width / sc;
-            Height = target.Bounds.Height / sc;
-        }
+        // đặt sẵn vị trí và cỡ gần đúng; vị trí chính xác (pixel thật) đặt trong Cover()
+        Position = target.Bounds.Position;
+        double sc = target.Scaling > 0 ? target.Scaling : 1;
+        Width = target.Bounds.Width / sc;
+        Height = target.Bounds.Height / sc;
         _cover.Child = _coverText;
         var grid = new Grid();
         grid.Children.Add(_slide);
@@ -95,13 +83,13 @@ public sealed class OutputWindow : Window
         _timer.Tick += (_, _) => Step();
         KeyDown += (_, e) =>
         {
+            if (OverControl && e.Key == Key.F11) { e.Handled = true; Close(); return; }   // 1 màn hình: F11 tắt màn chiếu
             try { KeyForward?.Invoke(e); }
             catch (Exception ex) { Services.Logger.Error("Chuyển phím từ màn chiếu lỗi", ex); }
             e.Handled = true;
-            if (!Windowed) FocusBack?.Invoke();
+            if (!OverControl) FocusBack?.Invoke();
         };
-        PointerPressed += (_, _) => { if (!Windowed) FocusBack?.Invoke(); };
-        DoubleTapped += (_, _) => { if (Windowed) WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen; };
+        PointerPressed += (_, _) => { if (!OverControl) FocusBack?.Invoke(); };
         Closed += (_, _) => _timer.Stop();
         ApplyTicker();
         Opened += (_, _) => Cover();
@@ -112,7 +100,6 @@ public sealed class OutputWindow : Window
     /// và đặt lại toạ độ ngay khi cửa sổ vừa hiện (lần nữa sau 0,3 và 1 giây cho Windows ổn định).</summary>
     void Cover()
     {
-        if (_target == null) return;   // chế độ cửa sổ thường: để Windows tự đặt
         Place();
         DispatcherTimer.RunOnce(Place, TimeSpan.FromMilliseconds(300));
         DispatcherTimer.RunOnce(() => { Place(); LogState(); }, TimeSpan.FromMilliseconds(1000));
@@ -122,12 +109,11 @@ public sealed class OutputWindow : Window
     {
         try
         {
-            if (_target == null) return;
             var b = _target.Bounds;
             if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } h && h.Handle != IntPtr.Zero)
             {
                 // pixel thật, không qua đổi DPI của Avalonia (hai màn hình khác tỉ lệ thì đổi DPI dễ làm lệch cỡ)
-                SetWindowPos(h.Handle, HWND_TOPMOST, b.X, b.Y, b.Width, b.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                SetWindowPos(h.Handle, OverControl ? HWND_TOP : HWND_TOPMOST, b.X, b.Y, b.Width, b.Height, OverControl ? SWP_SHOWWINDOW : SWP_NOACTIVATE | SWP_SHOWWINDOW);
             }
             else
             {
@@ -144,14 +130,13 @@ public sealed class OutputWindow : Window
     {
         try
         {
-            if (_target == null) return;
             var now = Screens.ScreenFromWindow(this);
             Services.Logger.Info($"Màn chiếu: đích {_target.Bounds} x{_target.Scaling}, thực tế {now?.Bounds.ToString() ?? "?"}, vị trí {Position}, cỡ {Bounds.Size} x{RenderScaling}, {(now != null && now.Bounds == _target.Bounds ? "ĐÚNG màn hình" : "SAI màn hình")}");
         }
         catch { /* chỉ để ghi log */ }
     }
 
-    static readonly IntPtr HWND_TOPMOST = new(-1);
+    static readonly IntPtr HWND_TOPMOST = new(-1), HWND_TOP = IntPtr.Zero;
     const uint SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);

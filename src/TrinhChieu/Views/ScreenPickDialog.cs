@@ -22,7 +22,7 @@ public sealed class ScreenPickDialog : Window
         var panel = new StackPanel { Margin = new Thickness(24), Spacing = 12 };
         var head = new TextBlock
         {
-            Text = Loc.T("Máy này thấy nhiều hơn 2 màn hình. Chiếu lên màn nào?"),
+            Text = Loc.T("Chiếu lên màn hình nào? (App nhớ lựa chọn, lần sau tự chiếu. Muốn đổi: bấm chuột phải vào nút Màn chiếu)"),
             FontSize = 22, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap
         };
         head.Bind(TextBlock.ForegroundProperty, head.GetResourceObservable("TextBrush"));
