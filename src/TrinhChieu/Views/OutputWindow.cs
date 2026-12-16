@@ -50,24 +50,41 @@ public sealed class OutputWindow : Window
         Canvas.SetLeft(_ticker, _x);
     }
 
-    readonly Screen _target;
+    readonly Screen? _target;
 
-    public OutputWindow(Screen target)
+    /// <summary>Máy chỉ có 1 màn hình: màn chiếu mở thành cửa sổ thường (có thanh tiêu đề, kéo được, đổi cỡ được) ngay trên màn đó.
+    /// Bấm đúp vào slide hoặc bấm F11 để phóng to toàn màn hình, bấm lại để thu nhỏ.</summary>
+    public bool Windowed => _target == null;
+
+    public OutputWindow(Screen? target)
     {
         _target = target;
         Title = Loc.T("SMass · Màn chiếu");
-        SystemDecorations = SystemDecorations.None;
-        ShowInTaskbar = false;
-        CanResize = false;
-        ShowActivated = false;   // phím bấm vẫn thuộc màn điều khiển
-        Topmost = true;
         Background = Brushes.Black;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        // đặt sẵn vị trí và cỡ gần đúng; vị trí chính xác (pixel thật) đặt trong Cover()
-        Position = target.Bounds.Position;
-        double sc = target.Scaling > 0 ? target.Scaling : 1;
-        Width = target.Bounds.Width / sc;
-        Height = target.Bounds.Height / sc;
+        if (target == null)
+        {
+            SystemDecorations = SystemDecorations.Full;
+            ShowInTaskbar = true;
+            CanResize = true;
+            Topmost = false;
+            Width = 960;
+            Height = 540;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+        else
+        {
+            SystemDecorations = SystemDecorations.None;
+            ShowInTaskbar = false;
+            CanResize = false;
+            ShowActivated = false;   // phím bấm vẫn thuộc màn điều khiển
+            Topmost = true;
+            // đặt sẵn vị trí và cỡ gần đúng; vị trí chính xác (pixel thật) đặt trong Cover()
+            Position = target.Bounds.Position;
+            double sc = target.Scaling > 0 ? target.Scaling : 1;
+            Width = target.Bounds.Width / sc;
+            Height = target.Bounds.Height / sc;
+        }
         _cover.Child = _coverText;
         var grid = new Grid();
         grid.Children.Add(_slide);
@@ -81,9 +98,10 @@ public sealed class OutputWindow : Window
             try { KeyForward?.Invoke(e); }
             catch (Exception ex) { Services.Logger.Error("Chuyển phím từ màn chiếu lỗi", ex); }
             e.Handled = true;
-            FocusBack?.Invoke();
+            if (!Windowed) FocusBack?.Invoke();
         };
-        PointerPressed += (_, _) => FocusBack?.Invoke();
+        PointerPressed += (_, _) => { if (!Windowed) FocusBack?.Invoke(); };
+        DoubleTapped += (_, _) => { if (Windowed) WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen; };
         Closed += (_, _) => _timer.Stop();
         ApplyTicker();
         Opened += (_, _) => Cover();
@@ -94,6 +112,7 @@ public sealed class OutputWindow : Window
     /// và đặt lại toạ độ ngay khi cửa sổ vừa hiện (lần nữa sau 0,3 và 1 giây cho Windows ổn định).</summary>
     void Cover()
     {
+        if (_target == null) return;   // chế độ cửa sổ thường: để Windows tự đặt
         Place();
         DispatcherTimer.RunOnce(Place, TimeSpan.FromMilliseconds(300));
         DispatcherTimer.RunOnce(() => { Place(); LogState(); }, TimeSpan.FromMilliseconds(1000));
@@ -103,6 +122,7 @@ public sealed class OutputWindow : Window
     {
         try
         {
+            if (_target == null) return;
             var b = _target.Bounds;
             if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } h && h.Handle != IntPtr.Zero)
             {
@@ -124,6 +144,7 @@ public sealed class OutputWindow : Window
     {
         try
         {
+            if (_target == null) return;
             var now = Screens.ScreenFromWindow(this);
             Services.Logger.Info($"Màn chiếu: đích {_target.Bounds} x{_target.Scaling}, thực tế {now?.Bounds.ToString() ?? "?"}, vị trí {Position}, cỡ {Bounds.Size} x{RenderScaling}, {(now != null && now.Bounds == _target.Bounds ? "ĐÚNG màn hình" : "SAI màn hình")}");
         }

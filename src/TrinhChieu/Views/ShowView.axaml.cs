@@ -787,10 +787,11 @@ public partial class ShowView : UserControl
         var other = others.FirstOrDefault();
         if (other == null)
         {
-            win.Toast("CHƯA THẤY MÀN HÌNH THỨ HAI. Cắm HDMI, bấm Windows + P, chọn Extend (Mở rộng) rồi bấm lại", 10);
-            return;
+            // chỉ có 1 màn hình: vẫn chiếu được, mở thành cửa sổ thường ngay trên màn này (kéo sang tivi hoặc bấm đúp để phóng to)
+            Logger.Info("Bật màn chiếu: chỉ thấy 1 màn hình, mở cửa sổ thường");
+            win.Toast("Chỉ có 1 màn hình nên màn chiếu mở thành cửa sổ. Kéo sang tivi/máy chiếu, rồi bấm đúp vào slide để phóng to", 10);
         }
-        if (others.Count > 1 && here != null)
+        else if (others.Count > 1 && here != null)
         {
             // 3 màn hình trở lên: để người dùng chọn, không tự lấy màn đầu tiên
             try { other = await ScreenPickDialog.AskAsync(win, here, others); }
@@ -798,7 +799,7 @@ public partial class ShowView : UserControl
             if (other == null) return;
             if (_out != null) return;   // trong lúc hộp mở có ai bật rồi (vd. từ điện thoại)
         }
-        Logger.Info("Bật màn chiếu: " + string.Join(" | ", win.Screens.All.Select(x => $"{x.Bounds} x{x.Scaling}{(x.IsPrimary ? " chính" : "")}")) + " -> chọn " + other.Bounds);
+        Logger.Info("Bật màn chiếu: " + string.Join(" | ", win.Screens.All.Select(x => $"{x.Bounds} x{x.Scaling}{(x.IsPrimary ? " chính" : "")}")) + " -> chọn " + (other?.Bounds.ToString() ?? "cửa sổ thường"));
         var w = new OutputWindow(other) { KeyForward = HandleForwardedKey, FocusBack = () => MainWindow.Current?.Activate() };   // 12.11c
         EventHandler closeWithApp = (_, _) => w.Close();
         win.Closed += closeWithApp;
@@ -807,15 +808,15 @@ public partial class ShowView : UserControl
         w.Show();
         SetOutputBtn(true);
         KeepAwake.Set(true);
-        win.Toast("Đã bật màn chiếu. Nhớ bật \"Không làm phiền\" và tạm hoãn Windows Update trước giờ lễ", 8);
+        if (other != null) win.Toast("Đã bật màn chiếu. Nhớ bật \"Không làm phiền\" và tạm hoãn Windows Update trước giờ lễ", 8);
         UpdateOutput();
-        win.Activate();
+        if (other != null) win.Activate();
     }
 
     /// <summary>5.4: rút dây thì đóng màn chiếu, không để nó đè lên màn điều khiển.</summary>
     void CheckOutputScreen()
     {
-        if (_out != null && MainWindow.Current is { } win && win.Screens.ScreenCount < 2)
+        if (_out != null && !_out.Windowed && MainWindow.Current is { } win && win.Screens.ScreenCount < 2)
         {
             _out.Close();
             win.Toast("MẤT MÀN HÌNH THỨ HAI: đã đóng màn chiếu. Cắm lại rồi bấm Bật màn chiếu", 10);
