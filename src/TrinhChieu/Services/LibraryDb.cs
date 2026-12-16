@@ -934,6 +934,7 @@ public sealed class LibraryDb
             WorkCopy.SelfTest(Check);        // 13.3: bản làm việc khi sửa trong PowerPoint
             ReadingStore.SelfTest(Check);    // 13.6: bài đọc nhập tay
             ReadingFill.SelfTest(Check);     // 13.6g: điền bài đọc vào lễ
+            FullMass.SelfTest(Check);           // file tổng lễ: chia phần, đoán mốc, lưu
             ReadingFetcher.SelfTest(Check);  // 13.6h: bảng readings, gộp với bài nhập tay, tải một ngày từ nguồn
             ReadingImport.SelfTest(Check);   // 13.6i: nhập bài đọc hàng loạt từ file
             BugReport.SelfTest(Check);       // 10.6: gói báo lỗi

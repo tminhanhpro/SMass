@@ -1166,7 +1166,7 @@ public partial class LibraryView : UserControl
         });
         g.AddHandler(DragDrop.DropEvent, (object? _, DragEventArgs e) =>
         {
-            if (e.Data.Get(SongDrag) is SongRow song) { OrderStore.Assign(_order.Slots[i], song.Id, song.Title, FileOf(song)); GuideDialog.Mark(GuideDialog.StepAddSong); }
+            if (e.Data.Get(SongDrag) is SongRow song) { if (TryFullMass(FileOf(song))) return; OrderStore.Assign(_order.Slots[i], song.Id, song.Title, FileOf(song)); GuideDialog.Mark(GuideDialog.StepAddSong); }
             else if (e.Data.Get(SlotDrag) is OrderSlot from) OrderStore.Move(_order, _order.Slots.IndexOf(from), i);
             else if (e.Data.Get(PartDrag) is string part) _order.Slots.Insert(Math.Clamp(i, 0, _order.Slots.Count), new OrderSlot { Part = part });   // ô mới chèn trước ô này, số các ô sau tự dồn
             else return;
@@ -1293,15 +1293,24 @@ public partial class LibraryView : UserControl
 
     void PutIntoSlot(SongRow song, int idx)
     {
-        if (idx < 0 || idx >= _order.Slots.Count) return;
+        if (idx < 0 || idx >= _order.Slots.Count || TryFullMass(FileOf(song))) return;
         OrderStore.Assign(_order.Slots[idx], song.Id, song.Title, FileOf(song));
         OrderChanged();
         GuideDialog.Mark(GuideDialog.StepAddSong);
         MainWindow.Current?.Toast(Loc.TF("Đã cho \"{0}\" vào phần {1}. {2}", song.Title, idx + 1, Loc.T(_order.Slots[idx].Part)));
     }
 
+    /// <summary>Bài đã được định vị là tổng lễ: không nhét vào một ô mà mở bảng định vị.</summary>
+    bool TryFullMass(string path)
+    {
+        if (!FullMass.IsFull(path) || TopOf() is not Window top) return false;
+        _ = FullMassDialog.OpenAsync(top, path);
+        return true;
+    }
+
     void AddToOrder(SongRow song)
     {
+        if (TryFullMass(FileOf(song))) return;
         OrderStore.Add(_order, song.Id, song.Title, FileOf(song), _part, song.Parts);
         OrderChanged();
         GuideDialog.Mark(GuideDialog.StepAddSong);
@@ -1625,6 +1634,7 @@ public partial class LibraryView : UserControl
         MassDay.SelectedDate = d.ToDateTime(TimeOnly.MinValue);
         try
         {
+            if (_order.Slots.Any(x => x.Full.Length > 0)) { MainWindow.Current?.Toast("Đang dùng file tổng lễ nên không điền bài đọc"); return; }
             var done = ReadingFill.Fill(_order, d, ReadingStore.Instance, OrderStore.Instance.TextDir);
             if (done.Count > 0)
             {
@@ -1768,6 +1778,7 @@ public partial class LibraryView : UserControl
 
     void OnRandomAll(object? s, RoutedEventArgs e)
     {
+        if (_order.Slots.Any(x => x.Full.Length > 0)) { MainWindow.Current?.Toast("Đang dùng file tổng lễ nên khoá Ngẫu nhiên"); return; }
         int n = _order.Slots.Count(x => x.Empty && !x.Off && OrderStore.KindOf(x.Part) == OrderStore.KindSong && PickRandom(x));
         if (n > 0) OrderChanged();
         MainWindow.Current?.Toast(n > 0 ? Loc.TF("Đã chọn ngẫu nhiên {0} bài {1}", n, Loc.T(OrderSeason())) : Loc.T("Không có ô trống nào có bài đúng ") + Loc.T(OrderSeason()));

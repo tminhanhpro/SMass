@@ -56,7 +56,7 @@
     <Grid Grid.Row="2" ColumnDefinitions="260,*,330">
 
       <!-- Thứ tự lễ -->
-      <Border Classes="panel" Grid.Column="0" Margin="0,0,10,0">
+      <Border Classes="panel strong" Grid.Column="0" Margin="0,0,10,0">
         <Grid RowDefinitions="Auto,*,Auto">
           <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
             <TextBlock Classes="caps" Text="THỨ TỰ LỄ" VerticalAlignment="Center"/>
@@ -123,7 +123,7 @@
       </Border>
 
       <!-- Cột phải -->
-      <Border Classes="panel" Grid.Column="2">
+      <Border Classes="panel strong" Grid.Column="2">
         <ScrollViewer>
           <!-- lề phải 16: chừa chỗ cho thanh cuộn để không đè lên khung live -->
           <StackPanel Spacing="8" Margin="0,0,16,0">

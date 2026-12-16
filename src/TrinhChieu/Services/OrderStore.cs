@@ -10,6 +10,8 @@ public sealed class OrderSlot
     public long SongId { get; set; }
     public string Title { get; set; } = "";
     public string Path { get; set; } = "";
+    public string Full { get; set; } = "";   // file tổng lễ mà phần này được tách từ đó
+    public string Cut { get; set; } = "";    // bản tách riêng, để trở lại sau khi thay file
     public bool Off { get; set; }   // 12.1: phần đang tắt thì không đưa lên màn chiếu
     [System.Text.Json.Serialization.JsonIgnore] public bool Empty => Title.Length == 0;
 }
@@ -80,6 +82,11 @@ public sealed class OrderStore
     {
         foreach (var s in o?.Slots ?? new())
         {
+            if (s.Cut.Length > 0 && !File.Exists(s.Cut))
+            {
+                string moved = System.IO.Path.Combine(TextDir, s.Cut.Split('/', '\\')[^1]);
+                if (File.Exists(moved)) { if (s.Path == s.Cut) s.Path = moved; s.Cut = moved; }
+            }
             if (s.Path.Length == 0 || File.Exists(s.Path)) continue;
             var p = s.Path.Split('/', '\\');
             if (p.Length >= 3 && p[^2] == "chu" && p[^3] == "orders" && File.Exists(System.IO.Path.Combine(TextDir, p[^1])))
@@ -203,7 +210,7 @@ public sealed class OrderStore
         return i;
     }
 
-    public static void Assign(OrderSlot slot, long songId, string title, string path) { slot.SongId = songId; slot.Title = title; slot.Path = path; if (title.Length > 0) slot.Off = false; }
+    public static void Assign(OrderSlot slot, long songId, string title, string path) { slot.SongId = songId; slot.Title = title; slot.Path = path; if (title.Length > 0) slot.Off = false; else slot.Full = slot.Cut = ""; }
 
     /// <summary>12.1: thứ tự lễ đưa lên màn chiếu, bỏ các phần đang tắt. Không đổi bản đang soạn.</summary>
     public static ServiceOrder Active(ServiceOrder o) =>

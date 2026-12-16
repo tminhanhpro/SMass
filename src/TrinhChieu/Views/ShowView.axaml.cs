@@ -151,7 +151,8 @@ public partial class ShowView : UserControl
             b.Classes.Add("chip");
             b.Classes.Set("active", i == _item);
             b.Click += (_, _) => { LoadItem(idx, 0); BuildOrder(); };
-            if (i < _firstExtra)
+            if (FullSlot(i) is { } full) OrderList.Children.Add(FullRow(b, i, full));
+            else if (i < _firstExtra)
             {
                 var reset = new Button { Content = "↻", FontWeight = FontWeight.Bold, MinWidth = 40, Margin = new Avalonia.Thickness(6, 0, 0, 0) };
                 reset.Classes.Add("chip");
@@ -169,6 +170,7 @@ public partial class ShowView : UserControl
             ToolTip.SetTip(all, Loc.T("Bỏ hết bài ở mọi phần để nhập mới từ đầu"));
             all.Click += (_, _) => ResetFromList(null);
             OrderList.Children.Add(all);
+            OrderList.Children.Add(LocateButton());
         }
     }
 
@@ -411,6 +413,7 @@ public partial class ShowView : UserControl
         if (path == null) { MainWindow.Current?.Toast("Không lấy được đường dẫn file"); return; }
 
         SetMode(false);   // thêm file mới vào một phần lễ: mặc định EDIT bật, GO tắt (màn chiếu đứng hình tới khi bấm GO)
+        if (await HandledAsFullMassAsync(path)) return;
         await LoadDeckAsync(path, 0);
     }
 
@@ -985,6 +988,7 @@ public partial class ShowView : UserControl
             int t = _sel + (next ? 1 : -1);
             if (t >= _slides.Length)
             {
+                if (SameFull(_item, _item + 1)) { LoadItem(_item + 1, 0); BuildOrder(); return; }   // tổng lễ: chiếu liền mạch
                 bool returning = _item >= _firstExtra && _returnTo != null;
                 if (!returning && _item + 1 >= Math.Min(_parts.Length, _firstExtra)) { MainWindow.Current?.Toast("Đã hết lễ"); return; }
                 _waiting = true;
@@ -992,6 +996,7 @@ public partial class ShowView : UserControl
                 MainWindow.Current?.Toast(Loc.T("Hình chờ. Bấm tới lần nữa để ") + (returning ? Loc.T("quay lại chỗ cũ") : Loc.T("sang bài: ") + Loc.T(_parts[_item + 1])));
                 return;
             }
+            if (t < 0 && SameFull(_item, _item - 1)) { LoadItem(_item - 1, int.MaxValue); BuildOrder(); return; }
             if (t < 0) { MainWindow.Current?.Toast("Đang ở slide đầu của bài"); return; }
             GoTo(t);
             GuideDialog.Mark(GuideDialog.StepTurn);
