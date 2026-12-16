@@ -24,6 +24,15 @@ public static class EditCache
     static string Norm(string s) => string.Join(" ", s.Normalize().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     public static bool Same(string a, string b) => Norm(a) == Norm(b);
 
+    /// <summary>So lỏng hơn Same: chỉ xét chữ và số (bỏ dấu câu, khoảng trắng, hoa/thường). Dùng khi PowerPoint và file lệch nhau vài ký tự lẻ như "/".</summary>
+    public static string Loose(string s) => new string(s.Normalize().Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+
+    /// <summary>Bỏ ảnh nền và số đo đã chuẩn bị của file này (sau khi đổi cỡ chữ hoặc thêm slide trong file).</summary>
+    public static void Forget(string path)
+    {
+        foreach (var k in Ready.Keys.Where(k => k.StartsWith(path + "|", StringComparison.Ordinal)).ToList()) Ready.TryRemove(k, out _);
+    }
+
     public static (double X, double Y) Center(string path, int id)
     {
         var b = SlideEditor.Boxes(path, id).Where(x => x != null).OrderByDescending(x => x!.W * x.H).FirstOrDefault();

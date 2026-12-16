@@ -190,7 +190,11 @@ public partial class ShowView
             var panel = view == null ? null : BuildOnSlide(view, SlideEditor.Read(path, id), ox, oy, sw, sh, W, H);
             bool onSlide = panel != null;
             // Tự mở thì chỉ sửa ngay trên slide; khung ô đen dự phòng chỉ hiện khi người dùng tự bấm vào chữ
-            if (!onSlide && armed) Logger.Error($"Slide {sel + 1} không sửa được ngay trên hình: {(view == null ? "PowerPoint không trả về khối chữ" : "chữ PowerPoint khác chữ trong file")} ({path})");
+            if (!onSlide)
+            {
+                string why = $"Slide {sel + 1} không sửa được ngay trên hình: {(view == null ? "PowerPoint không trả về khối chữ" : "chữ PowerPoint khác chữ trong file hoặc font cũ")} ({path})";
+                if (armed) Logger.Error(why); else Logger.Info(why);
+            }
             if (!armed) panel ??= BuildPanel(path, id, fx, fy, ox, oy, sw, sh);
             if (panel == null) return;
 
@@ -202,6 +206,9 @@ public partial class ShowView
             _autoSpot = (_item, _sel);
             _overlay.Children.Add(panel);
             RelayoutInline();   // khung có thể đã đổi cỡ trong lúc chờ nạp ô sửa
+            // chế độ sửa: chữ không được tụt xuống dưới mép slide (bị thanh của app che mất)
+            if (onSlide && panel is Canvas cv) Dispatcher.UIThread.Post(() => KeepInside(cv, oy, oy + sh), DispatcherPriority.Loaded);
+            if (!armed) CheckFitAsync(path, id, item);   // slide vừa mở đã tràn khung thì hỏi cách xử lý ngay
             Dispatcher.UIThread.Post(() =>
             {
                 if (_fields.FirstOrDefault()?.Box is not { } box) return;
@@ -222,22 +229,25 @@ public partial class ShowView
     Control? BuildOnSlide(EditView view, List<SlideEditor.Line> lines, double ox, double oy, double sw, double sh, double W, double H)
     {
         var used = new HashSet<int>();
-        var pairs = new List<(SlideEditor.Line Line, ParaInfo Para)>();
+        var pairs = new List<(SlideEditor.Line? Line, ParaInfo Para)>();
         foreach (var p in view.Paras)
         {
             if (p.Text.Trim().Length == 0) continue;   // đoạn trống không có chữ để sửa
-            var line = lines.FirstOrDefault(l => !used.Contains(l.Index) && EditCache.Same(l.Text, p.Text));
-            if (line == null || line.OldFont) return null;
-            used.Add(line.Index);
-            pairs.Add((line, p));
+            string loose = EditCache.Loose(p.Text);
+            var line = lines.FirstOrDefault(l => !used.Contains(l.Index) && EditCache.Same(l.Text, p.Text))
+                       ?? (loose.Length > 0 ? lines.FirstOrDefault(l => !used.Contains(l.Index) && EditCache.Loose(l.Text) == loose) : null);
+            if (line is { OldFont: true }) return null;
+            if (line != null) used.Add(line.Index);
+            pairs.Add((line, p));   // line == null: không ghép được với chữ trong file, vẫn vẽ lại (chỉ đọc) để slide trông đúng
         }
+        if (!pairs.Any(x => x.Line != null)) return null;
         var canvas = new Canvas { Width = W, Height = H };
         foreach (var (line, p) in pairs)
         {
             var color = Color.FromRgb((byte)p.Rgb, (byte)(p.Rgb >> 8), (byte)(p.Rgb >> 16));   // PowerPoint trả màu kiểu BGR
             var box = new TextBox
             {
-                Text = line.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                Text = line?.Text ?? p.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsReadOnly = line == null,
                 FontFamily = new FontFamily(p.Font), FontSize = Math.Max(6, p.SizePt * sh / view.SlideHeightPt),
                 FontWeight = p.Bold ? FontWeight.Bold : FontWeight.Normal, FontStyle = p.Italic ? FontStyle.Italic : FontStyle.Normal,
                 TextAlignment = p.Align == 2 ? TextAlignment.Center : p.Align == 3 ? TextAlignment.Right : TextAlignment.Left,
@@ -251,11 +261,23 @@ public partial class ShowView
             box.Resources["TextControlForegroundFocused"] = box.Foreground;
             Canvas.SetLeft(box, ox + p.X * sw);
             Canvas.SetTop(box, oy + p.Y * sh);
-            Wire(line, box);
+            if (line != null) Wire(line, box);
+            else ToolTip.SetTip(box, Loc.T("Đoạn chữ này không ghép được với file: hãy sửa trong PowerPoint"));
             EnableNudge(box);
             canvas.Children.Add(box);
         }
         return canvas;
+    }
+
+    /// <summary>Ô gõ nào có đáy thấp hơn mép dưới slide thì nhấc lên cho nằm gọn trong slide.</summary>
+    static void KeepInside(Canvas cv, double top, double bottom)
+    {
+        foreach (var box in cv.Children.OfType<TextBox>())
+        {
+            double h = box.Bounds.Height, t = Canvas.GetTop(box);
+            if (h <= 0 || double.IsNaN(t)) continue;
+            if (t + h > bottom) Canvas.SetTop(box, Math.Max(top, bottom - h));
+        }
     }
 
     /// <summary>Chữ trong ô sửa lệch khung vàng: bấm chuột trái vào VIỀN khung vàng (dải mép ~7px quanh khung) rồi kéo lên/xuống để dời ô cho khớp với chữ trên slide.
@@ -418,8 +440,59 @@ public partial class ShowView
             if (issue is { TooSmall: true }) parts.Add(Loc.TF("chữ nhỏ ({0} pt)", issue.SmallestPt.ToString("0")));
             _warn = parts.Count == 0 ? "" : "⚠ " + string.Join(", ", parts) + Loc.T(": hãy rút ngắn chữ hoặc tách sang trang mới");
             RenderState();
+            if (issue is { Overflow: true }) await OfferFitAsync(path, slideId, item, no);
         }
         catch (Exception ex) { Logger.Error("Kiểm tra chữ vừa khung khi sửa lỗi", ex); }
+    }
+
+    readonly HashSet<string> _fitAsked = new();   // slide + nội dung đã hỏi, để không hỏi lại khi người dùng chọn "Để nguyên"
+    bool _fitBusy;
+
+    /// <summary>Chữ tràn khung: ngoài dòng cảnh báo đỏ còn hiện hộp chọn "chữ nhỏ lại" hoặc "sang slide mới". Đang GO (chiếu) thì không bật hộp để khỏi làm gián đoạn.</summary>
+    async Task OfferFitAsync(string path, int slideId, int item, int no)
+    {
+        if (_go || _inlineArmed || _fitBusy || _inline == null) return;
+        if (TopLevel.GetTopLevel(this) is not Window top) return;
+        string key = path + "|" + slideId + "|" + string.Join("\n", _fields.Select(Clean));
+        if (!_fitAsked.Add(key)) return;
+        _fitBusy = true;
+        try
+        {
+            int pick = await ChoiceDialog.AskAsync(top, Loc.T("Chữ tràn khung"),
+                Loc.TF("Slide {0} có chữ tràn ra ngoài khung. Bạn muốn xử lý thế nào?", no),
+                Loc.T("Chữ nhỏ lại: app tự thu cỡ chữ cho vừa khung"),
+                Loc.T("Sang slide mới: đưa phần tràn sang slide liền sau"),
+                Loc.T("Để nguyên"));
+            if (pick == 0 || pick == 1) await ApplyFitAsync(path, slideId, item, pick == 0);
+        }
+        finally { _fitBusy = false; }
+    }
+
+    /// <summary>Thu nhỏ chữ hoặc tách sang slide mới (ghi thẳng vào file đang sửa, có sao lưu), rồi nạp lại để thấy ngay kết quả.</summary>
+    async Task ApplyFitAsync(string path, int slideId, int item, bool shrink)
+    {
+        try
+        {
+            if (!SaveInline()) return;   // chữ đang gõ dở lưu xong rồi mới xử lý
+            if (!_inlineBackedUp.Contains(path)) { BackupService.Backup(path); _inlineBackedUp.Add(path); }
+            Show(Loc.T("Đang xử lý chữ tràn…"));
+            var r = await Task.Run(() => shrink ? SlideTextCheck.ShrinkToFit(path, slideId) : SlideTextCheck.SplitToNewSlides(path, slideId));
+            if (!r.Ok) { Show(r.Message); MainWindow.Current?.Toast(r.Message, 10); return; }
+
+            // bỏ ô sửa cũ (nội dung đã lưu rồi), xoá số đo cũ của file, nạp lại file để có ảnh slide mới
+            if (_inline is { } panel) _overlay.Children.Remove(panel);
+            _inline = null; _warn = ""; _inlineArmed = false; _inlineBg = null; _inlineWrote = false;
+            _fields.Clear();
+            _saveState.IsVisible = false;
+            EditCache.Forget(path);
+            if (item == _item) await LoadDeckAsync(path, _sel);
+            MainWindow.Current?.Toast(r.Message, 10);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Xử lý chữ tràn lỗi", ex);
+            MainWindow.Current?.Toast(Loc.T("Không xử lý được: ") + ex.Message);
+        }
     }
 
     bool SaveInline()

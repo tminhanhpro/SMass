@@ -52,15 +52,32 @@ public partial class ShowView
             if (MainWindow.Current is not { } w || TopLevel.GetTopLevel(this) is not { } top) return;
             if (_go) { w.Toast("Đang GO. Hãy chuyển sang EDIT rồi mới thay file", 6); return; }
             string path = "", title = "";
+            long songId = 0;
             if (!restore)
             {
-                var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                // hỏi lấy file thay thế từ đâu: máy tính hay thư viện
+                Window owner = top as Window ?? w;
+                int src = await ChoiceDialog.AskAsync(owner, Loc.T("Thay phần này bằng file khác"), Loc.T("Lấy file thay thế từ đâu? (file tổng lễ giữ nguyên)"),
+                    Loc.T("Từ máy tính (PC)"), Loc.T("Từ thư viện"), Loc.T("Huỷ"));
+                if (src == 0)
                 {
-                    Title = "Chọn file thay cho phần này",
-                    FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.pps", "*.ppsx" } } },
-                });
-                if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } p) return;
-                path = p; title = Path.GetFileNameWithoutExtension(p);
+                    var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                    {
+                        Title = "Chọn file thay cho phần này",
+                        FileTypeFilter = new[] { new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.pptx", "*.ppt", "*.pps", "*.ppsx" } } },
+                    });
+                    if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } p) return;
+                    path = p; title = Path.GetFileNameWithoutExtension(p);
+                }
+                else if (src == 1)
+                {
+                    var active = w.CurrentOrder.Slots.Where(x => !x.Off).ToList();
+                    if (i >= active.Count) return;
+                    var made = await PickDialog.AskAsync(owner, active[i]);
+                    if (made == null) return;
+                    path = made.Path; title = made.Title; songId = made.SongId;
+                }
+                else return;
             }
             w.EditOrder(o =>
             {
@@ -68,7 +85,7 @@ public partial class ShowView
                 if (i >= act.Count || act[i].Full.Length == 0) return;
                 var s = act[i];
                 if (restore) OrderStore.Assign(s, 0, Path.GetFileNameWithoutExtension(s.Full) + " · " + s.Part, s.Cut);
-                else OrderStore.Assign(s, 0, title, path);
+                else OrderStore.Assign(s, songId, title, path);
             });
             await w.ReloadOrderAsync();
             if (i < _parts.Length) { LoadItem(i, 0); BuildOrder(); }

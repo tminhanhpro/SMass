@@ -7,7 +7,7 @@ namespace TrinhChieu.Services;
 /// <summary>Bước 3.10: cảnh báo slide chữ quá nhỏ hoặc tràn khung. Đọc thẳng XML trong .pptx (không cần PowerPoint).
 /// Đây là ƯỚC LƯỢNG: bề rộng chữ tính theo font Arial trung bình, nên slide sát mép có thể báo dư hoặc sót.
 /// File .ppt cũ chưa kiểm tra được.</summary>
-public static class SlideTextCheck
+public static partial class SlideTextCheck
 {
     /// <summary>Cỡ nhỏ nhất đọc được từ cuối nhà thờ, tính trên slide cao 540 pt (16:9 chuẩn). Slide cỡ khác thì quy đổi theo chiều cao.</summary>
     public const double MinPt = 28;

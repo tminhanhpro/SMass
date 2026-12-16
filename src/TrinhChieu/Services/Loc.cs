@@ -43,6 +43,7 @@ public static partial class Loc
         FillSlideStyle(d);
         FillServices(d);
         FillViews8a(d);
+        FillFit(d);
         return d;
     }
 

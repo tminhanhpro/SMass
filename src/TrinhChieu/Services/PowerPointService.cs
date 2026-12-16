@@ -204,7 +204,19 @@ public sealed class PowerPointService : IPowerPointService
                 {
                     if ((int)s.HasTextFrame == 0 || (int)s.TextFrame.HasText == 0) continue;
                     double l = s.Left, t = s.Top, w = s.Width, h = s.Height, x = fx * sw, y = fy * sh;
-                    if (x < l || x > l + w || y < t || y > t + h || w * h >= best) continue;
+                    bool inside = !(x < l || x > l + w || y < t || y > t + h);
+                    if (!inside)
+                    {
+                        // chữ tràn ra ngoài hộp: bấm vào phần chữ tràn vẫn tính là hộp này
+                        try
+                        {
+                            dynamic tr = s.TextFrame.TextRange;
+                            double bl = tr.BoundLeft, bt = tr.BoundTop, bw = tr.BoundWidth, bh = tr.BoundHeight;
+                            inside = x >= bl && x <= bl + bw && y >= bt && y <= bt + bh;
+                        }
+                        catch { /* không đọc được vùng chữ thì coi như bấm ngoài */ }
+                    }
+                    if (!inside || w * h >= best) continue;
                     hit = s; best = w * h;
                 }
                 catch { /* hình không đọc được thì bỏ qua */ }
