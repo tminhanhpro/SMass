@@ -306,6 +306,18 @@ public sealed class LibraryDb
         Cmd(c, "DELETE FROM songs WHERE id=$id", null, ("$id", songId)).ExecuteNonQuery();
     }
 
+    /// <summary>Xoá nhiều bài trong một lần ghi (nhanh, và hoặc xoá hết hoặc không xoá gì nếu lỗi giữa chừng). Trả về số bài đã xoá.</summary>
+    public int DeleteSongs(IEnumerable<long> songIds)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        int n = 0;
+        foreach (var id in songIds)
+            n += Cmd(c, "DELETE FROM songs WHERE id=$id", tx, ("$id", id)).ExecuteNonQuery();
+        tx.Commit();
+        return n;
+    }
+
     /// <summary>Gắn file vào bài. Đường dẫn trùng một file đã có (không phân biệt hoa thường) thì báo lỗi InvalidOperationException; dùng FindSongByPath trước để hỏi người dùng (3.4).</summary>
     public long AddFile(long songId, string path)
     {

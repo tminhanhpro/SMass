@@ -12,6 +12,13 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#8B7CFF"/>
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#388B7CFF"/>
     <SolidColorBrush x:Key="ActiveTextBrush" Color="#F2F4F8"/>
+    <SolidColorBrush x:Key="ChipFillBrush" Color="#1A1A2E"/>
+    <SolidColorBrush x:Key="ChipHoverBrush" Color="#2B2850"/>
+    <SolidColorBrush x:Key="ChipEdgeBrush" Color="#5B5390"/>
+    <SolidColorBrush x:Key="CardBrush" Color="#16152B"/>
+    <SolidColorBrush x:Key="CardEdgeBrush" Color="#5B5390"/>
+    <SolidColorBrush x:Key="SlotFillBrush" Color="#0D0D1A"/>
+    <SolidColorBrush x:Key="SlotDashBrush" Color="#B4A9FF"/>
     <SolidColorBrush x:Key="TitleBarBrush" Color="#14121F"/>
     <SolidColorBrush x:Key="GoBrush" Color="#D92D33"/>
     <SolidColorBrush x:Key="GoTextBrush" Color="#FFFFFF"/>

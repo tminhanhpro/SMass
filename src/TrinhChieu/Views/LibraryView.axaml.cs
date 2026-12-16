@@ -596,8 +596,8 @@ public partial class LibraryView : UserControl
             panel.Children.Clear();
             foreach (var it in items)
             {
-                var b = new Button { Content = Loc.T(it), Tag = it };
-                b.Classes.Add("chip");
+                var b = new Button { Content = Loc.T(it), Tag = it, MinWidth = 150, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+                b.Classes.Add("chip"); b.Classes.Add("pill");
                 b.Click += (_, _) =>
                 {
                     set(get() == it ? "" : it);
@@ -608,7 +608,7 @@ public partial class LibraryView : UserControl
                 panel.Children.Add(b);
             }
         }
-        foreach (var b in panel.Children.OfType<Button>()) { b.Content = Loc.T((string)b.Tag!); b.Classes.Set("active", (b.Tag as string) == get()); }
+        foreach (var b in panel.Children.OfType<Button>()) { bool on = (b.Tag as string) == get(); b.Content = (on ? "✓  " : "") + Loc.T((string)b.Tag!); b.Classes.Set("active", on); }
         var (drop, title) = panel == SeasonChips ? (SeasonBtn, Loc.T("Theo Mùa")) : (PartBtn, Loc.T("Phần lễ"));
         drop.Content = (get().Length > 0 ? title + ": " + Loc.T(get()) : title) + " ▾";
         drop.Classes.Set("active", get().Length > 0);
@@ -623,7 +623,7 @@ public partial class LibraryView : UserControl
     Border MakeCard(SongCard c, SongRow song, string previewText, double previewSize = 64)
     {
         var preview = new Button();
-        preview.Classes.Add("chip");
+        preview.Classes.Add("chip"); preview.Classes.Add("pill");
         preview.Content = Loc.T("Xem trước");
         preview.Click += async (_, _) =>
         {
@@ -632,7 +632,7 @@ public partial class LibraryView : UserControl
         };
         ToolTip.SetTip(preview, Loc.T("Xem lời của bài (đọc từ file)"));
         var add = new Button();
-        add.Classes.Add("chip");
+        add.Classes.Add("chip"); add.Classes.Add("pill"); add.Classes.Add("active");
         add.Content = Loc.T("+ Vào lễ");
         add.Click += (_, _) => ChooseSlotFor(song, add);
         var buttons = new WrapPanel();
@@ -641,11 +641,11 @@ public partial class LibraryView : UserControl
 
         // 12.3d: Xuất và Xoá chỉ hiện khi rê chuột (hoặc chạm) lên thẻ
         var export = new Button { Content = Loc.T("Xuất") };
-        export.Classes.Add("chip");
+        export.Classes.Add("chip"); export.Classes.Add("pill");
         ToolTip.SetTip(export, Loc.T("Chép file của bài này ra một thư mục (ví dụ USB)"));
         export.Click += (_, _) => ExportSong(song);
         var remove = new Button { Content = Loc.T("Xoá") };
-        remove.Classes.Add("chip");
+        remove.Classes.Add("chip"); remove.Classes.Add("pill"); remove.Classes.Add("warn");
         ToolTip.SetTip(remove, Loc.T("Xoá bài khỏi thư viện (file .pptx trên máy không bị xoá)"));
         remove.Click += (_, _) => RemoveSongFromLibrary(song);
         var hover = new WrapPanel { Opacity = 0, IsHitTestVisible = false };   // giữ chỗ, chỉ mờ/hiện: đổi IsVisible làm thẻ co giãn theo chuột nên giật
@@ -687,7 +687,28 @@ public partial class LibraryView : UserControl
         stack.Children.Add(hover);
 
         var card = new Border { Margin = new Thickness(0, 0, 10, 10), Child = stack };
-        card.Classes.Add("panel");
+        card.Classes.Add("panel"); card.Classes.Add("songcard");
+        // chế độ "Chọn để xoá": ô tích ở đầu thẻ; bấm vào phần trống của thẻ cũng đổi chọn
+        CheckBox? pick = null;
+        void TogglePick()
+        {
+            if (!_picked.Remove(song.Id)) _picked.Add(song.Id);
+            if (pick != null) pick.IsChecked = _picked.Contains(song.Id);
+            card.Classes.Set("picked", _picked.Contains(song.Id));
+            UpdateSelUi();
+        }
+        if (_selectMode)
+        {
+            pick = new CheckBox { Content = Loc.T("Chọn bài này để xoá"), IsChecked = _picked.Contains(song.Id), FontWeight = FontWeight.SemiBold };
+            pick.Click += (_, _) =>
+            {
+                if (pick.IsChecked == true) _picked.Add(song.Id); else _picked.Remove(song.Id);
+                card.Classes.Set("picked", _picked.Contains(song.Id));
+                UpdateSelUi();
+            };
+            stack.Children.Insert(0, pick);
+            card.Classes.Set("picked", _picked.Contains(song.Id));
+        }
         card.PointerEntered += (_, _) => { hover.Opacity = 1; hover.IsHitTestVisible = true; };
         card.PointerExited += (_, _) => { hover.Opacity = 0; hover.IsHitTestVisible = false; };
         // 4.2: giữ chuột trên thẻ rồi kéo sang một ô soạn lễ (nút bấm trên thẻ không bị ảnh hưởng)
@@ -697,6 +718,7 @@ public partial class LibraryView : UserControl
             if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
             // bấm vào ô chọn mùa/phần lễ hay nút thì không bắt đầu kéo (kéo chiếm chuột làm ô chọn không mở được)
             if (InsideControl(e.Source, card)) return;
+            if (_selectMode) { TogglePick(); return; }
             var data = new DataObject();
             data.Set(SongDrag, song);
             await DragDrop.DoDragDrop(e, data, DragDropEffects.Copy);
@@ -708,7 +730,7 @@ public partial class LibraryView : UserControl
     static bool InsideControl(object? source, Visual stop)
     {
         for (var v = source as Visual; v != null && v != stop; v = v.GetVisualParent())
-            if (v is ComboBox or Button or TextBox or ComboBoxItem) return true;
+            if (v is ComboBox or Button or TextBox or ComboBoxItem or Avalonia.Controls.Primitives.ToggleButton) return true;
         return false;
     }
 
@@ -861,6 +883,81 @@ public partial class LibraryView : UserControl
         int left = _filtered.Count - _shown;
         MoreBtn.IsVisible = left > 0;
         if (left > 0) MoreBtn.Content = Loc.TF("Hiện thêm {0} bài (còn {1})", Math.Min(PageSize, left), left);
+        UpdateSelUi();
+    }
+
+    // ---------- chọn nhiều bài để xoá, hoặc xoá tất cả (mỗi việc hỏi 2 lần) ----------
+
+    bool _selectMode;
+    readonly HashSet<long> _picked = new();
+
+    void UpdateSelUi()
+    {
+        SelBar.IsVisible = _selectMode;
+        SelectBtn.Classes.Set("active", _selectMode);
+        SelectBtn.Content = _selectMode ? Loc.T("☑  Đang chọn để xoá") : Loc.T("☑  Chọn để xoá");
+        if (!_selectMode) return;
+        int n = _picked.Count;
+        SelCount.Text = n == 0
+            ? Loc.T("Chế độ chọn để xoá: tích vào từng bài (hoặc bấm vào thẻ bài) rồi bấm \"Xoá các bài đã chọn\".")
+            : Loc.TF("Đã chọn {0} bài. Bấm \"Xoá các bài đã chọn\" để xoá (sẽ hỏi 2 lần).", n);
+        SelDeleteBtn.IsEnabled = n > 0;
+        SelDeleteBtn.Content = n > 0 ? Loc.TF("🗑 Xoá {0} bài đã chọn", n) : Loc.T("🗑 Xoá các bài đã chọn");
+    }
+
+    void OnSelectMode(object? s, RoutedEventArgs e)
+    {
+        _selectMode = !_selectMode;
+        _picked.Clear();
+        RenderCards();
+    }
+
+    void OnSelAllShown(object? s, RoutedEventArgs e)
+    {
+        foreach (var i in _filtered) _picked.Add(i.Song.Id);
+        RenderCards();
+    }
+
+    void OnSelNone(object? s, RoutedEventArgs e)
+    {
+        _picked.Clear();
+        RenderCards();
+    }
+
+    async void OnDeleteSelected(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_picked.Count == 0) return;
+            var ids = _picked.ToList();
+            var titles = LibraryDb.Instance.List().Where(x => _picked.Contains(x.Id)).Select(x => x.Title).ToList();
+            await DeleteManyAsync(ids, titles, false);
+        }
+        catch (Exception ex) { Logger.Error("Xoá nhiều bài lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xoá được: ") + ex.Message); }
+    }
+
+    async void OnDeleteAllSongs(object? s, RoutedEventArgs e)
+    {
+        try
+        {
+            var all = await Task.Run(() => LibraryDb.Instance.List().ToList());
+            if (all.Count == 0) { MainWindow.Current?.Toast(Loc.T("Thư viện đang trống, không có gì để xoá")); return; }
+            await DeleteManyAsync(all.Select(x => x.Id).ToList(), all.Select(x => x.Title).ToList(), true);
+        }
+        catch (Exception ex) { Logger.Error("Xoá tất cả bài lỗi", ex); MainWindow.Current?.Toast(Loc.T("Không xoá được: ") + ex.Message); }
+    }
+
+    /// <summary>Hỏi PIN (nếu có), rồi hai hộp xác nhận liên tiếp, rồi mới xoá.</summary>
+    async Task DeleteManyAsync(List<long> ids, List<string> titles, bool all)
+    {
+        if (TopOf() is not Window top) return;
+        if (!await PinDialog.AllowAsync(top, all ? Loc.T("xoá tất cả bài khỏi thư viện") : Loc.TF("xoá {0} bài khỏi thư viện", ids.Count))) return;
+        if (!await DeleteConfirmDialog.AskAsync(top, titles, all)) { MainWindow.Current?.Toast(Loc.T("Đã huỷ, không xoá bài nào")); return; }
+        int n = await Task.Run(() => LibraryDb.Instance.DeleteSongs(ids));
+        _picked.Clear();
+        if (all) _selectMode = false;
+        MainWindow.Current?.Toast(Loc.TF("Đã xoá {0} bài khỏi thư viện. File .pptx trên máy không bị xoá", n), 8);
+        await RefreshListAsync();
     }
 
     void OnMore(object? s, RoutedEventArgs e)
@@ -1389,7 +1486,9 @@ public partial class LibraryView : UserControl
     static Button SlotButton(string text, string tip, Action run)
     {
         var b = new Button { Content = text };
-        b.Classes.Add("chip");
+        b.Classes.Add("chip"); b.Classes.Add("pill");
+        if (text.Length <= 2) { b.MinWidth = 40; b.Padding = new Thickness(8, 9); b.HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center; }
+        if (text == "✕") b.Classes.Add("warn");
         ToolTip.SetTip(b, tip);
         b.Click += (_, _) => run();
         return b;
@@ -1404,15 +1503,18 @@ public partial class LibraryView : UserControl
         var content = new TextBlock { Text = slot.Empty ? Loc.T("Ô trống") : slot.Title, TextWrapping = TextWrapping.Wrap };
         if (slot.Empty) content.Classes.Add("muted");
 
+        // khung nét đứt nổi bật: nét dày màu nhấn sáng, nền ô khác nền thẻ (rõ cả giao diện sáng lẫn tối)
         var dashed = new Rectangle
         {
-            StrokeThickness = 1,
-            StrokeDashArray = new AvaloniaList<double> { 4, 3 },
-            RadiusX = 8,
-            RadiusY = 8,
+            StrokeThickness = 2,
+            StrokeDashArray = new AvaloniaList<double> { 3.5, 2.5 },
+            StrokeLineCap = PenLineCap.Round,
+            RadiusX = 10,
+            RadiusY = 10,
             IsHitTestVisible = false,
         };
-        dashed.Bind(Shape.StrokeProperty, this.GetResourceObservable("MutedBrush"));
+        dashed.Bind(Shape.StrokeProperty, this.GetResourceObservable("SlotDashBrush"));
+        dashed.Bind(Shape.FillProperty, this.GetResourceObservable("SlotFillBrush"));
 
         if (slot.Off) { name.Opacity = 0.5; content.Opacity = 0.5; }
 
@@ -1429,7 +1531,7 @@ public partial class LibraryView : UserControl
                 buttons.Children.Add(SlotButton(Loc.T("✕"), Loc.T("Bỏ ô này khỏi thứ tự lễ, không xoá bài trong thư viện"), () => { _order.Slots.Remove(slot); OrderChanged(); }));
         buttons.Children.Add(SlotButton(Loc.T("↻"), Loc.T("Reset phần này: bỏ file hoặc các file đang có để nhập bài mới"), () => { OrderStore.Assign(slot, 0, "", ""); OrderChanged(); }));
 
-        var inner = new StackPanel { Margin = new Thickness(10, 7), Spacing = 2 };
+        var inner = new StackPanel { Margin = new Thickness(12, 9, 12, 2), Spacing = 2 };
         inner.Children.Add(name);
         inner.Children.Add(content);
         inner.Children.Add(buttons);

@@ -6,6 +6,43 @@ public static partial class Loc
 {
     static void FillLibrary(Dictionary<string, string> d)
     {
+        // Chọn nhiều bài để xoá / xoá tất cả (xác nhận 2 lần)
+        d["☑  Chọn để xoá"] = "☑  Select to delete";
+        d["☑  Đang chọn để xoá"] = "☑  Selecting to delete";
+        d["Bật chế độ chọn nhiều bài để xoá khỏi thư viện (file .pptx trên máy không bị xoá)"] = "Turn on multi-select to remove songs from the library (the .pptx files on the computer are not deleted)";
+        d["Chọn hết kết quả đang lọc"] = "Select all filtered results";
+        d["Chọn hết bài đang hiện"] = "Select all shown songs";
+        d["Bỏ chọn hết"] = "Clear selection";
+        d["🗑 Xoá các bài đã chọn"] = "🗑 Delete selected songs";
+        d["🗑 Xoá {0} bài đã chọn"] = "🗑 Delete {0} selected songs";
+        d["⚠ Xoá TẤT CẢ thư viện"] = "⚠ Delete the WHOLE library";
+        d["Xoá mọi bài khỏi thư viện (phải xác nhận 2 lần). File .pptx trên máy không bị xoá"] = "Remove every song from the library (needs 2 confirmations). The .pptx files on the computer are not deleted";
+        d["✓ Xong"] = "✓ Done";
+        d["Chọn bài này để xoá"] = "Select this song to delete";
+        d["Chế độ chọn để xoá: tích vào từng bài (hoặc bấm vào thẻ bài) rồi bấm \"Xoá các bài đã chọn\"."] = "Delete mode: tick each song (or click its card), then click \"Delete selected songs\".";
+        d["Đã chọn {0} bài. Bấm \"Xoá các bài đã chọn\" để xoá (sẽ hỏi 2 lần)."] = "{0} songs selected. Click \"Delete selected songs\" to delete (you will be asked twice).";
+        d["Thư viện đang trống, không có gì để xoá"] = "The library is empty, nothing to delete";
+        d["xoá tất cả bài khỏi thư viện"] = "remove all songs from the library";
+        d["xoá {0} bài khỏi thư viện"] = "remove {0} songs from the library";
+        d["Đã huỷ, không xoá bài nào"] = "Cancelled, no songs were deleted";
+        d["Đã xoá {0} bài khỏi thư viện. File .pptx trên máy không bị xoá"] = "Removed {0} songs from the library. The .pptx files on the computer are not deleted";
+        d["Xác nhận xoá"] = "Confirm deletion";
+        d["… và {0} bài nữa"] = "… and {0} more";
+        d["Xoá TẤT CẢ {0} bài khỏi thư viện?"] = "Delete ALL {0} songs from the library?";
+        d["Xoá {0} bài đã chọn khỏi thư viện?"] = "Delete the {0} selected songs from the library?";
+        d["Các bài này sẽ biến mất khỏi danh sách trong app, kèm mùa, phần lễ và ngày hát đã ghi."] = "These songs will disappear from the app's list, together with their season, Mass part and sung dates.";
+        d["File .pptx trên máy KHÔNG bị xoá. Muốn có lại bài, bấm \"Nhập file / thư mục\"."] = "The .pptx files on the computer are NOT deleted. To get a song back, click \"Import files / folder\".";
+        d["HUỶ, GIỮ LẠI"] = "CANCEL, KEEP THEM";
+        d["TIẾP TỤC"] = "CONTINUE";
+        d["BƯỚC 1 / 2"] = "STEP 1 / 2";
+        d["⚠ LẦN CUỐI: xoá sạch {0} bài?"] = "⚠ LAST CHANCE: delete all {0} songs?";
+        d["⚠ LẦN CUỐI: xoá {0} bài?"] = "⚠ LAST CHANCE: delete {0} songs?";
+        d["Thư viện sẽ TRỐNG hoàn toàn. Việc này không hoàn tác được."] = "The library will be completely EMPTY. This cannot be undone.";
+        d["Việc này không hoàn tác được. Nếu chưa chắc, hãy bấm GIỮ LẠI."] = "This cannot be undone. If you are not sure, click KEEP.";
+        d["GIỮ LẠI"] = "KEEP";
+        d["XOÁ SẠCH {0} BÀI"] = "DELETE ALL {0} SONGS";
+        d["XOÁ {0} BÀI"] = "DELETE {0} SONGS";
+        d["BƯỚC 2 / 2 · XÁC NHẬN CUỐI"] = "STEP 2 / 2 · FINAL CONFIRMATION";
         d["Đang nhập, đợi xong rồi nhập tiếp"] = "Import in progress, wait until it finishes";
         d["Chọn file .ppt, .pptx..."] = "Choose .ppt, .pptx files...";
         d["Chọn thư mục (nhập cả thư mục con)..."] = "Choose a folder (including subfolders)...";

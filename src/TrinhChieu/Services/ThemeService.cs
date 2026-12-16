@@ -112,6 +112,14 @@ public static class ThemeService
         // Chữ của nút đang chọn: nền tối dùng chữ thường, nền sáng dùng màu nhấn đậm (như ảnh 02)
         Set(app, "ActiveTextBrush", dark ? text : Mix(th.Accent, Colors.Black, den ? 0.9 : 0.5));
         Set(app, "AccentSoftBrush", Color.FromArgb(dark ? (byte)56 : (byte)34, acc.R, acc.G, acc.B));
+        // Nút hiện đại (class "pill"), thẻ bài trong thư viện và ô nét đứt của thứ tự lễ: màu pha từ màu nhấn nên rõ trên cả nền sáng lẫn tối
+        Set(app, "ChipFillBrush", dark ? Mix(panelAlt, acc, 0.12) : Colors.White);
+        Set(app, "ChipHoverBrush", dark ? Mix(panelAlt, acc, 0.30) : Mix(Colors.White, acc, 0.16));
+        Set(app, "ChipEdgeBrush", Mix(border, acc, dark ? 0.55 : 0.50));
+        Set(app, "CardBrush", Mix(bg, acc, dark ? 0.22 : 0.13));      // cùng sắc với nền thẻ Soạn lễ (AccentSoftBrush đặt trên nền)
+        Set(app, "CardEdgeBrush", Mix(border, acc, dark ? 0.60 : 0.55));
+        Set(app, "SlotFillBrush", dark ? Mix(bg, acc, 0.07) : Colors.White);
+        Set(app, "SlotDashBrush", dark ? Mix(acc, Colors.White, 0.25) : acc);
         Set(app, "TitleBarBrush", title);
         Set(app, "GoBrush", C("#D92D33"));
         Set(app, "GoTextBrush", Colors.White);

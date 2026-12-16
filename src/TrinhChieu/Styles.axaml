@@ -184,6 +184,90 @@
     <Setter Property="Foreground" Value="White"/>
   </Style>
 
+
+  <!-- Nút hiện đại "pill" (dùng cùng class chip): nền pha màu nhấn, viền màu nhấn nhạt, rê chuột sáng lên, bấm thì lõm xuống -->
+  <Style Selector="Button.pill, ToggleButton.pill">
+    <Setter Property="Padding" Value="14,9"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  </Style>
+  <Style Selector="Button.pill /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.pill /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ChipFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ChipEdgeBrush}"/>
+    <Setter Property="BorderThickness" Value="1.25"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  </Style>
+  <Style Selector="Button.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ChipHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+  <Style Selector="Button.pill:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.pill:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    <Setter Property="RenderTransform" Value="scale(0.97)"/>
+  </Style>
+  <!-- đang chọn: nền màu nhấn rõ, viền dày -->
+  <Style Selector="Button.pill.active /template/ ContentPresenter#PART_ContentPresenter, Button.pill.active:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.pill.active:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.pill:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.pill:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="Foreground" Value="{DynamicResource ActiveTextBrush}"/>
+  </Style>
+  <Style Selector="Button.pill.active, ToggleButton.pill:checked">
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+  <!-- nút nguy hiểm (Xoá...): rê chuột thì viền và nền đỏ -->
+  <Style Selector="Button.pill.warn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#33D92D33"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource GoBrush}"/>
+  </Style>
+  <Style Selector="Button.pill.warnfill /template/ ContentPresenter#PART_ContentPresenter, Button.pill.warnfill:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.pill.warnfill:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource GoBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource GoBrush}"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="Button.pill.warnfill">
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+  <Style Selector="Button.pill:disabled, ToggleButton.pill:disabled">
+    <Setter Property="Opacity" Value="0.45"/>
+  </Style>
+  <!-- mục trong menu: rộng hết cỡ, chữ căn trái -->
+  <Style Selector="Button.pill.menuitem">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="Padding" Value="14,10"/>
+  </Style>
+  <!-- nút mở danh sách (Menu, Theo Mùa, Phần lễ) -->
+  <Style Selector="Button.pill.dropdown">
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Padding" Value="16,9"/>
+  </Style>
+
+  <!-- Thẻ bài trong thư viện: cùng sắc nền với thẻ Soạn lễ, tách khỏi nền đen phía sau -->
+  <Style Selector="Border.panel.songcard">
+    <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
+    <Setter Property="BorderThickness" Value="1.5"/>
+    <Setter Property="CornerRadius" Value="14"/>
+  </Style>
+  <Style Selector="Border.panel.songcard:pointerover">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+  <Style Selector="Border.panel.dragchip">
+    <Setter Property="Background" Value="{DynamicResource ChipFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource SlotDashBrush}"/>
+    <Setter Property="BorderThickness" Value="1.25"/>
+    <Setter Property="CornerRadius" Value="10"/>
+  </Style>
+  <Style Selector="Border.panel.songcard.picked">
+    <Setter Property="BorderBrush" Value="{DynamicResource GoBrush}"/>
+    <Setter Property="BorderThickness" Value="3"/>
+  </Style>
+
   <Style Selector="WrapPanel > Button.chip, WrapPanel > ToggleButton.chip">
     <Setter Property="Margin" Value="0,0,8,8"/>
   </Style>
