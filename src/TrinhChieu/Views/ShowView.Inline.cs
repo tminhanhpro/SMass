@@ -34,6 +34,8 @@ public partial class ShowView
     string? _inlineBg;                   // ảnh nền đã bỏ chữ của slide đang sửa (null = khung sửa thường)
 
     double _geoW, _geoH, _geoAspect = 16.0 / 9;   // cỡ khung và tỉ lệ slide lúc dựng ô sửa
+    Action? _refit;                      // khung sửa thường: thu/phóng cỡ chữ cho vừa khung (chỉ trên màn hình khi đang sửa, không đổi file)
+    double _slideTop, _slideBottom;      // mép trên/dưới của slide trong ô sửa (dùng giữ chữ nằm gọn trong slide)
 
     /// <summary>Vị trí và cỡ của slide (nằm giữa khung 16:9, khung này nằm giữa vùng xem trước) trong khung rộng W, cao H.</summary>
     static (double Scale, double Ox, double Oy) FitSlide(double W, double H, double aspect)
@@ -187,6 +189,8 @@ public partial class ShowView
             _inlinePath = path; _inlineSlide = id; _inlineWrote = false; _spot = (item, sel); _warn = "";
             _inlineStale = _deckStamp.TryGetValue(item, out var st) && st != StampOf(path);
             _fields.Clear();
+            _refit = null;
+            _slideTop = oy; _slideBottom = oy + sh;
             var panel = view == null ? null : BuildOnSlide(view, SlideEditor.Read(path, id), ox, oy, sw, sh, W, H);
             bool onSlide = panel != null;
             // Tự mở thì chỉ sửa ngay trên slide; khung ô đen dự phòng chỉ hiện khi người dùng tự bấm vào chữ
@@ -207,7 +211,7 @@ public partial class ShowView
             _overlay.Children.Add(panel);
             RelayoutInline();   // khung có thể đã đổi cỡ trong lúc chờ nạp ô sửa
             // chế độ sửa: chữ không được tụt xuống dưới mép slide (bị thanh của app che mất)
-            if (onSlide && panel is Canvas cv) Dispatcher.UIThread.Post(() => KeepInside(cv, oy, oy + sh), DispatcherPriority.Loaded);
+            if (onSlide && panel is Canvas cv) Dispatcher.UIThread.Post(() => KeepInside(cv, _slideTop, _slideBottom), DispatcherPriority.Loaded);
             if (!armed) CheckFitAsync(path, id, item);   // slide vừa mở đã tràn khung thì hỏi cách xử lý ngay
             Dispatcher.UIThread.Post(() =>
             {
@@ -269,14 +273,25 @@ public partial class ShowView
         return canvas;
     }
 
-    /// <summary>Ô gõ nào có đáy thấp hơn mép dưới slide thì nhấc lên cho nằm gọn trong slide.</summary>
+    /// <summary>Ô gõ nào có đáy thấp hơn mép dưới slide thì nhấc lên cho nằm gọn trong slide.
+    /// Ô cao hơn cả slide thì thu nhỏ chữ (chỉ trên màn hình khi đang sửa) cho thấy hết chữ.</summary>
     static void KeepInside(Canvas cv, double top, double bottom)
     {
+        const double Edge = 6;   // chừa lề dưới để thanh của app không che chữ
+        double room = bottom - top - Edge;
         foreach (var box in cv.Children.OfType<TextBox>())
         {
             double h = box.Bounds.Height, t = Canvas.GetTop(box);
-            if (h <= 0 || double.IsNaN(t)) continue;
-            if (t + h > bottom) Canvas.SetTop(box, Math.Max(top, bottom - h));
+            if (h <= 0 || double.IsNaN(t) || room <= 0) continue;
+            if (h > room)
+            {
+                double k = Math.Max(0.4, room / h * 0.95);
+                box.FontSize = Math.Max(6, box.FontSize * k);
+                if (!double.IsNaN(box.LineHeight)) box.LineHeight *= k;
+                box.Measure(new Size(box.Width, double.PositiveInfinity));
+                h = box.DesiredSize.Height;
+            }
+            if (t + h > bottom - Edge) Canvas.SetTop(box, Math.Max(top, bottom - Edge - h));
         }
     }
 
@@ -334,9 +349,11 @@ public partial class ShowView
         box.PointerCaptureLost += (_, _) => dragging = false;
     }
 
-    /// <summary>Khung sửa thường: dùng khi hộp chữ xoay, là bảng, font cũ hoặc không hỏi được PowerPoint.</summary>
+    /// <summary>Khung sửa thường: dùng khi hộp chữ xoay, là bảng, font cũ hoặc không hỏi được PowerPoint.
+    /// Tất cả các dòng chữ nằm chung trong MỘT khung viền vàng, có lề quanh khung và lề trong; chữ xuống hàng hoặc tràn khung thì tự thu nhỏ để thấy hết.</summary>
     Control? BuildPanel(string path, int id, double fx, double fy, double ox, double oy, double sw, double sh)
     {
+        const double FrameMargin = 14, TopRoom = 30, PadX = 14, PadY = 10, BorderT = 2;   // TopRoom: chừa chỗ cho dòng "Đã lưu…" ở góc trên
         var lines = SlideEditor.Read(path, id);
         var boxes = SlideEditor.Boxes(path, id);
         var hit = boxes.Where(b => b != null && b.Contains(fx, fy)).OrderBy(b => b!.W * b.H).FirstOrDefault();
@@ -347,26 +364,97 @@ public partial class ShowView
             pick = lines;
             hit = new TextBox01(0, 0, 1, 1);
         }
-        var list = new StackPanel { Spacing = 2 };
+        var yellow = new SolidColorBrush(Color.Parse("#FFFFC400"));
+        IBrush white = Brushes.White;
+        var list = new StackPanel { Spacing = 4 };
+        var fieldBoxes = new List<TextBox>();
         foreach (var line in pick)
         {
-            var box = new TextBox { Text = line.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 16, IsReadOnly = line.OldFont };
+            var box = new TextBox { Text = line.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontSize = 18, IsReadOnly = line.OldFont, Foreground = white, CaretBrush = yellow };
+            box.Classes.Add("inframe");   // không nền, không viền riêng: chỉ có một khung vàng bao ngoài (Styles.axaml)
+            box.Resources["TextControlForegroundPointerOver"] = white;
+            box.Resources["TextControlForegroundFocused"] = white;
             if (line.OldFont) ToolTip.SetTip(box, Loc.T("Font cũ (VNI/TCVN3): hãy sửa trong PowerPoint"));
             Wire(line, box);
+            box.TextChanged += (_, _) => RequestRefit();
             list.Children.Add(box);
+            fieldBoxes.Add(box);
         }
         if (_fields.Count == 0) return null;
-        var panel = new ScrollViewer { Content = list, Width = Math.Max(hit.W * sw, 160), MaxHeight = Math.Max(hit.H * sh, 120) };
-        Canvas.SetLeft(panel, ox + hit.X * sw);
-        Canvas.SetTop(panel, oy + hit.Y * sh);
-        return panel;
+
+        // vùng cho phép: gọn trong slide, cách mép một lề
+        double minL = ox + FrameMargin, maxR = ox + sw - FrameMargin, minT = oy + TopRoom, maxB = oy + sh - FrameMargin;
+        double availW = Math.Max(160, maxR - minL), availH = Math.Max(80, maxB - minT);
+        double fw = Math.Min(availW, Math.Max(160, Math.Max(hit.W * sw, sw * 0.7)));
+        double left = Math.Clamp(ox + hit.X * sw + (hit.W * sw - fw) / 2, minL, Math.Max(minL, maxR - fw));
+        double homeTop = oy + hit.Y * sh;
+
+        var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        var frame = new Border
+        {
+            Child = scroll, Width = fw, BorderBrush = yellow, BorderThickness = new Thickness(BorderT), CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(PadX, PadY), Background = new SolidColorBrush(Color.Parse("#E8082040")),
+            Opacity = 0,   // hiện sau khi đã co chữ cho vừa, để không bị nháy
+        };
+        Canvas.SetLeft(frame, left);
+        Canvas.SetTop(frame, homeTop);
+
+        double baseFont = Math.Clamp(sh * 0.06, 16, 34);
+        double innerW = fw - 2 * BorderT - 2 * PadX;
+        double chromeH = 2 * BorderT + 2 * PadY;
+        scroll.MaxHeight = Math.Max(40, availH - chromeH);
+
+        // chữ có xuống hàng không: đo bề rộng tự nhiên của từng dòng, so với bề rộng trong của ô
+        bool Wraps(TextBox tb, double fs)
+        {
+            double room = innerW - tb.Padding.Left - tb.Padding.Right - 6;
+            var face = new Typeface(tb.FontFamily, tb.FontStyle, tb.FontWeight);
+            foreach (var ln in (tb.Text ?? "").Replace("\r", "").Split('\n'))
+            {
+                if (ln.Length == 0) continue;
+                var ft = new FormattedText(ln, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, fs, white);
+                if (ft.WidthIncludingTrailingWhitespace > room) return true;
+            }
+            return false;
+        }
+
+        _refit = () =>
+        {
+            try
+            {
+                double heightOnly = -1, chosen = -1, h = 0;
+                for (double fs = baseFont; fs >= 8; fs -= 1)
+                {
+                    foreach (var tb in fieldBoxes) tb.FontSize = fs;
+                    list.Measure(new Size(innerW, double.PositiveInfinity));
+                    h = list.DesiredSize.Height;
+                    if (h > availH - chromeH) continue;                      // chưa đủ chỗ theo chiều cao: nhỏ thêm
+                    if (heightOnly < 0) heightOnly = fs;                     // cỡ lớn nhất mà thấy hết chữ (dù có xuống hàng)
+                    if (!fieldBoxes.Any(tb => Wraps(tb, fs))) { chosen = fs; break; }   // thấy hết và không xuống hàng: lấy luôn
+                }
+                if (chosen < 0) chosen = heightOnly >= 0 ? heightOnly : 8;
+                foreach (var tb in fieldBoxes) tb.FontSize = chosen;
+                list.Measure(new Size(innerW, double.PositiveInfinity));
+                double fh = Math.Min(list.DesiredSize.Height, availH - chromeH) + chromeH;
+                // đáy khung không được tụt xuống dưới mép slide (bị thanh của app che)
+                Canvas.SetTop(frame, Math.Max(minT, Math.Min(homeTop, maxB - fh)));
+                frame.Opacity = 1;
+            }
+            catch (Exception ex) { Logger.Error("Thu chữ cho vừa khung sửa lỗi", ex); frame.Opacity = 1; }
+        };
+        Dispatcher.UIThread.Post(() => _refit?.Invoke(), DispatcherPriority.Loaded);
+        return frame;
     }
+
+    /// <summary>Đang gõ ở khung sửa thường: hẹn co/giãn chữ lại cho vừa khung.</summary>
+    void RequestRefit() => Dispatcher.UIThread.Post(() => _refit?.Invoke(), DispatcherPriority.Background);
 
     void Wire(SlideEditor.Line line, TextBox box)
     {
         var f = new Field { Index = line.Index, Start = line.Text, Saved = line.Text, Box = box };
         box.TextChanged += (_, _) =>
         {
+            if (_inline is Canvas cvIn) Dispatcher.UIThread.Post(() => { if (_inline == cvIn) KeepInside(cvIn, _slideTop, _slideBottom); }, DispatcherPriority.Background);   // gõ dài ra: chữ không tụt xuống dưới mép slide
             if (Clean(f) == f.Saved) return;
             if (_go) EnterEditByTyping();   // vừa gõ chữ: nút EDIT bật, màn chiếu đứng hình
             Show(Loc.T("Đang lưu…"));
@@ -481,7 +569,7 @@ public partial class ShowView
 
             // bỏ ô sửa cũ (nội dung đã lưu rồi), xoá số đo cũ của file, nạp lại file để có ảnh slide mới
             if (_inline is { } panel) _overlay.Children.Remove(panel);
-            _inline = null; _warn = ""; _inlineArmed = false; _inlineBg = null; _inlineWrote = false;
+            _inline = null; _refit = null; _warn = ""; _inlineArmed = false; _inlineBg = null; _inlineWrote = false;
             _fields.Clear();
             _saveState.IsVisible = false;
             EditCache.Forget(path);
@@ -524,6 +612,7 @@ public partial class ShowView
     {
         if (_inline is not { } panel || !SaveInline()) return;   // lưu lỗi thì giữ ô, không mất chữ
         _inline = null;
+        _refit = null;
         _warn = "";
         _inlineArmed = false;
         _inlineBg = null;

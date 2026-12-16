@@ -212,6 +212,23 @@
     <Setter Property="BorderBrush" Value="#FFFFC400"/>
     <Setter Property="BorderThickness" Value="1"/>
   </Style>
+  <!-- Ô gõ nằm trong khung sửa thường (một khung viền vàng bao tất cả): không nền, không viền riêng, chữ trắng -->
+  <Style Selector="TextBox.inframe">
+    <Setter Property="Padding" Value="4,2"/>
+    <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style Selector="TextBox.inframe /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="TextBox.inframe:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="TextBox.inframe:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
   <Style Selector="Button.back">
     <Setter Property="FontSize" Value="18"/>
     <Setter Property="FontWeight" Value="Bold"/>

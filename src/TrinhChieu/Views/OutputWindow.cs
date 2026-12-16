@@ -79,6 +79,10 @@ public sealed class OutputWindow : Window
         grid.Children.Add(_cover);
         _strip.Children.Add(_ticker);
         grid.Children.Add(_strip);
+        // màn chiếu không hiện con trỏ chuột (cả lúc chiếu GO lẫn lúc sửa/EDIT đứng hình)
+        var noCursor = new Cursor(StandardCursorType.None);
+        Cursor = noCursor;
+        grid.Cursor = noCursor;
         Content = grid;
         _timer.Tick += (_, _) => Step();
         KeyDown += (_, e) =>
